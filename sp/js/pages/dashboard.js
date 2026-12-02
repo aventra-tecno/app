@@ -74,6 +74,7 @@ export default {
       <div id="kpi"></div>
       </section>
       <section class="card flush danger" id="fraud"></section>
+      <section class="card flush" id="returs"></section>
       <section class="card sc-card" id="shortcuts"></section>
       <section class="card flush" id="moving"></section>
       <div class="grid gauto-lg">
@@ -197,6 +198,37 @@ export default {
         <a href="#/upload" class="btn btn-primary" style="margin-top:14px">Buka upload file Shopee</a>`;
     };
 
+    // ---------- 2.64 retur & cancel yang sudah di-scan di gudang ----------
+    const loadRetur = async () => {
+      const box = el.querySelector('#returs');
+      const since = new Date(Date.now() - 7 * 864e5).toISOString();
+      const [done, wait] = await Promise.all([
+        supa.from('returns').select('*').eq('status', 'selesai').order('id', { ascending: false }).limit(300),
+        supa.from('returns').select('id', { count: 'exact', head: true }).eq('status', 'menunggu')
+      ]);
+      if (done.error) { box.classList.add('hidden'); return; }
+      // waktu diproses (scan) kalau ada, kalau tidak waktu dibuat
+      const tOf = (r) => r.scanned_at || r.processed_at || r.updated_at || r.created_at;
+      const list = (done.data || []).filter((r) => tOf(r) >= since).sort((a, b) => String(tOf(b)).localeCompare(String(tOf(a))));
+      const ids = [...new Set(list.slice(0, 8).map((r) => r.order_id).filter(Boolean))];
+      const items = {};
+      if (ids.length) { const { data } = await supa.from('order_items').select('order_id, name, qty, ready_qty').in('order_id', ids); (data || []).forEach((i) => (items[i.order_id] ||= []).push(i)); }
+      const cancel = list.filter((r) => r.type === 'cancel').length, rusak = list.filter((r) => r.condition === 'rusak').length;
+      const rugi = list.reduce((a, r) => a + Number(r.loss_amount || 0) + Number(r.ongkir_loss || 0), 0);
+      box.innerHTML = `<div class="card-h" style="flex-wrap:wrap">${secH('ret', 'Retur &amp; cancel sudah di-scan', 'yellow', '7 hari terakhir · barang yang kembali ke gudang', true)}
+          <a href="#/retur?tab=selesai" class="btn btn-sm">Selengkapnya</a></div>
+        <div class="grid gauto" style="padding:0 16px 12px">
+          <div class="stat gray"><b>${num(list.length)}</b><span>paket di-scan (${num(cancel)} cancel · ${num(list.length - cancel)} retur)</span></div>
+          <div class="stat ${rusak ? 'red' : 'green'}"><b>${num(rusak)}</b><span>barang rusak → karantina · rugi ${rp(rugi)}</span></div>
+          <a class="stat ${wait.count ? 'yellow' : 'gray'}" href="#/retur" style="text-decoration:none"><b>${num(wait.count || 0)}</b><span>masih menunggu paketnya kembali</span></a></div>
+        ${list.length ? `<div class="list" style="padding:0 16px 8px">${list.slice(0, 8).map((r) => `<a class="list-item" href="#/retur?tab=selesai" style="text-decoration:none;color:inherit">
+            <div class="grow" style="min-width:0"><div class="row wrap"><span class="tag ${r.type === 'cancel' ? 'yellow' : 'red'}">${r.type === 'cancel' ? 'Cancel' : 'Retur'}</span><b class="mono small">${esc(r.resi || r.order_no || '-')}</b>
+              ${r.condition === 'baik' ? '<span class="tag green">Baik · kembali ke stok</span>' : r.condition === 'rusak' ? '<span class="tag red">Rusak · karantina</span>' : ''}</div>
+              <div class="small">${(items[r.order_id] || []).map((i) => `${esc(i.name)} ×${r.type === 'cancel' ? (i.ready_qty || i.qty) : i.qty}`).join(' · ') || '<span class="muted">barang tidak tercatat</span>'}</div>
+              <div class="xs muted">${ago(tOf(r))}${Number(r.loss_amount || 0) + Number(r.ongkir_loss || 0) ? ` · rugi ${rp(Number(r.loss_amount || 0) + Number(r.ongkir_loss || 0))}` : ''}</div></div></a>`).join('')}</div>`
+          : '<div class="small muted" style="padding:0 16px 16px">Belum ada paket retur / cancel yang di-scan 7 hari terakhir.</div>'}`;
+    };
+
     // ---------- fast & slow moving ----------
     let basis = (() => { try { return localStorage.getItem('mv-basis') || 'trx'; } catch (_) { return 'trx'; } })();
     let mv = null;
@@ -275,6 +307,6 @@ export default {
     });
 
     amtToggle(el.querySelector('#hero')); heroFit(el.querySelector('#hero'), '#kpi', 64); renderShortcuts(el.querySelector('#shortcuts'));
-    load(); loadFraud(); loadChart(); loadFiles(); loadMoving();
+    load(); loadFraud(); loadChart(); loadFiles(); loadMoving(); loadRetur().catch(() => {});
   }
 };
