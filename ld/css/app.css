@@ -816,3 +816,21 @@ tr:hover .pel-edit svg, .pel-edit:focus svg { opacity: 1; }
 .ib-sr { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 10px; border-radius: 10px; background: #fff; font-size: 13px; }
 .ib-sr code { font-weight: 700; }
 @media (max-width: 900px) { .ib-sr { flex-direction: column; align-items: stretch; } }
+/* v1.20.0 — Cek pemasangan landing page */
+.cek-lp { display: grid; gap: 10px; margin-bottom: 16px; border: 1px solid rgba(37, 211, 102, .35); }
+.cek-lp h3 { display: flex; align-items: center; gap: 8px; margin: 0; } .cek-lp h3 svg { width: 18px; height: 18px; color: #128C7E; }
+.cek-lp p { margin: 0; }
+.cek-lp .input-btn input { text-transform: none; }
+.cek-loading { display: flex; align-items: center; gap: 10px; padding: 14px; border-radius: 12px; background: #F4F8F6; color: var(--muted); font-size: 13.5px; }
+.cek-loading span { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #CFE9DC; border-top-color: #25D366; animation: cekPutar .8s linear infinite; }
+@keyframes cekPutar { to { transform: rotate(360deg); } }
+.cek-skor { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 12px; }
+.cek-skor > svg { width: 26px; height: 26px; flex: none; } .cek-skor b { display: block; font-size: 15px; } .cek-skor small { color: var(--muted); }
+.cek-skor small a { color: inherit; }
+.cek-skor.ok { background: #E7F8EE; color: #0B6E4F; } .cek-skor.warn { background: #FFF6DB; color: #8A5A00; } .cek-skor.bad { background: #FDECEC; color: #A32D2D; }
+.cek-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.cek-list li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+.cek-list li > svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+.cek-list li b { display: block; font-size: 13.5px; font-weight: 600; } .cek-list li small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; line-height: 1.5; }
+.cek-list li.ok > svg { color: #1D9E75; } .cek-list li.warn > svg { color: #BA7517; } .cek-list li.bad > svg { color: #E24B4A; } .cek-list li.info > svg { color: #378ADD; }
+.cek-list li.bad { border-color: #F3C6C6; background: #FFFAFA; } .cek-list li.warn { border-color: #F2DEA6; }

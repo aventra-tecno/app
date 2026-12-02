@@ -123,6 +123,17 @@ const real = {
     });
     return r.json().catch(() => ({}));
   },
+  async cekLp(tid, url) {
+    const c = await client(); const s = (await c.auth.getSession()).data.session;
+    const r = await fetch(`${FUNCTIONS_URL}/cek-lp`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.access_token}`, apikey: SUPABASE_ANON_KEY },
+      body: JSON.stringify({ tenant_id: tid, url }),
+    });
+    if (r.status === 404) throw new Error('Function cek-lp belum di-deploy di Supabase');
+    const j = await r.json().catch(() => ({}));
+    if (j.error) throw new Error(j.error);
+    return j;
+  },
   async markPaid(leadId, nilai) {
     const c = await client(); const s = (await c.auth.getSession()).data.session;
     const r = await fetch(`${FUNCTIONS_URL}/convert`, {
@@ -373,6 +384,18 @@ const demo = {
   async createLead(row) { const l = { id: 'l' + Date.now(), stage: 'A', sumber: 'manual', created_at: new Date().toISOString(), ...row }; D.leads.push(l); return l; },
   async updateLead(id, p) { Object.assign(D.leads.find((l) => l.id === id), p); },
   async pendingLeads() { return D.leads.filter((l) => l.click_id && !l.lead_sent_at && Date.now() - Date.parse(l.created_at) < 6.9 * 864e5).map((l) => ({ id: l.id, created_at: l.created_at })); },
+  async cekLp(t, url) {
+    await new Promise((r) => setTimeout(r, 900));
+    const u = /^https?:/.test(url) ? url : 'https://' + url;
+    return { ok: true, url: u, dicek: new Date().toISOString(), skor: 'warn', ringkas: { pixel_ids: ['1234567890123456'], script: 1, tombol: 3 }, hasil: [
+      { k: 'contact_manual', status: 'warn', judul: "Ada fbq('track','Contact') manual di halaman", detail: 'Contact sudah dikirim script Aventra (browser + server, tanpa dobel). Hapus yang manual supaya tidak terhitung 2 kali.' },
+      { k: 'nomor_asing', status: 'info', judul: 'Nomor di tombol belum terdaftar: +6281299998888', detail: 'Klik tetap tercatat, tapi chat diarahkan ke nomor aktif di Aventra (SBY, MLG).' },
+      { k: 'halaman', status: 'ok', judul: 'Halaman bisa dibuka', detail: u },
+      { k: 'script', status: 'ok', judul: 'Script Aventra terpasang dengan kunci bisnis ini' },
+      { k: 'pixel', status: 'ok', judul: 'Kode Pixel 1234567890123456 terpasang manual di halaman', detail: 'Script Aventra tidak memasang ulang kode dasar Pixel, jadi PageView tidak dobel.' },
+      { k: 'tombol', status: 'ok', judul: '3 tombol WhatsApp ditemukan', detail: 'Klik di tombol ini otomatis tercatat dan diberi kode promo.' },
+    ] };
+  },
   async sendLead(id) { const l = D.leads.find((x) => x.id === id); if (l?.click_id) { l.lead_sent_at = new Date().toISOString(); return { ok: true, terkirim: true }; } return { ok: true, lewati: 'tanpa klik' }; },
   async markPaid(id, nilai) {
     const l = D.leads.find((x) => x.id === id);

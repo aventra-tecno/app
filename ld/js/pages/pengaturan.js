@@ -178,7 +178,14 @@ function pasang(el, { state }) {
   const script = `<script src="${SCRIPT_URL}" data-key="${t.public_key}" defer></script>`;
   const btn = `<a href="https://wa.me/${w?.phone || '62xxxxxxxxxx'}" data-aventra-wa="${w?.label || 'SBY'}">Chat WhatsApp</a>`;
   const params = 'utm_source=facebook&utm_medium=paid&utm_campaign={{campaign.name}}&utm_content={{ad.name}}&ad_id={{ad.id}}&ad_name={{ad.name}}&campaign_name={{campaign.name}}';
-  el.innerHTML = `<div class="steps">
+  el.innerHTML = `<div class="card cek-lp">
+      <h3>${icon('search')}Cek pemasangan di landing page</h3>
+      <p class="muted small">Masukkan alamat landing page. Aventra membuka halamannya lalu memeriksa script, Pixel, tombol WhatsApp, dan event.</p>
+      <form class="input-btn form" id="cekF"><input name="url" inputmode="url" placeholder="https://domainanda.com/promo" value="${esc(lpTerakhir(t.id))}" required>
+        <button class="btn primary" id="cekB">${icon('search')}Cek sekarang</button></form>
+      <div id="cekHasil"></div>
+    </div>
+    <div class="steps">
     <div class="card"><h3><span class="num">1</span>Tempel script sebelum &lt;/body&gt; di landing page</h3>${codeBox(script)}
       <p class="muted small">Kalau Meta Pixel juga terpasang, event Contact dari browser dan dari server otomatis digabung (tidak dobel).</p></div>
     <div class="card"><h3><span class="num">2</span>Tombol WhatsApp</h3>${codeBox(btn)}
@@ -193,10 +200,32 @@ function pasang(el, { state }) {
         : `<p class="muted small">Pilih salah satu: nyalakan <b>Kirim event Pixel lewat script</b> di tab Pixel &amp; Token lalu pilih event-nya (paling mudah), atau tempel kode ini di &lt;head&gt;:</p>${codeBox(pixelCode(t))}`}
       <p class="muted small">Jangan menambahkan <code>fbq('track','Contact')</code> sendiri: Contact sudah dikirim script, tanpa dobel.</p></div>
     <div class="card"><h3><span class="num">5</span>Uji</h3>
-      <p class="small">Pakai tab <b>Tes Pemasangan</b>: masukkan alamat landing page, buka link tesnya, lalu lihat hasilnya langsung.</p></div>
+      <p class="small">Pakai <b>Cek pemasangan</b> di atas untuk memeriksa kodenya, lalu tab <b>Tes Pemasangan</b> untuk mencoba klik sungguhan dan melihat event yang masuk.</p></div>
   </div>`;
   bindCopy(el);
+  $('#cekF', el).onsubmit = async (e) => {
+    e.preventDefault();
+    const url = e.target.url.value.trim();
+    const b = $('#cekB', el), box = $('#cekHasil', el);
+    b.disabled = true; b.innerHTML = `${icon('sync')}Memeriksa…`;
+    box.innerHTML = '<div class="cek-loading"><span></span>Membuka halaman dan memeriksa kode…</div>';
+    try {
+      const r = await api.cekLp(t.id, url);
+      try { localStorage.setItem('av_lp_' + t.id, url); } catch { /* abaikan */ }
+      const IKON = { ok: 'check', warn: 'alert', bad: 'x', info: 'info' };
+      const JUDUL = { ok: 'Semua terpasang dengan benar', warn: 'Terpasang, tapi ada yang perlu dirapikan', bad: 'Ada yang belum terpasang' };
+      const n = (s) => r.hasil.filter((h) => h.status === s).length;
+      box.innerHTML = `<div class="cek-skor ${r.skor}">${icon(IKON[r.skor])}<div><b>${JUDUL[r.skor]}</b>
+          <small>${n('bad') ? `${n('bad')} masalah · ` : ''}${n('warn') ? `${n('warn')} peringatan · ` : ''}${n('ok')} beres · dicek ${jam(r.dicek)} · <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url.replace(/^https?:\/\//, '').slice(0, 60))}</a></small></div></div>
+        <ul class="cek-list">${r.hasil.map((h) => `<li class="${h.status}">${icon(IKON[h.status])}<div><b>${esc(h.judul)}</b>${h.detail ? `<small>${esc(h.detail)}</small>` : ''}</div></li>`).join('')}</ul>
+        <p class="muted small">Pengecekan membaca kode halaman saja. Untuk memastikan event benar-benar masuk ke Meta, lanjutkan dengan tab <b>Tes Pemasangan</b>.</p>`;
+    } catch (err) {
+      box.innerHTML = `<div class="note bad"><div>${esc(err.message)}</div></div>`;
+    }
+    b.disabled = false; b.innerHTML = `${icon('search')}Cek sekarang`;
+  };
 }
+const lpTerakhir = (tid) => { try { return localStorage.getItem('av_lp_' + tid) || ''; } catch { return ''; } };
 
 const pixelCode = (t) => `<script>
 !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
