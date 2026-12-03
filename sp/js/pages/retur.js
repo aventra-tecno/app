@@ -52,23 +52,46 @@ export default {
     });
     on(el, 'click', '[data-photo]', async (e, b) => { const u = await photoUrl(b.dataset.photo); modal({ title: 'Foto barang retur', body: `<img src="${u}" alt="Foto retur" style="border-radius:8px">` }); });
     if (canProcess) bindScan(el, 'sb', async (code) => {
-      const c = code.replace(/[^\w-]/g, '');
+      const c = code.trim().replace(/[^\w-]/g, '');
       if (!c) return { ok: false, title: 'Kode kosong' };
-      // 1) retur / cancel yang sudah tercatat (file Shopee)
+      // 1) retur / cancel yang sudah tercatat (file Shopee / scan sebelumnya)
       const { data: rs } = await supa.from('returns').select('*').or(`resi.ilike.${c},order_no.ilike.${c},return_no.ilike.${c}`).order('id', { ascending: false }).limit(5);
       const open = (rs || []).find((x) => x.status === 'menunggu');
-      if (!open && (rs || []).some((x) => x.status === 'selesai')) { beep(false); return { ok: false, title: 'Resi ini sudah diproses', info: 'Lihat tab Sudah diproses' }; }
-      // 2) pesanan dari resi / no. pesanan
-      const { data: os } = await supa.from('orders').select('*, stores(name)').or(`resi.ilike.${c},order_no.ilike.${c}`).limit(1);
-      const order = os?.[0] || (open?.order_id ? (await supa.from('orders').select('*, stores(name)').eq('id', open.order_id).maybeSingle()).data : null);
-      if (!open && !order) { beep(false); return { ok: false, title: 'Resi tidak ditemukan', info: 'Tidak ada di pesanan maupun file retur Shopee' }; }
+      const done = (rs || []).find((x) => x.status === 'selesai');
+      // 2) resi / no. pesanan yang pernah di-input di aplikasi (kapan pun)
+      const { data: os } = await supa.from('orders').select('*, stores(name)').or(`resi.ilike.${c},order_no.ilike.${c}`).order('id', { ascending: false }).limit(1);
+      const order = os?.[0] || ((open || done)?.order_id ? (await supa.from('orders').select('*, stores(name)').eq('id', (open || done).order_id).maybeSingle()).data : null);
+      if (!open && done) { beep(false); doneInfo(done, order); return { ok: false, title: 'Paket ini sudah diproses', info: `${done.type === 'cancel' ? 'Cancel' : 'Retur'} · ${fmtDateTime(done.scanned_at || done.created_at)}` }; }
+      if (!open && !order) { beep(false); notFound(c, load); return { ok: false, title: 'Tidak cocok dengan resi mana pun', info: c }; }
       beep(true);
       packageFlow({ ret: open || null, order, after: load });
-      return { ok: true, title: 'Paket ditemukan', info: 'Scan barangnya, lalu pilih Cancel / Retur' };
+      return { ok: true, title: `${order?.stores?.name || 'Paket'} · ${order?.resi || open?.resi || c}`, info: 'Scan barangnya, lalu pilih Cancel / Retur' };
     });
     load();
   }
 };
+
+const isNoPesanan = (c) => /^[0-9]/.test(c);   // no. pesanan Shopee diawali angka, resi diawali huruf
+// 2.66 resi / no. pesanan tidak ada di database
+async function notFound(code, after) {
+  const what = isNoPesanan(code) ? 'Nomor pesanan' : 'Resi';
+  const r = await modal({ title: 'Tidak cocok dengan resi mana pun', body: `<div class="stack">
+      <div class="alert yellow">${what} <b class="mono">${esc(code)}</b> ${isNoPesanan(code) ? 'tidak pernah di-input' : 'tidak ada di database'}: tidak pernah di-scan / di-input di menu <b>Catat pesanan</b> maupun dari file pesanan Shopee (mungkin sebelum aplikasi dipakai).</div>
+      <div class="small">Tetap tambahkan sebagai paket retur / cancel? Keterangannya: <i>Tidak ada di database input resi (Catat pesanan)</i>. Barang di dalam paket di-scan manual.</div>
+      <a class="btn btn-sm" href="#/catat?q=${encodeURIComponent(code)}" data-close style="align-self:flex-start">${isNoPesanan(code) ? 'Cek nomor pesanan' : 'Cek resi'} di Catat pesanan</a></div>`,
+    actions: [{ label: 'Tidak', value: null }, { label: 'Tambahkan', cls: 'btn-primary', value: 'add' }],
+    onOpen: (ov, close) => ov.querySelector('[data-close]').addEventListener('click', () => close(null)) });
+  if (r === 'add') packageFlow({ ret: null, order: null, code, after });
+}
+// paket yang sudah pernah diproses
+async function doneInfo(r, order) {
+  const { data: its } = r.order_id ? await supa.from('order_items').select('name, sku, qty, ready_qty').eq('order_id', r.order_id) : { data: [] };
+  modal({ title: 'Paket ini sudah diproses', body: `<div class="stack">
+    <div class="row wrap">${typeTag(r.type)}${condInfo(r)}<b class="mono">${esc(r.resi || r.order_no || '')}</b></div>
+    <div class="small">${order ? `Toko <b>${esc(order.stores?.name || '-')}</b> · pesanan <span class="mono">${esc(order.order_no || '-')}</span> · ` : ''}diproses ${esc(nameOf(r.scanned_by))} · ${fmtDateTime(r.scanned_at || r.created_at)}</div>
+    ${(its || []).length ? `<div class="card" style="background:var(--paper)">${its.map((i) => `<div class="line-row"><span>${esc(i.name)} <span class="xs muted mono">${esc(i.sku || '')}</span></span><b>×${r.type === 'cancel' ? (i.ready_qty || i.qty) : i.qty}</b></div>`).join('')}</div>` : ''}
+    ${r.note ? `<div class="xs muted">${esc(r.note)}</div>` : ''}</div>` });
+}
 
 // Saran jenis: dari file Shopee kalau ada; pesanan belum dibayar / dibatalkan -> Cancel; selain itu Retur.
 function suggest(ret, order) {
@@ -79,21 +102,30 @@ function suggest(ret, order) {
   return { type: 'retur', why: 'Belum ada info dari Shopee. Pilih sesuai pemberitahuan di Shopee.' };
 }
 
-async function packageFlow({ ret, order, after }) {
-  const { data: items0 } = order ? await supa.from('order_items').select('product_id, sku, name, qty, ready_qty').eq('order_id', order.id) : { data: [] };
+async function packageFlow({ ret, order, code = null, after }) {
+  const { data: items0 } = order ? await supa.from('order_items').select('product_id, sku, name, qty, ready_qty, rack_qty, meja_qty, products(rack_code)').eq('order_id', order.id) : { data: [] };
   const items = (items0 || []).map((i) => ({ ...i, got: 0 }));
+  const manual = !order && !ret?.order_id;   // 2.66 tidak ada di database: barang ditambahkan dari hasil scan
+  const rakOf = (i) => [i.rack_qty || (!i.meja_qty && i.products?.rack_code) ? `rak ${i.products?.rack_code || '–'}` : '', i.meja_qty ? 'barang WIN belum di rak' : ''].filter(Boolean).join(' + ');
   const sg = suggest(ret, order);
   let type = sg.type, cond = 'baik', getPhoto;
   const need = (i) => (type === 'cancel' && i.ready_qty != null ? Math.max(i.ready_qty, 0) || i.qty : i.qty);
-  const itemsHtml = () => items.length ? items.map((i, k) => { const n = need(i), ok = i.got >= n;
-    return `<div class="line-row"><span>${ok ? '✅' : i.got ? '🟡' : '⬜'} ${esc(i.name)}<span class="xs muted mono"> ${esc(i.sku || '')}</span></span><span class="row" style="gap:6px;flex-wrap:nowrap"><b>${i.got}/${n}</b><button type="button" class="btn btn-sm" data-man="${k}" aria-label="Tandai 1 ${esc(i.name)}">+1</button></span></div>`; }).join('')
+  const itemsHtml = () => manual
+    ? (items.length ? items.map((i, k) => `<div class="line-row"><span>📦 ${esc(i.name)}<span class="xs muted mono"> ${esc(i.sku || '')}</span></span><span class="row" style="gap:6px;flex-wrap:nowrap"><b>×${i.got}</b><button type="button" class="btn btn-sm" data-man="${k}" aria-label="Tambah 1 ${esc(i.name)}">+1</button><button type="button" class="btn btn-sm" data-min="${k}" aria-label="Kurangi 1 ${esc(i.name)}">−1</button></span></div>`).join('')
+       : '<div class="small muted">Belum ada barang. Scan barang yang ada di dalam paket.</div>')
+    : items.length ? items.map((i, k) => { const n = need(i), ok = i.got >= n;
+    return `<div class="line-row"><span>${ok ? '✅' : i.got ? '🟡' : '⬜'} ${esc(i.name)}<span class="xs muted mono"> ${esc(i.sku || '')}</span>${rakOf(i) ? `<span class="xs muted"> · ${esc(rakOf(i))}</span>` : ''}</span><span class="row" style="gap:6px;flex-wrap:nowrap"><b>${i.got}/${n}</b><button type="button" class="btn btn-sm" data-man="${k}" aria-label="Tandai 1 ${esc(i.name)}">+1</button></span></div>`; }).join('')
     : '<div class="alert yellow small">Barang pesanan ini tidak tercatat di aplikasi (mungkin pesanan lama). Tetap bisa disimpan tanpa mengubah stok.</div>';
   const res = await modal({
-    title: `Paket kembali · ${order?.resi || ret?.resi || order?.order_no || ret?.order_no || ''}`,
+    title: `Paket kembali · ${order?.resi || ret?.resi || order?.order_no || ret?.order_no || code || ''}`,
     wide: true,
     body: `<div class="stack">
-      <div class="small">${order ? `Toko <b>${esc(order.stores?.name || '-')}</b> · pesanan <span class="mono">${esc(order.order_no || '-')}</span> · ${statusTag(order.status)} ${order.paid ? '<span class="tag green">Sudah dibayar</span>' : '<span class="tag">Belum dibayar</span>'}` : `pesanan <span class="mono">${esc(ret?.order_no || '-')}</span>`}</div>
-      <div><div class="small" style="font-weight:600;margin-bottom:6px">1. Scan barang di dalam paket</div>
+      ${order ? `<div class="card" style="background:var(--paper);padding:10px 12px"><div class="row wrap"><b>${esc(order.stores?.name || '-')}</b>${statusTag(order.status)}${order.paid ? '<span class="tag green">Sudah dibayar</span>' : '<span class="tag">Belum dibayar</span>'}</div>
+          <div class="small">Resi <b class="mono">${esc(order.resi || '-')}</b> · No. pesanan <span class="mono">${esc(order.order_no || '-')}</span></div>
+          <div class="xs muted">Resi di-input ${fmtDateTime(order.created_at)}${order.order_date ? ` · tanggal pesanan ${fmtDateTime(order.order_date)}` : ''}${order.entry === 'scan' ? ' · lewat Catat pesanan' : order.entry === 'file' ? ' · dari file Shopee' : ''}</div></div>`
+        : manual ? `<div class="alert yellow small"><b class="mono">${esc(code || ret?.resi || ret?.order_no || '')}</b> tidak ada di database input resi (Catat pesanan). Scan barang yang ada di dalam paket supaya stok / karantina ikut tercatat.</div>`
+        : `<div class="small">pesanan <span class="mono">${esc(ret?.order_no || '-')}</span></div>`}
+      <div><div class="small" style="font-weight:600;margin-bottom:6px">1. Scan barang di dalam paket${manual ? '' : ' (cocokkan dengan isi resi)'}</div>
         <input class="input" id="isc" placeholder="Scan / ketik kode barang lalu Enter" autocomplete="off" enterkeyhint="done">
         <div class="card" style="background:var(--paper);margin-top:8px" id="ilist">${itemsHtml()}</div><div class="xs" id="imsg"></div></div>
       <div><div class="small" style="font-weight:600;margin-bottom:6px">2. Jenis</div>
@@ -106,7 +138,7 @@ async function packageFlow({ ret, order, after }) {
       <div class="xs neg" id="warn"></div>
     </div>`,
     actions: [{ label: 'Batal', value: null }, { label: 'Simpan', cls: 'btn-primary', onClick: async (ov) => {
-      const kurang = items.filter((i) => i.got < need(i));
+      const kurang = manual ? [] : items.filter((i) => i.got < need(i));
       const w = ov.querySelector('#warn');
       if (kurang.length && !w.dataset.ok) {
         w.dataset.ok = '1';
@@ -114,18 +146,26 @@ async function packageFlow({ ret, order, after }) {
         return false;
       }
       let id = ret?.id;
+      if (manual && !items.some((i) => i.got > 0) && !w.dataset.kosong) { w.dataset.kosong = '1'; w.innerHTML = 'Belum ada barang yang di-scan. Tekan <b>Simpan</b> sekali lagi kalau tetap mau disimpan tanpa barang.'; return false; }
+      if (manual && !id) id = await rpc('retur_tambah', { p_code: code, p_type: type, p_reason: null });
       if (!order && !id) throw new Error('Data pesanan tidak ditemukan');
       if (order) id = await rpc('retur_buat', { p_order: order.id, p_type: type, p_reason: ret?.reason || null });
       else if (ret && (isCancel(ret.type) ? 'cancel' : 'retur') !== type) await rpc('retur_buat', { p_order: ret.order_id, p_type: type, p_reason: null }).catch(() => null);
       const note = [ov.querySelector('#nt').value.trim(), kurang.length ? `Barang kurang: ${kurang.map((i) => `${i.name} ${i.got}/${need(i)}`).join(', ')}` : ''].filter(Boolean).join(' · ');
-      return rpc('process_return', { p_return: id, p_condition: cond, p_photo: getPhoto(), p_ongkir: parseNum(ov.querySelector('#ong').value) || 0, p_note: note || null });
+      const p_items = manual ? items.filter((i) => i.got > 0).map((i) => ({ product_id: i.product_id, qty: i.got })) : null;
+      const manualNote = manual && p_items.length ? `Barang: ${items.filter((i) => i.got > 0).map((i) => `${i.name} ×${i.got}`).join(', ')}` : '';
+      return rpc('process_return', { p_return: id, p_condition: cond, p_photo: getPhoto() || null, p_ongkir: parseNum(ov.querySelector('#ong').value) || 0, p_note: [note, manualNote].filter(Boolean).join(' · ') || null, p_items });
     } }],
     onOpen: (ov) => {
       getPhoto = bindPhoto(ov, 'rp', 'retur');
       const repaint = () => { ov.querySelector('#ilist').innerHTML = itemsHtml(); ov.querySelector('#warn').textContent = ''; delete ov.querySelector('#warn').dataset.ok; };
       ov.querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => { cond = b.dataset.c; ov.querySelectorAll('[data-c]').forEach((x) => x.classList.toggle('on', x === b)); }));
       ov.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => { type = b.dataset.t; ov.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x === b)); repaint(); }));
-      ov.addEventListener('click', (e) => { const b = e.target.closest('[data-man]'); if (!b) return; const i = items[+b.dataset.man]; i.got = Math.min(need(i), i.got + 1); repaint(); });
+      ov.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-man]'), m = e.target.closest('[data-min]');
+        if (m) { const i = items[+m.dataset.min]; i.got -= 1; if (i.got <= 0) items.splice(+m.dataset.min, 1); repaint(); return; }
+        if (!b) return; const i = items[+b.dataset.man]; i.got = manual ? i.got + 1 : Math.min(need(i), i.got + 1); repaint();
+      });
       const inp = ov.querySelector('#isc'), msg = ov.querySelector('#imsg');
       inp.addEventListener('keydown', async (e) => {
         if (e.key !== 'Enter') return;
@@ -134,8 +174,15 @@ async function packageFlow({ ret, order, after }) {
         if (!code) return;
         const pid = await rpc('find_product', { p_code: code }).catch(() => null);
         const norm = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
-        const it = items.find((i) => (pid && i.product_id === pid) || (norm(i.sku) && norm(code).startsWith(norm(i.sku))));
-        if (!it) { beep(false); msg.innerHTML = `<span class="neg">✗ ${esc(code)} bukan barang di resi ini</span>`; return; }
+        let it = items.find((i) => (pid && i.product_id === pid) || (norm(i.sku) && norm(code).startsWith(norm(i.sku))));
+        if (!it && manual) {
+          if (!pid) { beep(false); msg.innerHTML = `<span class="neg">✗ Kode ${esc(code)} tidak dikenal di master barang</span>`; return; }
+          const { data: pr } = await supa.from('products').select('id, sku, name').eq('id', pid).maybeSingle();
+          it = { product_id: pid, sku: pr?.sku, name: pr?.name || code, qty: 0, got: 0 }; items.push(it);
+        }
+        if (manual) { it.got += 1; beep(true); msg.innerHTML = `<span class="pos">✓ ${esc(it.name)} ×${it.got}</span>`; repaint(); return; }
+        if (!it) {
+ beep(false); msg.innerHTML = `<span class="neg">✗ ${esc(code)} bukan barang di resi ini</span>`; return; }
         if (it.got >= need(it)) { beep(false); msg.innerHTML = `<span class="neg">${esc(it.name)} sudah lengkap (${it.got}/${need(it)})</span>`; return; }
         it.got += 1; beep(true); msg.innerHTML = `<span class="pos">✓ ${esc(it.name)} ${it.got}/${need(it)}</span>`; repaint();
       });

@@ -15,7 +15,7 @@ export default {
     { sel: '#scanwrap', title: '2. Scan resi, lalu scan barang', body: 'Scan barcode resi di label kirim, lalu scan setiap barangnya. Stok barang WIN dipakai dulu, kalau habis dari stok rak.' },
     { sel: '#today', title: 'Resi per tanggal & toko', body: 'Daftar resi yang sudah dicatat. Pilih tanggal lain atau centang Semua toko. Tekan resi untuk membukanya lagi.' }
   ],
-  async render(el) {
+  async render(el, { params = {} } = {}) {
     const { data: allStores, error } = await supa.from('stores').select('*').eq('active', true).order('sort').order('name');
     const stores = (allStores || []).filter((s) => s.marketplace !== 'Offline');
     // 2.33 alur kepala gudang: barang sudah disiapkan (picker + WIN) di meja kepala gudang, admin scan resi & barang di sini
@@ -200,6 +200,8 @@ export default {
           });
         } });
     }
+    // 2.66 dibuka dari menu lain (mis. Retur & cancel): #/catat?q=RESI -> langsung cari
+    if (params.q) setTimeout(() => findPopup(String(params.q)), 300);
     on(el, 'submit', '#gqf', (e) => { e.preventDefault(); const i = el.querySelector('#gq'); const t = i.value; i.value = ''; i.blur(); findPopup(t); });
     let rqTimer = null;
     on(el, 'input', '#rq', (e) => { clearTimeout(rqTimer); rqTimer = setTimeout(() => { rq = e.target.value.trim(); el.querySelector('#today')._rqFocus = true; loadToday(); }, 350); });
