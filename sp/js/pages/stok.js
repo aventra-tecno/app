@@ -319,11 +319,12 @@ async function tabKarantina(box) {
   const seeValue = ['owner', 'admin'].includes(store.role);
   const COLS = 'id, sku, name, rack_code, stock, stock_karantina, stock_jelek, harga_beli';
   box.innerHTML = `<div class="stack">
-    <div class="alert blue small">Karantina = barang retur rusak & barang jelek. Cek satu per satu: <b>Bagus</b> → kembali ke rak, <b>Jelek</b> → tunggu ditukar WIN. Saat barang pengganti dari WIN datang, tekan <b>Tukar WIN</b>: barang masuk rak dan rugi berkurang.</div>
+    <div class="alert blue small">Karantina = barang retur / cancel yang rusak. <b>Scan barangnya</b>: aplikasi mencocokkan dengan paket retur / cancel asalnya, lalu pilih <b>Bagus</b> → kembali ke rak, <b>Jelek</b> atau <b>Pecah</b> → tunggu ditukar WIN. Saat pengganti dari WIN datang, tekan <b>Tukar WIN</b>: barang masuk rak dan rugi berkurang.</div>
     ${canAdj ? `<section class="card stack"><h2 class="sec-title" style="margin:0">Scan barang</h2>${scanBox('skr', 'Scan barang karantina / barang jelek')}
       <div class="row wrap"><button class="btn btn-sm" id="kjelek">${icon('plus', 16)} Barang jelek dari rak</button></div></section>` : ''}
     <section class="card flush" id="kwait"></section>
-    <section class="card flush" id="kjel"></section></div>`;
+    <section class="card flush" id="kjel"></section>
+    <section class="card flush" id="khist"></section></div>`;
   const val = (n, p) => (seeValue ? `<div class="xs muted">${rp(n * p.harga_beli)}</div>` : '');
   const load = async () => {
     const { data, error } = await supa.from('products').select(COLS).or('stock_karantina.gt.0,stock_jelek.gt.0').order('name');
@@ -333,42 +334,87 @@ async function tabKarantina(box) {
     box.querySelector('#kwait').innerHTML = `<div class="card-h"><h2>Menunggu dicek</h2><span class="small muted">${num(sum(wait, 'stock_karantina'))} pcs${seeValue ? ' · ' + rp(wait.reduce((a, p) => a + p.stock_karantina * p.harga_beli, 0)) : ''}</span></div>
       ${wait.length ? `<div class="list">${wait.map((p) => `<div class="list-item kr-row"><div class="grow" style="min-width:0"><b>${esc(p.name)}</b><div class="xs muted mono">${esc(p.sku)}${copyBtn(p.sku)} · rak ${esc(p.rack_code || '–')}</div></div>
         <div class="right"><b style="font-size:18px">${p.stock_karantina}</b>${val(p.stock_karantina, p)}</div>
-        ${canAdj ? `<div class="kr-act"><button class="btn btn-sm kr-ok" data-kact="bagus:${p.id}">Bagus</button><button class="btn btn-sm kr-bad" data-kact="jelek:${p.id}">Jelek</button></div>` : ''}</div>`).join('')}</div>`
+        ${canAdj ? `<div class="kr-act"><button class="btn btn-sm kr-ok" data-kact="bagus:${p.id}">Bagus</button><button class="btn btn-sm kr-bad" data-kact="jelek:${p.id}">Jelek / Pecah</button></div>` : ''}</div>`).join('')}</div>`
         : `<div style="padding:16px">${emptyState('Tidak ada barang yang menunggu dicek.', 'check')}</div>`}`;
-    box.querySelector('#kjel').innerHTML = `<div class="card-h"><h2>Barang jelek · tunggu tukar WIN</h2><span class="small muted">${num(sum(jel, 'stock_jelek'))} pcs${seeValue ? ' · ' + rp(jel.reduce((a, p) => a + p.stock_jelek * p.harga_beli, 0)) : ''}</span></div>
-      ${jel.length ? `<div class="list">${jel.map((p) => `<div class="list-item kr-row"><div class="grow" style="min-width:0"><b>${esc(p.name)}</b><div class="xs muted mono">${esc(p.sku)}${copyBtn(p.sku)} · rak ${esc(p.rack_code || '–')}</div></div>
-        <div class="right"><b style="font-size:18px">${p.stock_jelek}</b>${val(p.stock_jelek, p)}</div>
-        ${canAdj ? `<div class="kr-act"><button class="btn btn-sm btn-primary" data-kact="tukar:${p.id}">Tukar WIN</button></div>` : ''}</div>`).join('')}</div>`
-        : `<div style="padding:16px">${emptyState('Tidak ada barang jelek.', 'check')}</div>`}`;
+    // 2.65 kelompokkan barang tunggu tukar WIN: Pecah vs Jelek (dari catatan hasil cek karantina)
+    const { data: ck } = await supa.from('karantina_cek').select('id, product_id, return_id, qty, hasil, note, created_by, created_at').gte('created_at', new Date(Date.now() - 90 * 864e5).toISOString()).order('created_at', { ascending: false }).limit(1000);
+    const pecahOf = {}; (ck || []).filter((c) => c.hasil === 'pecah').forEach((c) => { pecahOf[c.product_id] = (pecahOf[c.product_id] || 0) + c.qty; });
+    const jelRow = (p, n, kind) => `<div class="list-item kr-row"><div class="grow" style="min-width:0"><b>${esc(p.name)}</b> <span class="tag ${kind === 'pecah' ? 'red' : 'yellow'}">${kind === 'pecah' ? 'Pecah' : 'Jelek'}</span><div class="xs muted mono">${esc(p.sku)}${copyBtn(p.sku)} · rak ${esc(p.rack_code || '–')}</div></div>
+        <div class="right"><b style="font-size:18px">${n}</b>${val(n, p)}</div>
+        ${canAdj ? `<div class="kr-act"><button class="btn btn-sm btn-primary" data-kact="tukar:${p.id}">Tukar WIN</button></div>` : ''}</div>`;
+    const grpP = [], grpJ = [];
+    jel.forEach((p) => { const pc = Math.min(p.stock_jelek, pecahOf[p.id] || 0); if (pc) grpP.push([p, pc]); if (p.stock_jelek - pc) grpJ.push([p, p.stock_jelek - pc]); });
+    const sub = (t, l) => l.length ? `<div class="xs muted" style="padding:8px 16px 0;font-weight:600">${t} · ${num(l.reduce((a, x) => a + x[1], 0))} pcs</div><div class="list">${l.map(([p, n]) => jelRow(p, n, t === 'Pecah' ? 'pecah' : 'jelek')).join('')}</div>` : '';
+    box.querySelector('#kjel').innerHTML = `<div class="card-h"><h2>Barang jelek &amp; pecah · tunggu tukar WIN</h2><span class="small muted">${num(sum(jel, 'stock_jelek'))} pcs${seeValue ? ' · ' + rp(jel.reduce((a, p) => a + p.stock_jelek * p.harga_beli, 0)) : ''}</span></div>
+      ${jel.length ? sub('Pecah', grpP) + sub('Jelek', grpJ) : `<div style="padding:16px">${emptyState('Tidak ada barang jelek / pecah.', 'check')}</div>`}`;
+    paintHist(ck || []);
     box._list = data;
+  };
+  // 2.65 riwayat hasil cek, dikelompokkan Bagus / Jelek / Pecah
+  let histTab = 'semua';
+  const paintHist = async (ck) => {
+    const el = box.querySelector('#khist');
+    if (!ck.length) { el.innerHTML = ''; return; }
+    const pids = [...new Set(ck.map((c) => c.product_id))], rids = [...new Set(ck.map((c) => c.return_id).filter(Boolean))];
+    const [{ data: ps }, rs] = await Promise.all([supa.from('products').select('id, sku, name').in('id', pids.slice(0, 300)),
+      rids.length ? supa.from('returns').select('id, resi, order_no, type').in('id', rids.slice(0, 300)) : { data: [] }]);
+    const P = Object.fromEntries((ps || []).map((x) => [x.id, x])), R = Object.fromEntries((rs.data || []).map((x) => [x.id, x]));
+    const tot = (h) => ck.filter((c) => c.hasil === h).reduce((a, c) => a + c.qty, 0);
+    const list = ck.filter((c) => histTab === 'semua' || c.hasil === histTab).slice(0, 60);
+    const TAG = { bagus: '<span class="tag green">Bagus · ke rak</span>', jelek: '<span class="tag yellow">Jelek</span>', pecah: '<span class="tag red">Pecah</span>' };
+    el.innerHTML = `<div class="card-h" style="flex-wrap:wrap"><h2>Hasil cek karantina · 90 hari</h2>
+        <div class="chips" data-chips="kh">${[['semua', 'Semua'], ['bagus', `Bagus ${tot('bagus')}`], ['jelek', `Jelek ${tot('jelek')}`], ['pecah', `Pecah ${tot('pecah')}`]].map(([k, t]) => `<button class="chip ${histTab === k ? 'on' : ''}" data-v="${k}">${t}</button>`).join('')}</div></div>
+      <div class="list">${list.map((c) => { const p = P[c.product_id] || {}, r = R[c.return_id];
+        return `<div class="list-item"><div class="grow" style="min-width:0"><b class="small">${esc(p.name || '-')}</b> ${TAG[c.hasil]}<div class="xs muted">${r ? `${r.type === 'cancel' ? 'Cancel' : 'Retur'} <span class="mono">${esc(r.resi || r.order_no || '')}</span> · ` : ''}${esc(nameOf(c.created_by))} · ${fmtDateTime(c.created_at)}${c.note ? ' · ' + esc(c.note) : ''}</div></div><b>×${c.qty}</b></div>`; }).join('') || `<div style="padding:16px">${emptyState('Belum ada.', 'check')}</div>`}</div>`;
+    el._ck = ck;
+  };
+  on(box, 'click', '[data-chips="kh"] .chip', (e, b) => { histTab = b.dataset.v; paintHist(box.querySelector('#khist')._ck || []); });
+  // paket retur / cancel (kondisi rusak) yang berisi barang ini, beserta sisa yang belum dicek
+  const sources = async (pid) => {
+    const { data: rs } = await supa.from('returns').select('id, order_id, resi, order_no, type, created_at').eq('status', 'selesai').eq('condition', 'rusak').order('id', { ascending: false }).limit(300);
+    const ids = [...new Set((rs || []).map((r) => r.order_id).filter(Boolean))];
+    if (!ids.length) return [];
+    const [{ data: oi }, { data: ck }] = await Promise.all([
+      supa.from('order_items').select('order_id, qty, ready_qty').eq('product_id', pid).in('order_id', ids),
+      supa.from('karantina_cek').select('return_id, qty').eq('product_id', pid).not('return_id', 'is', null)]);
+    const qOf = {}; (oi || []).forEach((i) => { qOf[i.order_id] = (qOf[i.order_id] || 0) + Number(i.qty || 0); });
+    const done = {}; (ck || []).forEach((c) => { done[c.return_id] = (done[c.return_id] || 0) + c.qty; });
+    return (rs || []).filter((r) => qOf[r.order_id]).map((r) => ({ ...r, qty: qOf[r.order_id], left: Math.max(0, qOf[r.order_id] - (done[r.id] || 0)) }));
   };
   const ACT = {
     bagus: ['Bagus → kembali ke rak', 'stock_karantina', 'kr-ok'],
     jelek: ['Jelek → tunggu tukar WIN', 'stock_karantina', 'kr-bad'],
+    pecah: ['Pecah → tunggu tukar WIN', 'stock_karantina', 'kr-bad'],
     tukar: ['Tukar WIN → pengganti masuk rak', 'stock_jelek', 'btn-primary'],
     rusak: ['Barang jelek dari rak', 'stock', 'kr-bad']
   };
   // pilih jumlah & aksi untuk 1 barang
   const act = async (p, only) => {
-    const acts = only ? [only] : Object.keys(ACT).filter((k) => p[ACT[k][1]] > 0);
+    const acts = only ? (only === 'bagus' ? ['bagus', 'jelek', 'pecah'] : only === 'jelek' ? ['jelek', 'pecah', 'bagus'] : [only]) : Object.keys(ACT).filter((k) => p[ACT[k][1]] > 0);
     if (!acts.length) { toast(`${p.name}: tidak ada di karantina & stok rak 0`, 'err'); return; }
+    // 2.65 cocokkan dengan paket retur / cancel asal barang ini
+    const src = acts.includes('bagus') ? await sources(p.id).catch(() => []) : [];
+    const open = src.filter((x) => x.left > 0), def = open[0]?.id || '';
     const r = await modal({ title: p.name, body: `<div class="stack">
         <div class="xs muted mono">${esc(p.sku)} · rak ${esc(p.rack_code || '–')} · stok rak ${p.stock} · karantina ${p.stock_karantina} · jelek ${p.stock_jelek}</div>
+        ${acts.includes('bagus') ? `<div class="field"><span>Asal paket retur / cancel</span>${src.length ? `<select class="input" id="ksrc">${src.slice(0, 15).map((x) => `<option value="${x.id}" ${x.id === def ? 'selected' : ''}>${x.type === 'cancel' ? 'Cancel' : 'Retur'} ${esc(x.resi || x.order_no || '')} · ${fmtDateTime(x.created_at)} · ${x.left ? `belum dicek ${x.left}/${x.qty}` : 'sudah dicek semua'}</option>`).join('')}<option value="">Bukan dari paket retur / cancel</option></select>
+          ${open.length ? `<div class="xs pos" style="margin-top:4px">✓ Cocok dengan ${open.length} paket rusak yang belum selesai dicek</div>` : '<div class="xs warn-t" style="margin-top:4px">Semua paket retur / cancel barang ini sudah dicek</div>'}`
+          : '<div class="xs muted">Tidak ditemukan paket retur / cancel rusak yang berisi barang ini.</div><input type="hidden" id="ksrc" value="">'}</div>` : ''}
         <div class="field"><span>Jumlah</span><div class="adj-step"><button type="button" class="btn" data-st="-1">−</button><input class="input num" id="kq" type="number" inputmode="numeric" min="1" value="1"><button type="button" class="btn" data-st="1">+</button></div></div>
-        ${acts.includes('rusak') ? '<label class="field">Catatan (opsional)<input class="input" id="kn" placeholder="mis. retak, baret"></label>' : ''}</div>`,
+        ${acts.includes('rusak') || acts.includes('bagus') ? '<label class="field">Catatan (opsional)<input class="input" id="kn" placeholder="mis. retak, baret, pecah di sudut"></label>' : ''}</div>`,
       onOpen: (ov) => { const q = ov.querySelector('#kq'); ov.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => { q.value = Math.max(1, (parseInt(q.value, 10) || 1) + +b.dataset.st); }); },
       actions: [{ label: 'Batal', value: null }, ...acts.map((k) => ({ label: ACT[k][0], cls: ACT[k][2], onClick: (ov) => {
         const n = parseInt(ov.querySelector('#kq').value, 10) || 0;
         if (n < 1) { toast('Isi jumlah', 'err'); return false; }
         if (n > p[ACT[k][1]]) { toast(`Maksimal ${p[ACT[k][1]]}`, 'err'); return false; }
-        return { k, n, note: ov.querySelector('#kn')?.value || null };
+        return { k, n, note: ov.querySelector('#kn')?.value || null, ret: +(ov.querySelector('#ksrc')?.value || 0) || null };
       } }))] });
     if (!r) return;
     try {
-      if (r.k === 'bagus' || r.k === 'jelek') await rpc('karantina_putus', { p_product: p.id, p_qty: r.n, p_hasil: r.k });
+      if (['bagus', 'jelek', 'pecah'].includes(r.k)) await rpc('karantina_cek', { p_product: p.id, p_qty: r.n, p_hasil: r.k, p_return: r.ret, p_note: r.note });
       if (r.k === 'tukar') await rpc('tukar_win', { p_product: p.id, p_qty: r.n });
       if (r.k === 'rusak') await rpc('rusak_masuk', { p_product: p.id, p_qty: r.n, p_note: r.note });
-      toast({ bagus: `${r.n} pcs kembali ke rak ${p.rack_code || ''}`, jelek: `${r.n} pcs masuk barang jelek`, tukar: `${r.n} pcs pengganti WIN masuk rak ${p.rack_code || ''}`, rusak: `${r.n} pcs masuk barang jelek` }[r.k], 'ok');
+      toast({ bagus: `${r.n} pcs kembali ke rak ${p.rack_code || ''}`, jelek: `${r.n} pcs masuk barang jelek`, pecah: `${r.n} pcs masuk barang pecah`, tukar: `${r.n} pcs pengganti WIN masuk rak ${p.rack_code || ''}`, rusak: `${r.n} pcs masuk barang jelek` }[r.k], 'ok');
       load();
     } catch (e) { toastErr(e); }
   };
