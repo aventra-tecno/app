@@ -426,6 +426,14 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .cond-btn { min-height: 64px; border-radius: 10px; border: 1.5px solid var(--line-2); background: #fff; font-weight: 600; cursor: pointer; padding: 8px; }
 .cond-btn.on.good { border: 2px solid var(--green); background: var(--green-soft); color: var(--green-ink); }
 .cond-btn.on.bad { border: 2px solid var(--red); background: var(--red-soft); color: var(--red-ink); }
+/* 2.67 tombol jenis Cancel / Retur juga terlihat saat dipilih */
+.cond-btn.on:not(.good):not(.bad) { border: 2px solid var(--ink); background: var(--ink); color: #fff; }
+.cond-btn.on:not(.good):not(.bad) .xs { color: rgba(255,255,255,.8); }
+.cond-btn.on.t-cancel:not(.good):not(.bad) { border-color: var(--accent-ink); background: var(--accent-soft); color: var(--accent-ink); }
+.cond-btn.on.t-retur:not(.good):not(.bad) { border-color: var(--red); background: var(--red-soft); color: var(--red-ink); }
+.cond-btn.on.t-cancel:not(.good) .xs, .cond-btn.on.t-retur:not(.good) .xs { color: inherit; }
+.cond-btn .pick { display: none; }
+.cond-btn.on .pick { display: inline; }
 .sheet-menu .list-item { font-size: 15px; font-weight: 600; }
 
 @media print {

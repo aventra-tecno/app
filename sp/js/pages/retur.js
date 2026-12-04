@@ -129,10 +129,10 @@ async function packageFlow({ ret, order, code = null, after }) {
         <input class="input" id="isc" placeholder="Scan / ketik kode barang lalu Enter" autocomplete="off" enterkeyhint="done">
         <div class="card" style="background:var(--paper);margin-top:8px" id="ilist">${itemsHtml()}</div><div class="xs" id="imsg"></div></div>
       <div><div class="small" style="font-weight:600;margin-bottom:6px">2. Jenis</div>
-        <div class="grid g2"><button type="button" class="cond-btn ${type === 'cancel' ? 'on' : ''}" data-t="cancel">Cancel<br><span class="xs" style="font-weight:400">pesanan batal sebelum diterima</span></button><button type="button" class="cond-btn ${type === 'retur' ? 'on' : ''}" data-t="retur">Retur<br><span class="xs" style="font-weight:400">pembeli mengembalikan barang</span></button></div>
+        <div class="grid g2"><button type="button" class="cond-btn t-cancel ${type === 'cancel' ? 'on' : ''}" data-t="cancel" aria-pressed="${type === 'cancel'}"><span class="pick">✓ </span>Cancel<br><span class="xs" style="font-weight:400">pesanan batal sebelum diterima</span></button><button type="button" class="cond-btn t-retur ${type === 'retur' ? 'on' : ''}" data-t="retur" aria-pressed="${type === 'retur'}"><span class="pick">✓ </span>Retur<br><span class="xs" style="font-weight:400">pembeli mengembalikan barang</span></button></div>
         <div class="alert blue small" style="margin-top:8px">${sg.why}</div></div>
       <div><div class="small" style="font-weight:600;margin-bottom:6px">3. Kondisi barang setelah dicek</div>
-        <div class="grid g2"><button type="button" class="cond-btn good on" data-c="baik">Baik<br><span class="xs" style="font-weight:400">kembali ke stok</span></button><button type="button" class="cond-btn bad" data-c="rusak">Rusak<br><span class="xs" style="font-weight:400">ke karantina, dihitung rugi</span></button></div></div>
+        <div class="grid g2"><button type="button" class="cond-btn good on" data-c="baik"><span class="pick">✓ </span>Baik<br><span class="xs" style="font-weight:400">kembali ke stok</span></button><button type="button" class="cond-btn bad" data-c="rusak"><span class="pick">✓ </span>Rusak<br><span class="xs" style="font-weight:400">ke karantina, dihitung rugi</span></button></div></div>
       ${photoField('rp', 'Foto kondisi barang')}
       <div class="grid g2"><label class="field">Ongkir retur ditanggung toko<input class="input num" id="ong" inputmode="numeric" data-money value="0"></label><label class="field">Catatan<input class="input" id="nt"></label></div>
       <div class="xs neg" id="warn"></div>
@@ -143,10 +143,11 @@ async function packageFlow({ ret, order, code = null, after }) {
       if (kurang.length && !w.dataset.ok) {
         w.dataset.ok = '1';
         w.innerHTML = `Belum semua barang di-scan: ${kurang.map((i) => `${esc(i.name)} (${i.got}/${need(i)})`).join(', ')}. Tekan <b>Simpan</b> sekali lagi kalau tetap mau disimpan.`;
+        w.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); toast('Ada barang yang belum di-scan. Tekan Simpan sekali lagi untuk tetap menyimpan.', 'err');
         return false;
       }
       let id = ret?.id;
-      if (manual && !items.some((i) => i.got > 0) && !w.dataset.kosong) { w.dataset.kosong = '1'; w.innerHTML = 'Belum ada barang yang di-scan. Tekan <b>Simpan</b> sekali lagi kalau tetap mau disimpan tanpa barang.'; return false; }
+      if (manual && !items.some((i) => i.got > 0) && !w.dataset.kosong) { w.dataset.kosong = '1'; w.innerHTML = 'Belum ada barang yang di-scan. Tekan <b>Simpan</b> sekali lagi kalau tetap mau disimpan tanpa barang.'; w.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); toast('Belum ada barang yang di-scan. Tekan Simpan sekali lagi untuk tetap menyimpan.', 'err'); return false; }
       if (manual && !id) id = await rpc('retur_tambah', { p_code: code, p_type: type, p_reason: null });
       if (!order && !id) throw new Error('Data pesanan tidak ditemukan');
       if (order) id = await rpc('retur_buat', { p_order: order.id, p_type: type, p_reason: ret?.reason || null });
@@ -160,7 +161,7 @@ async function packageFlow({ ret, order, code = null, after }) {
       getPhoto = bindPhoto(ov, 'rp', 'retur');
       const repaint = () => { ov.querySelector('#ilist').innerHTML = itemsHtml(); ov.querySelector('#warn').textContent = ''; delete ov.querySelector('#warn').dataset.ok; };
       ov.querySelectorAll('[data-c]').forEach((b) => b.addEventListener('click', () => { cond = b.dataset.c; ov.querySelectorAll('[data-c]').forEach((x) => x.classList.toggle('on', x === b)); }));
-      ov.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => { type = b.dataset.t; ov.querySelectorAll('[data-t]').forEach((x) => x.classList.toggle('on', x === b)); repaint(); }));
+      ov.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => { type = b.dataset.t; ov.querySelectorAll('[data-t]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); }); repaint(); }));
       ov.addEventListener('click', (e) => {
         const b = e.target.closest('[data-man]'), m = e.target.closest('[data-min]');
         if (m) { const i = items[+m.dataset.min]; i.got -= 1; if (i.got <= 0) items.splice(+m.dataset.min, 1); repaint(); return; }
