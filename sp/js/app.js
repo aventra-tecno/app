@@ -2,7 +2,9 @@ import { supa, configured, rpc, logEvent, logPage } from './supa.js';
 import { store, loadNotifs, unreadCount, markRead, loadProfiles, onEvt, emit } from './store.js';
 import { PAGES, TABS, HOME, canOpen, menuFor, isLocked, tabsFor } from './nav.js';
 import { loadModules, modOn, paywall, ROLE_MOD } from './modules.js';
-import { esc, icon, iconSolid, applyTheme, toast, toastErr, ago, ROLE_LABEL, ROLE_COLOR, modal, rp, fmtDate, todayStr, addDays, copyText } from './ui.js';
+import { esc, icon, iconSolid, applyTheme, toast, toastErr, ago, ROLE_LABEL, ROLE_COLOR, modal, rp, fmtDate, todayStr, addDays, copyText, preloadSounds } from './ui.js';
+// 2.68 file suara scan dimuat saat layar pertama kali disentuh (browser baru mengizinkan suara setelah ada sentuhan)
+addEventListener('pointerdown', () => { try { preloadSounds(); } catch (_) {} }, { once: true });
 import { renderLogin, renderPending } from './auth.js';
 import { runTour, mainSteps } from './tour.js';
 import { APP_NAME } from './config.js';

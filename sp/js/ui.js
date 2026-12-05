@@ -241,7 +241,29 @@ export async function promptBox(title, label, { value = '', placeholder = '', ty
 
 // ---------- feedback ----------
 let actx;
+// 2.68 bunyi scan dari file: sound.berhasil.mp3 & sound.gagal.mp3 (di folder sp/, sejajar index.html).
+// Kalau file belum ada / gagal diputar -> pakai bunyi bip bawaan.
+const SND = {};
+function playFile(ok) {
+  const k = ok ? 'berhasil' : 'gagal';
+  if (SND[k] === false) return false;
+  try {
+    let a = SND[k];
+    if (!a) { a = SND[k] = new Audio(`sound.${k}.mp3`); a.preload = 'auto'; a.addEventListener('error', () => { SND[k] = false; }, { once: true }); }
+    if (a.error) { SND[k] = false; return false; }
+    a.currentTime = 0;
+    const p = a.play();
+    if (p && p.catch) p.catch(() => { SND[k] = false; synthBeep(ok); });
+    return true;
+  } catch (_) { SND[k] = false; return false; }
+}
 export function beep(ok = true) {
+  if (!playFile(ok)) synthBeep(ok);
+  if (navigator.vibrate) navigator.vibrate(ok ? 40 : [80, 60, 80]);
+}
+// muat file suara lebih awal supaya scan pertama langsung berbunyi
+export function preloadSounds() { ['berhasil', 'gagal'].forEach((k) => { if (SND[k] === undefined) { const a = SND[k] = new Audio(`sound.${k}.mp3`); a.preload = 'auto'; a.addEventListener('error', () => { SND[k] = false; }, { once: true }); a.load(); } }); }
+function synthBeep(ok) {
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
     const o = actx.createOscillator(), g = actx.createGain();
@@ -249,7 +271,6 @@ export function beep(ok = true) {
     g.gain.value = 0.06; o.connect(g); g.connect(actx.destination);
     o.start(); o.stop(actx.currentTime + (ok ? 0.08 : 0.35));
   } catch (_) { /* no audio */ }
-  if (navigator.vibrate) navigator.vibrate(ok ? 40 : [80, 60, 80]);
 }
 
 // ---------- photo ----------

@@ -63,7 +63,7 @@ export const TYPES = {
   },
   pricelist: {
     label: 'Pricelist / harga', desc: 'Pricelist WIN (Macallan) dan/atau Harga Shopee. Kolom harga yang kosong tidak mengubah harga lama.',
-    where: 'Pricelist WIN (Excel / PDF) atau Daftar Perubahan Pricelist WIN (PDF). Pricelist STRONG juga bisa (kolom Kode, Nama, Harga).',
+    where: 'Pricelist WIN (Excel / PDF) atau Daftar Perubahan Pricelist WIN (PDF). Pricelist STRONG / H-OTO PART juga bisa (kolom Kode, Nama, Harga) — pilih suppliernya sebelum simpan.',
     fields: {
       sku: ['Kode', 'Kode Barang', 'Part Number', 'Part No', 'SKU', 'Barcode'], name: ['Nama Barang', 'Nama', 'Keterangan', 'Deskripsi'],
       macallan: ['Macallan', 'Harga WIN', 'HET', 'Harga', 'Price List', 'Pricelist'], harga_shopee: ['Harga Shopee', 'Harga Jual Shopee', 'Shopee', 'Harga Jual'], category: ['Kategori', 'Category'],

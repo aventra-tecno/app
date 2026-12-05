@@ -67,13 +67,14 @@ export function alatUI(el) {
       ['stok', 'Stok & pergerakan', 'Riwayat stok, opname, penataan rak, pindah gudang. Stok semua barang jadi 0.'],
       ['shopee', 'Data Shopee', 'Penghasilan Shopee, file Pesanan Saya, peta SKU.'],
       ['barang', 'Master barang & harga', 'Semua barang & riwayat harga. Pesanan, beli WIN & stok ikut terhapus.'],
-      ['rak', 'Rak', 'Semua kode rak. Barang jadi tanpa rak.'],
+      ['isi_rak', 'Stok di rak (stok opname ulang)', 'Stok rak semua barang jadi 0 supaya bisa stok opname / penataan dari awal. Riwayat keluar-masuk tetap ada (dicatat “Stok rak dikosongkan”, bukan rugi). Penataan yang masih berjalan ditutup.'],
+      ['rak', 'Nama rak', 'Semua kode rak dihapus, barang jadi tanpa rak dan stok raknya ikut 0 — perlu stok opname ulang. Riwayat stok, opname & penataan tetap ada.'],
       ['keuangan', 'Absen, gaji & keuangan', 'Absen, gaji, biaya operasional, transaksi kas.'],
       ['log', 'Log, notifikasi & masalah', 'Log aktivitas, notifikasi, Kecurangan & masalah, pengumuman.'],
       ['upload', 'Riwayat upload file', 'Daftar file yang pernah diupload.']];
     const paintSel = (cnt, hasKey) => {
       el.querySelector('#selopts').innerHTML = PARTS.map(([k, t, d]) => `<label class="del-opt"><input type="checkbox" class="check" data-part="${k}">
-        <span><b>${t}</b> <span class="tag">${num(cnt?.[k] ?? 0)}</span><div class="xs muted">${d}</div></span></label>`).join('');
+        <span><b>${t}</b> <span class="tag">${k === 'isi_rak' ? `${num(cnt?.isi_rak_barang ?? 0)} barang · ${num(cnt?.isi_rak ?? 0)} pcs` : num(cnt?.[k] ?? 0)}</span><div class="xs muted">${d}</div></span></label>`).join('');
       el.querySelector('#selkey').innerHTML = hasKey ? `<div class="grid g2"><label class="field">Kunci hapus<input class="input" id="sk" type="password" autocomplete="off"></label>
           <label class="field">Ketik <b>HAPUS</b><input class="input" id="sc" autocomplete="off" placeholder="HAPUS"></label></div>
         <div class="row" style="justify-content:flex-end"><button class="btn btn-dark" id="seldel" style="background:var(--red);border-color:var(--red)" disabled>Hapus data terpilih</button></div>`
@@ -82,6 +83,8 @@ export function alatUI(el) {
         const on = new Set([...el.querySelectorAll('[data-part]:checked')].map((c) => c.dataset.part));
         // master barang dipakai pesanan, beli & stok -> ikut terpilih
         ['pesanan', 'beli', 'stok'].forEach((k) => { const c = el.querySelector(`[data-part="${k}"]`); if (on.has('barang')) { c.checked = true; c.disabled = true; } else c.disabled = false; c.closest('.del-opt').classList.toggle('locked', on.has('barang')); });
+        // 2.68 hapus nama rak -> stok di rak ikut dikosongkan
+        { const c = el.querySelector('[data-part="isi_rak"]'); if (c) { if (on.has('rak')) { c.checked = true; c.disabled = true; } else if (!on.has('barang')) c.disabled = false; c.closest('.del-opt').classList.toggle('locked', on.has('rak')); } }
         const b = el.querySelector('#seldel'); if (b) b.disabled = !el.querySelector('[data-part]:checked');
       };
       el.querySelector('#selopts').onchange = sync;
@@ -97,8 +100,8 @@ export function alatUI(el) {
         e.target.disabled = true;
         try {
           const r = await rpc('sa_hapus_data', { p_key: key, p_parts: parts });
-          const c = r.contoh;
-          toast(`Terhapus: ${names.join(', ')}${c ? ` (contoh: ${c.barang} barang, ${c.pesanan} pesanan, ${c.pegawai} pegawai)` : ''}`, 'ok');
+          const c = r.contoh, ir = r.isi_rak;
+          toast(`Terhapus: ${names.join(', ')}${c ? ` (contoh: ${c.barang} barang, ${c.pesanan} pesanan, ${c.pegawai} pegawai)` : ''}${ir ? ` · stok rak dikosongkan: ${num(ir.barang)} barang, ${num(ir.pcs)} pcs — silakan stok opname ulang` : ''}`, 'ok');
           try { (await import('../products-cache.js')).clearProductsCache(); } catch (_) {}
           loadInfo();
         } catch (err) { toastErr(err); e.target.disabled = false; }
