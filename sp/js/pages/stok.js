@@ -466,7 +466,7 @@ async function tabPenataan(box) {
       <div class="small" style="color:#C9CCC8">${st.racks.length} rak · ${num(st.jenis)} jenis barang · dimulai ${fmtDateTime(st.started_at)}${st.started_by ? ' oleh ' + esc(st.started_by) : ''}</div></div>
       ${(Date.now() - new Date(st.started_at)) / 864e5 >= 2 ? `<div class="alert yellow small" style="margin-top:8px">Penataan ini sudah berjalan <b>${Math.floor((Date.now() - new Date(st.started_at)) / 864e5)} hari</b>. Kalau semua rak sudah dihitung, tekan <b>Selesai penataan</b>. Selama belum selesai, menyimpan ulang rak akan mengubah stok barang di rak itu.</div>` : ''}
     <div class="row" style="gap:8px"><button class="btn btn-primary btn-lg grow" id="prak">${icon('scan', 20)} Pilih rak & mulai scan</button><button class="btn btn-lg grow" id="pselesai">${icon('check', 18)} Selesai penataan</button></div>
-    <div class="card flush"><div class="card-h"><h2>Rak yang sudah ditata</h2></div>${st.racks.length ? `<div class="list no-page">${st.racks.map((r) => `<button class="list-item" data-prak="${esc(r.rack)}"><b class="mono" style="min-width:58px">${esc(r.rack)}</b><span class="grow small">${num(r.jenis)} jenis · ${num(r.pcs)} pcs<div class="xs muted">${fmtDateTime(r.at)}</div></span><span class="btn btn-sm">Ubah</span></button>`).join('')}</div>` : emptyState('Belum ada rak yang ditata.', 'box')}</div>
+    <div class="card flush"><div class="card-h"><h2>Rak yang sudah ditata</h2></div>${st.racks.length ? `<div class="list no-page">${st.racks.map((r) => `<button class="list-item" data-prak="${esc(r.rack)}"><b class="mono" style="min-width:58px">${esc(r.rack)}</b><span class="grow small">${num(r.jenis)} jenis · ${num(r.pcs)} pcs<div class="xs muted">${fmtDateTime(r.at)}${r.by ? ' · ' + esc(r.by) : ''}</div></span><span class="btn btn-sm">Ubah</span></button>`).join('')}</div>` : emptyState('Belum ada rak yang ditata.', 'box')}</div>
     <div class="card stack"><div class="row between wrap"><span><b>Belum di-scan di rak mana pun</b><div class="small muted">${num(st.belum_jenis)} jenis · ${num(st.belum_pcs)} pcs menurut stok sistem</div></span>${st.belum_jenis ? '<button class="btn btn-sm btn-see" id="pbelum">Lihat</button>' : ''}</div><div id="pbelumlist"></div></div></div>`;
   const openRack = (rack) => rackScan(box, st, rack);
   box.querySelector('#prak').onclick = async () => { const k = await pickRack({ title: 'Pilih rak yang akan ditata', okLabel: 'Mulai scan' }); if (k) openRack(k.rack); };
@@ -487,19 +487,23 @@ async function tabPenataan(box) {
 
 async function rackScan(box, st, rack) {
   const key = draftKey(st.id, rack);
-  let rows = draftGet(key);
+  // 2.69 draft = { rows, ver }. ver = waktu rak ini terakhir tersimpan saat HP ini membukanya (untuk cek HP lain)
+  const d0 = draftGet(key);
+  let rows = Array.isArray(d0) ? d0 : d0?.rows, ver = Array.isArray(d0) ? null : (d0?.ver ?? null);
   if (!rows) {
-    const { data } = await supa.from('penataan_items').select('qty, products(id, sku, name)').eq('penataan_id', st.id).eq('rack_code', rack);
+    const { data } = await supa.from('penataan_items').select('qty, counted_at, products(id, sku, name)').eq('penataan_id', st.id).eq('rack_code', rack);
     rows = (data || []).map((r) => ({ id: r.products.id, sku: r.products.sku, name: r.products.name, qty: r.qty }));
+    ver = (data || []).reduce((m, r) => (!m || new Date(r.counted_at) > new Date(m) ? r.counted_at : m), null);
   }
-  const products = await allProductsCached({ active: true }).catch(() => []);
+  // 2.69 daftar barang selalu segar saat mulai scan rak (barang baru dari HP / akun lain langsung dikenali)
+  const products = await allProductsCached({ force: true, active: true }).catch(() => allProductsCached({ active: true }).catch(() => []));
   box.innerHTML = `<div class="stack">
     <div class="row between wrap"><button class="btn btn-ghost btn-sm" id="pback">${icon('back', 16)} Kembali</button><span class="row"><span class="small muted">Rak</span><b class="mono" style="font-size:22px">${esc(rack)}</b></span></div>
     <button class="btn btn-primary btn-lg" id="psave">${icon('check', 18)} Simpan rak ${esc(rack)}</button>
     <div class="card stack">${scanBox('psb', 'Scan setiap barang yang ditaruh di rak ' + rack)}<div id="plast" aria-live="polite"></div>
       <input class="input" id="pq" placeholder="atau cari nama / kode barang" autocomplete="off"></div>
     <div class="card flush" id="prows"></div></div>`;
-  const save = () => draftSet(key, rows);
+  const save = () => draftSet(key, { rows, ver });
   const paint = () => {
     const t = rows.reduce((a, r) => a + r.qty, 0);
     box.querySelector('#prows').innerHTML = `<div class="card-h"><h2>Isi rak ${esc(rack)}</h2><span class="small"><b>${t}</b> pcs · ${rows.length} jenis</span></div>${rows.length ? `<div class="list no-page">${rows.map((r, i) => `<div class="list-item" style="padding:8px 14px"><div class="grow" style="min-width:0"><b class="small">${esc(r.name)}</b><div class="xs muted mono">${esc(r.sku)}</div></div>
@@ -511,8 +515,12 @@ async function rackScan(box, st, rack) {
     save(); paint(); return rows[0];
   };
   paint();
-  bindScan(box, 'psb', (code) => {
-    const p = products.find((x) => skuMatch(code, x.sku));
+  bindScan(box, 'psb', async (code) => {
+    let p = products.find((x) => skuMatch(code, x.sku));
+    if (!p) {   // 2.69 belum ada di daftar HP ini -> tanya server (barang baru)
+      const id = await rpc('find_product', { p_code: code }).catch(() => null);
+      if (id) { const { data } = await supa.from('products').select('id, sku, name, rack_code').eq('id', id).maybeSingle(); if (data) { products.push(data); p = data; } }
+    }
     const last = box.querySelector('#plast');
     if (!p) { beep(false); last.innerHTML = `<div class="alert red small">Kode ${esc(code)} tidak ada di master barang.</div>`; return { ok: false, title: 'Kode tidak dikenal', info: code }; }
     const r = add(p); beep(true);
@@ -527,9 +535,24 @@ async function rackScan(box, st, rack) {
   box.querySelector('#psave').onclick = async (e) => {
     e.target.disabled = true;
     try {
-      const r = await rpc('penataan_rak', { p: { rack, items: rows.map((x) => ({ product_id: x.id, qty: x.qty })) } });
+      const items = rows.map((x) => ({ product_id: x.id, qty: x.qty }));
+      let r;
+      try { r = await rpc('penataan_rak', { p: { rack, ver, items } }); }
+      catch (err) {
+        // 2.69 rak ini sudah disimpan HP / orang lain sesudah HP ini membukanya
+        const m = String(err?.message || '').match(/RAK_SUDAH_DISIMPAN\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)/);
+        if (!m) throw err;
+        const t = rows.reduce((a, x) => a + x.qty, 0);
+        const mode = await modal({ title: `Rak ${esc(m[1])} sudah disimpan HP lain`, body: `<p style="margin-top:0">Rak ini sudah disimpan oleh <b>${esc(m[2])}</b> jam <b>${esc(m[3])}</b> berisi <b>${num(+m[4] || 0)} pcs</b>, setelah HP ini membukanya.</p>
+          <div class="small" style="line-height:1.7">HP ini menghitung <b>${num(t)} pcs</b>.<br>
+          • <b>Tambahkan</b> kalau HP lain menghitung <u>bagian rak yang berbeda</u> (total jadi ${num((+m[4] || 0) + t)} pcs).<br>
+          • <b>Ganti</b> kalau hitungan HP ini yang paling benar (hitungan HP lain di rak ini dibuang).</div>`,
+          actions: [{ label: 'Batal', value: null }, { label: 'Ganti', value: 'ganti' }, { label: 'Tambahkan', cls: 'btn-primary', value: 'tambah' }] });
+        if (!mode) { e.target.disabled = false; return; }
+        r = await rpc('penataan_rak', { p: { rack, mode, items } });
+      }
       draftSet(key, null);
-      toast(`Rak ${r.rack} tersimpan: ${r.jenis} jenis, ${r.pcs} pcs`, 'ok');
+      toast(`Rak ${r.rack} tersimpan: ${r.jenis} jenis, ${r.pcs} pcs${r.mode === 'tambah' ? ` (total rak ${r.total_pcs} pcs)` : ''}`, 'ok');
       if (r.dobel?.length) await modal({ title: 'Barang ada di beberapa rak', body: `<p style="margin-top:0" class="small">Stoknya dijumlah, lokasinya dicatat di rak dengan jumlah terbanyak. Sebaiknya satukan di satu rak.</p><div class="list no-page">${r.dobel.map((d) => `<div class="list-item" style="padding:6px 0"><span class="grow small">${esc(d.name)}</span><span class="mono xs">${esc(d.racks)}</span></div>`).join('')}</div>`, actions: [{ label: 'Oke', cls: 'btn-primary', value: true }] });
       import('../products-cache.js').then((m) => m.touchProducts());
       await tabPenataan(box); toTop();
