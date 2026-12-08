@@ -1902,3 +1902,17 @@ html[data-theme="hitam"] .cpy { color: #6B4A00; background: #FFF4D6; }
 .cat-find { flex: 1 1 260px; max-width: 420px; flex-wrap: nowrap; gap: 6px; }
 .cat-find .input { min-width: 0; }
 @media (max-width: 640px) { .cat-find { max-width: none; flex-basis: 100%; } }
+
+/* 2.71 retur: barang dicentang, kondisi per barang */
+.rt-row { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.rt-row:last-child { border-bottom: 0; }
+.rt-row.off .rt-name { opacity: .55; text-decoration: line-through; }
+.rt-name { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; font-size: 14px; min-width: 0; }
+.rt-name input { width: 22px; height: 22px; margin-top: 1px; flex: none; accent-color: var(--green); }
+.rt-ctl { display: flex; gap: 10px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1.5px solid var(--line-2); border-radius: 9px; overflow: hidden; }
+.seg button { border: 0; background: #fff; padding: 6px 12px; font-weight: 600; font-size: 13px; cursor: pointer; min-height: 34px; }
+.seg button + button { border-left: 1.5px solid var(--line-2); }
+.seg button.on.good { background: var(--green-soft); color: var(--green-ink); }
+.seg button.on.bad { background: var(--red-soft); color: var(--red-ink); }
+@media (max-width: 560px) { .rt-row { grid-template-columns: 1fr; } .rt-ctl { justify-content: flex-start; padding-left: 32px; } }

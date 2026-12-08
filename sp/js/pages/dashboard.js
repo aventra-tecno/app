@@ -213,7 +213,7 @@ export default {
       const ids = [...new Set(list.slice(0, 8).map((r) => r.order_id).filter(Boolean))];
       const items = {};
       if (ids.length) { const { data } = await supa.from('order_items').select('order_id, name, qty, ready_qty').in('order_id', ids); (data || []).forEach((i) => (items[i.order_id] ||= []).push(i)); }
-      const cancel = list.filter((r) => r.type === 'cancel').length, rusak = list.filter((r) => r.condition === 'rusak').length;
+      const cancel = list.filter((r) => r.type === 'cancel').length, rusak = list.filter((r) => r.condition === 'rusak' || r.condition === 'sebagian').length;
       const rugi = list.reduce((a, r) => a + Number(r.loss_amount || 0) + Number(r.ongkir_loss || 0), 0);
       box.innerHTML = `<div class="card-h" style="flex-wrap:wrap">${secH('ret', 'Retur &amp; cancel sudah di-scan', 'yellow', '7 hari terakhir · barang yang kembali ke gudang', true)}
           <a href="#/retur?tab=selesai" class="btn btn-sm">Selengkapnya</a></div>
@@ -223,7 +223,7 @@ export default {
           <a class="stat ${wait.count ? 'yellow' : 'gray'}" href="#/retur" style="text-decoration:none"><b>${num(wait.count || 0)}</b><span>masih menunggu paketnya kembali</span></a></div>
         ${list.length ? `<div class="list" style="padding:0 16px 8px">${list.slice(0, 8).map((r) => `<a class="list-item" href="#/retur?tab=selesai" style="text-decoration:none;color:inherit">
             <div class="grow" style="min-width:0"><div class="row wrap"><span class="tag ${r.type === 'cancel' ? 'yellow' : 'red'}">${r.type === 'cancel' ? 'Cancel' : 'Retur'}</span><b class="mono small">${esc(r.resi || r.order_no || '-')}</b>
-              ${r.condition === 'baik' ? '<span class="tag green">Baik · kembali ke stok</span>' : r.condition === 'rusak' ? '<span class="tag red">Rusak · karantina</span>' : ''}</div>
+              ${r.condition === 'baik' ? '<span class="tag green">Baik · kembali ke stok</span>' : r.condition === 'rusak' ? '<span class="tag red">Rusak · karantina</span>' : r.condition === 'sebagian' ? '<span class="tag yellow">Sebagian rusak</span>' : ''}</div>
               <div class="small">${(items[r.order_id] || []).map((i) => `${esc(i.name)} ×${r.type === 'cancel' ? (i.ready_qty || i.qty) : i.qty}`).join(' · ') || '<span class="muted">barang tidak tercatat</span>'}</div>
               <div class="xs muted">${ago(tOf(r))}${Number(r.loss_amount || 0) + Number(r.ongkir_loss || 0) ? ` · rugi ${rp(Number(r.loss_amount || 0) + Number(r.ongkir_loss || 0))}` : ''}</div></div></a>`).join('')}</div>`
           : '<div class="small muted" style="padding:0 16px 16px">Belum ada paket retur / cancel yang di-scan 7 hari terakhir.</div>'}`;

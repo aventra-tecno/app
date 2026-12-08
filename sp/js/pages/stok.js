@@ -371,7 +371,7 @@ async function tabKarantina(box) {
   on(box, 'click', '[data-chips="kh"] .chip', (e, b) => { histTab = b.dataset.v; paintHist(box.querySelector('#khist')._ck || []); });
   // paket retur / cancel (kondisi rusak) yang berisi barang ini, beserta sisa yang belum dicek
   const sources = async (pid) => {
-    const { data: rs } = await supa.from('returns').select('id, order_id, resi, order_no, type, created_at').eq('status', 'selesai').eq('condition', 'rusak').order('id', { ascending: false }).limit(300);
+    const { data: rs } = await supa.from('returns').select('id, order_id, resi, order_no, type, created_at').eq('status', 'selesai').in('condition', ['rusak', 'sebagian']).order('id', { ascending: false }).limit(300);
     const ids = [...new Set((rs || []).map((r) => r.order_id).filter(Boolean))];
     if (!ids.length) return [];
     const [{ data: oi }, { data: ck }] = await Promise.all([
