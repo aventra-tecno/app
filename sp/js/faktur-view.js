@@ -34,6 +34,13 @@ async function scansFor(a, b) {
 }
 
 // bandingkan 1 tanggal
+// 2.72 faktur WIN hanya dicocokkan ke barang WIN (atau yang belum ada suppliernya).
+// Faktur tidak memuat kode, hanya nama -> barang H-OTO / STRONG yang namanya sama dengan barang WIN tidak boleh ikut dicocokkan.
+async function winProducts() {
+  const all = await allProducts();
+  return all.filter((p) => !p.supplier || String(p.supplier).toUpperCase() === 'WIN');
+}
+
 export function compareDay(lines, scans) {
   const m = new Map();
   const get = (p) => { if (!m.has(p.id)) m.set(p.id, { p, fq: 0, fnet: 0, harga: 0, sq: 0, invs: new Set(), names: new Set() }); return m.get(p.id); };
@@ -116,7 +123,7 @@ export function fakturSection(sec, { onSaved } = {}) {
       const un = lines.filter((l) => !l.p);
       if (un.length && canEdit()) {   // calon barang untuk baris yang belum cocok
         const { matchFaktur } = await import('./faktur-win.js');
-        const m = matchFaktur(un, await allProducts());
+        const m = matchFaktur(un, await winProducts());
         un.forEach((l, i) => { l.cands = m[i].cands || (m[i].p ? [m[i].p] : []); });
       }
       paint(lines, scans, { saved: true });
@@ -138,7 +145,7 @@ export function fakturSection(sec, { onSaved } = {}) {
       const fx = parseFaktur(rows);
       if (!fx.lines.length) throw new Error('File faktur terbaca, tapi tidak ada baris barang.');
       if (fx.lines.some((l) => !l.date)) throw new Error('Tanggal faktur tidak terbaca dari file.');
-      preview = { file: f.name, customer: fx.customer, lines: matchFaktur(fx.lines, await allProducts()) };
+      preview = { file: f.name, customer: fx.customer, lines: matchFaktur(fx.lines, await winProducts()) };
       await showPreview();
     } catch (err) { body.innerHTML = `<div class="alert red small">${esc(err.message || err)}</div>`; preview = null; }
   });
