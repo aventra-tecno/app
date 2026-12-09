@@ -86,10 +86,10 @@ export default {
 
     const loadHist = async () => {
       const box = el.querySelector('#hist');
-      const { data, error } = await supa.from('orders').select('id, order_no, status, total_jual, customer_name, customer_phone, created_at, order_items(qty, ready_qty)').eq('entry', 'offline').order('created_at', { ascending: false }).limit(40);
+      const { data, error } = await supa.from('orders').select('id, order_no, status, total_jual, customer_name, customer_phone, created_at, note, order_items(qty, ready_qty, source)').eq('entry', 'offline').order('created_at', { ascending: false }).limit(40);
       if (error) { box.innerHTML = `<div class="alert yellow" style="margin:14px">Menu ini butuh update database. Jalankan <b>supabase/update-2.33.sql</b>. (${esc(error.message)})</div>`; return; }
-      box.innerHTML = `<div class="card-h"><h2>Riwayat toko offline</h2></div>${data.length ? `<div class="list">${data.map((o) => `<button class="list-item" data-o="${o.id}"><div class="grow" style="min-width:0"><b class="mono">${esc(o.order_no)}</b> <span class="small">${esc(o.customer_name || 'Pembeli')}</span>
-          <div class="xs muted">${fmtDateTime(o.created_at)} · ${o.order_items.reduce((a, i) => a + i.qty, 0)} barang${o.status === 'menunggu_win' ? ` · <span class="neg">${o.order_items.reduce((a, i) => a + i.qty - i.ready_qty, 0)} belum diserahkan</span>` : ''}</div></div>
+      box.innerHTML = `<div class="card-h"><h2>Riwayat toko offline</h2><a class="btn btn-sm" href="#/tukar">Tukar barang</a></div>${data.length ? `<div class="list">${data.map((o) => `<button class="list-item" data-o="${o.id}"><div class="grow" style="min-width:0"><b class="mono">${esc(o.order_no)}</b> <span class="small">${esc(o.customer_name || 'Pembeli')}</span>${/^TUKAR BARANG/.test(o.note || '') ? ' <span class="tag blue">Tukar barang</span>' : ''}
+          <div class="xs muted">${fmtDateTime(o.created_at)} · ${o.order_items.filter((i) => i.source !== 'tukar').reduce((a, i) => a + i.qty, 0)} barang${o.status === 'menunggu_win' ? ` · <span class="neg">${o.order_items.reduce((a, i) => a + i.qty - i.ready_qty, 0)} belum diserahkan</span>` : ''}</div></div>
           <div class="right"><b>${rp(o.total_jual)}</b><div>${o.status === 'menunggu_win' ? '<span class="tag yellow">Tunggu WIN</span>' : statusTag(o.status)}</div></div></button>`).join('')}</div>` : emptyState('Belum ada pesanan toko offline.', 'receipt')}`;
     };
     on(el, 'click', '[data-o]', async (e, b) => {

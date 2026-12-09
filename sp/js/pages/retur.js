@@ -2,6 +2,7 @@ import { supa, rpc } from '../supa.js';
 import { store, nameOf } from '../store.js';
 import { esc, rp, fmtDateTime, chips, on, modal, toast, toastErr, pageHead, emptyState, skeleton, photoField, bindPhoto, photoUrl, beep, parseNum, statusTag } from '../ui.js';
 import { scanBox, bindScan } from '../scanner.js';
+import { bindProductSearch } from '../daftar-file.js';
 
 // 2.64 paket retur / cancel yang kembali bisa langsung di-scan di gudang.
 // 2.71 scan resi -> centang barang yang ada -> tandai yang rusak per barang -> pilih Cancel / Retur -> simpan. Bisa diedit.
@@ -156,7 +157,7 @@ async function packageFlow({ ret, order, code = null, after, edit = false }) {
       <div><div class="row" style="justify-content:space-between;margin-bottom:6px"><div class="small" style="font-weight:600">1. Centang barang yang ada di dalam paket</div>
           <span class="row" style="gap:6px"><button type="button" class="btn btn-sm" data-all="baik">Semua baik</button><button type="button" class="btn btn-sm" data-all="rusak">Semua rusak</button></span></div>
         <div class="xs muted" style="margin-bottom:6px">Yang rusak cukup ditandai di barangnya. Barang tidak ada di paket → hilangkan centangnya.</div>
-        ${manual || edit ? `<input class="input" id="isc" placeholder="${manual ? 'Scan / ketik kode barang lalu Enter' : 'Tambah barang lain: scan / ketik kode lalu Enter'}" autocomplete="off" enterkeyhint="done" style="margin-bottom:8px">` : ''}
+        <input class="input" id="isc" placeholder="${manual ? 'Scan kode / ketik nama barang yang ada di paket' : 'Tambah barang lain: scan kode / ketik nama barang'}" autocomplete="off" enterkeyhint="done" style="margin-bottom:8px">
         <div class="card" style="background:var(--paper);padding:6px 10px" id="ilist">${listHtml()}</div><div class="xs" id="imsg"></div>
         <div class="small" id="isum" style="margin-top:6px">${sumHtml()}</div></div>
       <div><div class="small" style="font-weight:600;margin-bottom:6px">2. Jenis</div>
@@ -211,13 +212,22 @@ async function packageFlow({ ret, order, code = null, after, edit = false }) {
       });
       const inp = ov.querySelector('#isc'), msg = ov.querySelector('#imsg');
       if (inp) {
+        // 2.73 barang bisa dicari pakai nama: ketik -> pilih dari daftar
+        const addRow = (pr) => {
+          let r = rows.find((x) => x.product_id === pr.id);
+          if (r) { r.on = true; r.n = (r.n || 0) + (r.di_pesanan && r.n >= need(r) ? 0 : 1); }
+          else { r = { product_id: pr.id, sku: pr.sku, name: pr.name, rack_code: pr.rack_code, qty: 0, ready: 0, di_pesanan: false, on: true, n: 1, rusak: 0 }; rows.push(r); }
+          beep(true); msg.innerHTML = `<span class="pos">✓ ${esc(r.name)} ×${r.n}</span>`; repaint();
+        };
+        const ps = bindProductSearch(inp, addRow, { extraInfo: (p) => `rak ${esc(p.rack_code || '–')}` });
         inp.addEventListener('keydown', async (e) => {
           if (e.key !== 'Enter') return;
           e.preventDefault();
           const c = inp.value.trim(); inp.value = '';
           if (!c) return;
           const pid = await rpc('find_product', { p_code: c }).catch(() => null);
-          if (!pid) { beep(false); msg.innerHTML = `<span class="neg">✗ Kode ${esc(c)} tidak dikenal di master barang</span>`; return; }
+          if (!pid) { beep(false); msg.innerHTML = `<span class="neg">✗ ${esc(c)} tidak dikenal. Ketik nama barangnya lalu pilih dari daftar.</span>`; return; }
+          ps.clear();
           let r = rows.find((x) => x.product_id === pid);
           if (r) { r.on = true; r.n = (r.n || 0) + (r.di_pesanan && r.n >= need(r) ? 0 : 1); }
           else {

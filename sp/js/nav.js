@@ -11,6 +11,7 @@ export const PAGES = {
   offline:    { label: 'Toko offline', short: 'Offline', icon: 'receipt', roles: ['owner', 'kepala_gudang'], group: 'Penjualan' },
   upload:     { label: 'Upload file', short: 'Upload', icon: 'upload', roles: ['owner', 'admin', 'kepala_gudang'], group: 'Penjualan' },
   retur:      { label: 'Retur & cancel', short: 'Retur', icon: 'ret', roles: ['owner', 'admin', 'kepala_gudang'], group: 'Penjualan' },
+  tukar:      { label: 'Tukar barang', short: 'Tukar', icon: 'ret', roles: ['owner', 'admin', 'kepala_gudang'], group: 'Penjualan' },
   sku:        { label: 'Update SKU Shopee', short: 'SKU', icon: 'tag', roles: ['owner', 'admin'], group: 'Penjualan' },
   rekap:      { label: 'Rekap harian', short: 'Rekap', icon: 'calendar', roles: ['owner', 'admin'], group: 'Penjualan' },
   siapkan:    { label: 'Siapkan barang', short: 'Siapkan', icon: 'box', roles: ['owner', 'kepala_gudang'], group: 'Gudang' },
