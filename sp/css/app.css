@@ -1922,3 +1922,5 @@ html[data-theme="hitam"] .cpy { color: #6B4A00; background: #FFF4D6; }
 .tbl tr.click:hover td { background: var(--paper); }
 .grid.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 560px) { .grid.g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.grid.g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 560px) { .grid.g3 { grid-template-columns: 1fr; } }

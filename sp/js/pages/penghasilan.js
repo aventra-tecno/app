@@ -1,6 +1,6 @@
 import { supa, rpc } from '../supa.js';
 import { store } from '../store.js';
-import { esc, rp, num, chips, on, toastErr, pageHead, emptyState, skeleton, todayStr, addDays, copyBtn, fmtDate } from '../ui.js';
+import { esc, rp, num, chips, on, toastErr, pageHead, emptyState, skeleton, todayStr, addDays, copyBtn, fmtDate, fmtDateTime, modal, statusTag } from '../ui.js';
 
 // 2.38 Penghasilan Shopee: dana cair, potongan Shopee per jenis, modal & profit (dari Laporan Penghasilan)
 const monthStart = (d) => d.slice(0, 8) + '01';
@@ -16,13 +16,14 @@ export default {
     let mode = 'bulan', from = monthStart(t), to = t, storeId = null, q = '';
     const { data: stores } = await supa.from('stores').select('id, name, marketplace').eq('active', true).order('sort').order('name');
     const shopStores = (stores || []).filter((s) => s.marketplace !== 'Offline');
-    el.innerHTML = `${pageHead('Penghasilan Shopee')}
+    el.innerHTML = `${pageHead('Penghasilan Shopee & toko offline')}
       <div class="stack">
         ${chips('pd', [['bulan', 'Bulan ini'], ['lalu', 'Bulan lalu'], ['7', '7 hari'], ['pick', 'Pilih tanggal']], mode)}
         <div class="grid g2 hidden" id="range"><label class="field">Dari<input type="date" class="input" id="d1" value="${from}"></label><label class="field">Sampai<input type="date" class="input" id="d2" value="${to}"></label></div>
         ${chips('st', [['', 'Semua toko'], ...shopStores.map((s) => [String(s.id), s.name])], '')}
         <div id="kpi">${skeleton(2)}</div>
         <div class="grid g2" style="align-items:start"><section class="card flush" id="rinci"></section><section class="card flush" id="toko"></section></div>
+        <section class="card flush" id="off"></section>
         <section class="card flush" id="list"></section>
         <div class="row wrap"><a class="btn" href="#/upload">Upload Laporan Penghasilan</a></div>
       </div>`;
@@ -48,11 +49,48 @@ export default {
         ${r.cocok < r.pesanan ? `<div class="alert blue small">${num(r.pesanan - r.cocok)} pesanan belum tersambung ke resi di aplikasi, jadi modalnya belum diketahui. Tersambung otomatis setelah resinya di-scan admin dan file <b>Pesanan Saya</b> diupload.</div>` : ''}`
         : `<div class="card">${emptyState('Belum ada data penghasilan di periode ini. Upload Laporan Penghasilan dari Shopee (Keuangan › Penghasilan Saya › Ekspor).', 'wallet')}</div>`;
       const rin = Object.entries(r.rinci || {}).filter(([, v]) => Number(v)).sort((a, b) => a[1] - b[1]);
-      el.querySelector('#rinci').innerHTML = rin.length ? `<div class="card-h"><h2>Rincian potongan</h2></div><div class="list no-page">${rin.map(([k, v]) => `<div class="list-item" style="padding:8px 16px"><span class="grow small">${esc(k)}</span><b class="${v < 0 ? 'neg' : ''}">${rp(v)}</b><span class="xs muted" style="min-width:44px;text-align:right">${r.harga_produk ? ((Math.abs(v) / r.harga_produk) * 100).toFixed(1) + '%' : ''}</span></div>`).join('')}
+      el.querySelector('#rinci').innerHTML = rin.length ? `<div class="card-h"><h2>Rincian potongan</h2></div><div class="list no-page">${rin.map(([k, v]) => `<button type="button" class="list-item" data-pot="${esc(k)}" style="padding:8px 16px" title="Klik untuk rincian per pesanan"><span class="grow small">${esc(k)} <span class="xs muted">›</span></span><b class="${v < 0 ? 'neg' : ''}">${rp(v)}</b><span class="xs muted" style="min-width:44px;text-align:right">${r.harga_produk ? ((Math.abs(v) / r.harga_produk) * 100).toFixed(1) + '%' : ''}</span></button>`).join('')}
         ${Number(r.kompensasi) ? `<div class="list-item" style="padding:8px 16px"><span class="grow small">Kompensasi (penyesuaian)</span><b>${rp(r.kompensasi)}</b><span class="xs muted" style="min-width:44px"></span></div>` : ''}</div>` : '';
       el.querySelector('#toko').innerHTML = (r.toko || []).length ? `<div class="card-h"><h2>Per toko</h2></div><div class="list no-page">${r.toko.map((x) => `<div class="list-item" style="padding:8px 16px"><span class="grow small"><b>${esc(x.name || 'Belum diketahui')}</b><div class="xs muted">${num(x.pesanan)} pesanan</div></span><b>${rp(x.total)}</b></div>`).join('')}</div>` : '';
-      loadList();
+      loadList(); loadOff(dana);
     };
+    // 2.75 rincian satu jenis potongan Shopee
+    on(el, 'click', '[data-pot]', async (e, b) => {
+      const k = b.dataset.pot;
+      let rows;
+      try { rows = await rpc('income_potongan_detail', { p_from: from, p_to: to, p_store: storeId, p_key: k }); } catch (err) { return toastErr(err); }
+      const tot = rows.reduce((a, x) => a + Number(x.nilai), 0), hp = rows.reduce((a, x) => a + Number(x.harga_produk), 0);
+      await modal({ title: k, wide: true, body: `<div class="stack s8">
+        <div class="xs muted">${fmtDate(from, { day: 'numeric', month: 'short' })} – ${fmtDate(to, { day: 'numeric', month: 'short', year: 'numeric' })} · tanggal dana cair</div>
+        <div class="grid g3" style="gap:8px"><div class="card" style="padding:8px 10px"><div class="xs muted">Pesanan</div><b>${num(rows.length)}</b></div>
+          <div class="card" style="padding:8px 10px"><div class="xs muted">Total ${esc(k)}</div><b class="${tot < 0 ? 'neg' : ''}">${rp(tot)}</b></div>
+          <div class="card" style="padding:8px 10px"><div class="xs muted">Rata-rata dari harga produk</div><b>${hp ? ((Math.abs(tot) / hp) * 100).toFixed(1) : 0}%</b><div class="xs muted">${rows.length ? rp(tot / rows.length) + ' / pesanan' : ''}</div></div></div>
+        ${rows.length ? `<div class="table-wrap"><table class="tbl" style="min-width:760px"><thead><tr><th>No. pesanan</th><th>Resi</th><th>Toko</th><th>Cair</th><th class="right">Harga produk</th><th class="right">${esc(k)}</th><th class="right">%</th></tr></thead><tbody>
+          ${rows.map((x) => `<tr><td class="mono small">${esc(x.order_no)}${copyBtn(x.order_no)}<div class="xs muted" style="max-width:260px;white-space:normal">${esc(x.items || '')}</div></td><td class="mono small">${esc(x.resi || '–')}</td><td class="small">${esc(x.store || '-')}</td><td class="small">${esc(x.released_on || '-')}</td>
+            <td class="num">${num(x.harga_produk)}</td><td class="num"><b class="${x.nilai < 0 ? 'neg' : ''}">${num(x.nilai)}</b></td><td class="num">${x.harga_produk ? ((Math.abs(x.nilai) / x.harga_produk) * 100).toFixed(1) : '–'}</td></tr>`).join('')}</tbody></table></div>`
+          : emptyState('Tidak ada pesanan dengan potongan ini.', 'receipt')}</div>`, actions: [{ label: 'Tutup', value: null }] });
+    });
+    // 2.75 penghasilan toko offline (hanya saat "Semua toko")
+    const loadOff = async (danaShopee) => {
+      const box = el.querySelector('#off');
+      if (storeId) { box.innerHTML = ''; return; }
+      let r;
+      try { r = await rpc('offline_income', { p_from: from, p_to: to }); } catch (e) { box.innerHTML = `<div class="alert yellow" style="margin:14px">Penghasilan toko offline butuh update database. Jalankan <b>update-2.75.sql</b>. (${esc(e.message || e)})</div>`; return; }
+      el._off = r.list || [];
+      box.innerHTML = `<div class="card-h"><h2>Penghasilan toko offline</h2><a class="btn btn-sm" href="#/offline">Toko offline</a></div>
+        ${r.nota || r.batal ? `<div style="padding:0 16px 12px"><div class="grid gauto">
+          <div class="card kpi dark"><div class="label">Uang masuk toko offline</div><div class="value">${rp(r.omzet)}</div><div class="sub">${num(r.nota)} nota · ${num(r.pcs)} barang${r.batal ? ` · ${r.batal} batal` : ''}</div></div>
+          <div class="card kpi"><div class="label">Modal barang</div><div class="value">${rp(r.modal)}</div><div class="sub">${Number(r.potongan_tukar) ? `sudah dikurangi barang tukar yang kembali` : 'harga beli barang terjual'}</div></div>
+          <div class="card kpi"><div class="label">Laba toko offline</div><div class="value ${r.laba < 0 ? 'neg' : 'pos'}">${rp(r.laba)}</div><div class="sub">${r.omzet ? Math.round((r.laba / r.omzet) * 100) : 0}% dari uang masuk</div></div>
+          <div class="card kpi"><div class="label">Total Shopee + offline</div><div class="value">${rp(Number(danaShopee || 0) + Number(r.omzet))}</div><div class="sub">dana cair Shopee + uang masuk offline</div></div></div>
+          <div class="row wrap" style="gap:6px;margin-top:10px">${(r.metode || []).map((m) => `<span class="tag">${esc(m.metode)}: ${rp(m.total)} · ${m.nota} nota</span>`).join('')}
+            ${Number(r.diskon) ? `<span class="tag yellow">Diskon ${rp(r.diskon)}</span>` : ''}${r.tukar ? `<span class="tag blue">${r.tukar} tukar barang · potongan ${rp(r.potongan_tukar)}</span>` : ''}${r.menunggu_win ? `<span class="tag yellow">${r.menunggu_win} menunggu barang WIN</span>` : ''}</div></div>
+          <div class="list">${r.list.map((x) => `<button type="button" class="list-item" data-onota="${x.id}"><div class="grow" style="min-width:0"><b class="mono small">${esc(x.order_no)}</b> <span class="small">${esc(x.customer || 'Pembeli')}</span>${/^TUKAR BARANG/.test(x.note || '') ? ' <span class="tag blue">Tukar</span>' : ''}
+              <div class="xs muted">${fmtDateTime(x.tgl)} · ${num(x.pcs)} barang · ${esc(x.pay || '-')}${x.kasir ? ' · ' + esc(x.kasir) : ''}${Number(x.potongan_tukar) ? ` · potongan tukar ${rp(x.potongan_tukar)}` : ''}</div></div>
+            <div class="right"><b style="${x.status === 'cancel' ? 'text-decoration:line-through' : ''}">${rp(x.total)}</b><div class="xs ${x.laba < 0 ? 'neg' : 'muted'}">${x.status === 'cancel' ? statusTag('cancel') : 'laba ' + rp(x.laba)}</div></div></button>`).join('')}</div>`
+        : `<div style="padding:16px">${emptyState('Belum ada penjualan toko offline di periode ini.', 'receipt')}</div>`}`;
+    };
+    on(el, 'click', '[data-onota]', async (e, b) => { const { printNota } = await import('./offline.js'); printNota(+b.dataset.onota); });
     const loadList = async () => {
       let qy = supa.from('shopee_income').select('order_no, released_on, harga_produk, total, kompensasi, order_id, store_id, items').gte('released_on', from).lte('released_on', to).order('released_on', { ascending: false }).order('order_no').limit(200);
       if (storeId) qy = qy.eq('store_id', storeId);
