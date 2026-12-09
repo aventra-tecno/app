@@ -834,3 +834,6 @@ tr:hover .pel-edit svg, .pel-edit:focus svg { opacity: 1; }
 .cek-list li b { display: block; font-size: 13.5px; font-weight: 600; } .cek-list li small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; line-height: 1.5; }
 .cek-list li.ok > svg { color: #1D9E75; } .cek-list li.warn > svg { color: #BA7517; } .cek-list li.bad > svg { color: #E24B4A; } .cek-list li.info > svg { color: #378ADD; }
 .cek-list li.bad { border-color: #F3C6C6; background: #FFFAFA; } .cek-list li.warn { border-color: #F2DEA6; }
+/* v1.20.2 — tombol tambah bisnis */
+.biz-add { margin-left: auto; flex: none; width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .08); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.biz-add:hover { background: rgba(255, 255, 255, .18); } .biz-add svg { width: 15px; height: 15px; }

@@ -102,6 +102,7 @@ function renderShell() {
           ${state.tenants.length > 1
             ? `<select id="tenantSel" class="biz-select">${state.tenants.map((t) => `<option value="${t.id}" ${t.id === state.tenant.id ? 'selected' : ''}>${esc(t.nama)}</option>`).join('')}</select>`
             : `<div class="biz-name"><small>Bisnis</small><b>${esc(state.tenant.nama)}</b></div>`}
+          <button class="biz-add" id="bizAdd" title="Tambah bisnis baru" aria-label="Tambah bisnis baru">${icon('plus')}</button>
         </div>
       </div>
       <div class="nav-label">Menu</div>
@@ -171,7 +172,29 @@ function renderShell() {
     };
   };
   const ts = $('#tenantSel');
-  if (ts) ts.onchange = async () => { state.tenant = state.tenants.find((t) => t.id === ts.value); await loadTenantData(); renderShell(); route(); };
+  if (ts) ts.onchange = async () => {
+    state.tenant = state.tenants.find((t) => t.id === ts.value);
+    try { localStorage.setItem('ld_tenant', ts.value); } catch { /* abaikan */ }
+    await loadTenantData(); renderShell(); route();
+  };
+  $('#bizAdd').onclick = () => {
+    const m = modal('Tambah bisnis baru', `<form class="form" id="bf">
+      <p class="muted small">Setiap bisnis punya Pixel, nomor WA, tim, dan laporannya sendiri. Anda otomatis menjadi Owner bisnis baru ini.</p>
+      <label>Nama bisnis<input name="nama" required maxlength="60" placeholder="KlinKlin"></label>
+      <label>Awalan kode promo (2–4 huruf)<input name="prefix" required pattern="[A-Za-z]{2,4}" maxlength="4" placeholder="KK" style="text-transform:uppercase"></label>
+      <button class="btn primary block">Buat bisnis</button></form>`);
+    const f = m.el.querySelector('#bf');
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const prefix = f.prefix.value.trim().toUpperCase();
+      if (state.tenants.some((t) => (t.prefix || '').toUpperCase() === prefix)) { toast(`Awalan ${prefix} sudah dipakai bisnis lain Anda`, 'err'); return; }
+      try {
+        const id = await api.createTenant(f.nama.value.trim(), prefix);
+        try { localStorage.setItem('ld_tenant', id); } catch { /* abaikan */ }
+        m.close(); toast('Bisnis dibuat'); boot();
+      } catch (err) { toast(err.message, 'err'); }
+    };
+  };
 }
 
 // ---------------------------------------------------------------- sinkron Meta (pojok kanan atas)

@@ -125,10 +125,16 @@ const real = {
   },
   async cekLp(tid, url) {
     const c = await client(); const s = (await c.auth.getSession()).data.session;
-    const r = await fetch(`${FUNCTIONS_URL}/cek-lp`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.access_token}`, apikey: SUPABASE_ANON_KEY },
-      body: JSON.stringify({ tenant_id: tid, url }),
-    });
+    let r;
+    try {
+      r = await fetch(`${FUNCTIONS_URL}/cek-lp`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.access_token}`, apikey: SUPABASE_ANON_KEY },
+        body: JSON.stringify({ tenant_id: tid, url }),
+      });
+    } catch {
+      throw new Error('Tidak bisa menghubungi function cek-lp. Biasanya karena function belum di-deploy dengan nama "cek-lp", atau "Verify JWT" masih ON. Buka Supabase → Edge Functions → cek-lp, matikan Verify JWT, lalu deploy ulang.');
+    }
+    if (r.status === 401) throw new Error('Function cek-lp menolak akses (401). Matikan "Verify JWT" di Supabase → Edge Functions → cek-lp → Details, lalu simpan.');
     if (r.status === 404) throw new Error('Function cek-lp belum di-deploy di Supabase');
     const j = await r.json().catch(() => ({}));
     if (j.error) throw new Error(j.error);
