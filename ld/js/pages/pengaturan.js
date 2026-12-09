@@ -8,6 +8,7 @@ let tab = 'bisnis';
 const TABS = { bisnis: 'Bisnis', pixel: 'Pixel & Token', meta: 'Meta Ads', wa: 'Nomor WA & Scan QR', pantau: 'Pantau & Closing ★', pasang: 'Pasang di Landing Page', tes: 'Tes Pemasangan', ext: 'Ekstensi WhatsApp', api: 'API untuk ERP' };
 
 export async function render(el, ctx) {
+  try { const lompat = sessionStorage.getItem('ld_set_tab'); if (lompat && TABS[lompat]) { tab = lompat; sessionStorage.removeItem('ld_set_tab'); } } catch { /* abaikan */ }
   el.innerHTML = `<div class="tabs">${Object.entries(TABS).map(([k, v]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${v}</button>`).join('')}</div><div id="tabBody"></div>`;
   $('.tabs', el).onclick = (e) => {
     const b = e.target.closest('[data-t]'); if (!b) return;
@@ -589,7 +590,7 @@ async function pantauTab(el, { state }) {
   let aturan;
   try { aturan = await api.pantauAturan(t.id); }
   catch (e) { el.innerHTML = `<div class="note bad"><div>${esc(e.message)}. Jalankan update-1.20.sql dulu.</div></div>`; return; }
-  const cfg = { semua: false, teks: [], nama_tanggal: false, order: [], order_mode: 'semua', ...(t.closing_cfg || {}) };
+  const cfg = { semua: false, teks: [], nama_tanggal: false, order: [], order_mode: 'semua', jeda_hari: 3, lama_leads: true, lama_nama_tanggal: true, iklan_teks: true, ...(t.closing_cfg || {}) };
 
   const draw = () => {
     el.innerHTML = `<div class="grid2 g-top pantau-set">
@@ -615,7 +616,7 @@ async function pantauTab(el, { state }) {
       </div>
       <form class="card form" id="cl">
         <h3>${icon('award')}Aturan closing rate CS <span class="pro-badge">PRO</span></h3>
-        <p class="muted small">Terpisah dari Leads. Dihitung per nomor WA (cabang/CS) di menu <b>Kinerja CS</b> → Closing rate chat.</p>
+        <p class="muted small">Terpisah dari Leads. Hasilnya di menu <b>Kinerja CS</b> (closing rate per nomor) dan menu <b>Data Chat</b> (laporan matriks harian).</p>
         <fieldset><legend>1. Chat mulai dihitung jika…</legend>
           <label class="check"><input type="checkbox" name="pakai_teks" ${cfg.teks.length ? 'checked' : ''}><span><b>Pesan pelanggan mengandung teks iklan</b><small class="muted block">mis. teks otomatis dari iklan CTWA / landing page</small></span></label>
           <textarea name="teks" rows="3" placeholder="Halo, saya mau tanya promo&#10;Saya mau pesan cuci AC">${esc(cfg.teks.join('\n'))}</textarea>
@@ -625,6 +626,16 @@ async function pantauTab(el, { state }) {
         <fieldset><legend>2. Dihitung closing jika CS mengirim format order berisi…</legend>
           <textarea name="order" rows="4" placeholder="FORMAT ORDER&#10;Nama&#10;Alamat&#10;Tanggal">${esc(cfg.order.join('\n'))}</textarea>
           <label>Cocok jika<select name="order_mode"><option value="semua" ${cfg.order_mode === 'semua' ? 'selected' : ''}>Semua kata di atas ada di pesan</option><option value="salah_satu" ${cfg.order_mode === 'salah_satu' ? 'selected' : ''}>Salah satu kata ada di pesan</option></select></label>
+        </fieldset>
+        <fieldset><legend>3. Menu Data Chat (laporan matriks harian)</legend>
+          <label>Chat dihitung masuk lagi (kunjungan baru) jika pelanggan diam minimal
+            <span class="inline-num"><input name="jeda_hari" type="number" min="1" max="60" value="${esc(cfg.jeda_hari)}"> hari</span></label>
+          <p class="muted small" style="margin:0"><b>Cust lama</b> jika pelanggan pernah chat sebelumnya, ditambah:</p>
+          <label class="check"><input type="checkbox" name="lama_leads" ${cfg.lama_leads ? 'checked' : ''}><span>Nomornya sudah ada di <b>Leads</b> sebelumnya</span></label>
+          <label class="check"><input type="checkbox" name="lama_nama_tanggal" ${cfg.lama_nama_tanggal ? 'checked' : ''}><span>Nama kontak di HP CS <b>mengandung tanggal</b> (tanda pernah order)</span></label>
+          <p class="muted small" style="margin:0"><b>Cust baru iklan</b> jika dari iklan CTWA atau membawa kode promo landing page, ditambah:</p>
+          <label class="check"><input type="checkbox" name="iklan_teks" ${cfg.iklan_teks ? 'checked' : ''}><span>Pesan pertama mengandung <b>teks iklan</b> (daftar di nomor 1)</span></label>
+          <p class="muted small" style="margin:0">Selain itu = <b>Cust baru organik</b>. Closing & jumlah orderan memakai format order di nomor 2. Telepon = panggilan WA masuk.</p>
         </fieldset>
         <p class="muted small">Berlaku untuk chat yang masuk setelah disimpan. Closing dihitung sekali per chat.</p>
         <button class="btn primary">Simpan aturan closing</button>
@@ -650,9 +661,10 @@ async function pantauTab(el, { state }) {
     $('#cl', el).onsubmit = async (e) => {
       e.preventDefault();
       const f = e.target;
-      const baru = { semua: f.semua.checked, teks: f.pakai_teks.checked ? baris(f.teks.value) : [], nama_tanggal: f.nama_tanggal.checked, order: baris(f.order.value), order_mode: f.order_mode.value };
+      const baru = { semua: f.semua.checked, teks: f.pakai_teks.checked ? baris(f.teks.value) : [], nama_tanggal: f.nama_tanggal.checked, order: baris(f.order.value), order_mode: f.order_mode.value,
+        jeda_hari: Math.min(60, Math.max(1, Number(f.jeda_hari.value) || 3)), lama_leads: f.lama_leads.checked, lama_nama_tanggal: f.lama_nama_tanggal.checked, iklan_teks: f.iklan_teks.checked };
       if (f.pakai_teks.checked && !baru.teks.length) { toast('Isi teks iklan, atau hilangkan centangnya', 'err'); return; }
-      if (!baru.semua && !baru.teks.length && !baru.nama_tanggal) { toast('Pilih minimal satu cara chat dihitung', 'err'); return; }
+      if (!baru.semua && !baru.teks.length && !baru.nama_tanggal) { toast('Pilih minimal satu cara chat dihitung (nomor 1)', 'err'); return; }
       if (!baru.order.length) { toast('Isi kata format order', 'err'); return; }
       try { await api.updateTenant(t.id, { closing_cfg: baru }); t.closing_cfg = baru; Object.assign(cfg, baru); toast('Aturan closing disimpan'); } catch (err) { toast(err.message, 'err'); }
     };

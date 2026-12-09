@@ -16,6 +16,7 @@ const PAGES = [
   { id: 'funnel', label: 'Funnel & Target', icon: 'funnel', load: () => import('./pages/funnel.js') },
   { id: 'klik', label: 'Klik Tombol WA', icon: 'click', load: () => import('./pages/klik.js') },
   { id: 'log', label: 'Log Event Meta', icon: 'pulse', load: () => import('./pages/log.js') },
+  { id: 'datachat', label: 'Data Chat', icon: 'chart', load: () => import('./pages/datachat.js'), admin: true },
   { id: 'pantau', label: 'Pantau Chat', icon: 'eye', load: () => import('./pages/pantau.js'), admin: true },
   { id: 'kinerja', label: 'Kinerja CS', icon: 'award', load: () => import('./pages/kinerja.js'), admin: true },
   { id: 'tim', label: 'Tim & Akses', icon: 'team', load: () => import('./pages/tim.js'), admin: true },

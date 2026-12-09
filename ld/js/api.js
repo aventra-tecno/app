@@ -78,6 +78,10 @@ const real = {
     return { rows: data, total: count || 0 };
   },
   async tinjauTemuan(id, uid) { const c = await client(); must(await c.from('pantau_temuan').update({ ditinjau_at: new Date().toISOString(), ditinjau_oleh: uid }).eq('id', id)); },
+  async dataChat(tid, dari, sampai, wa = null, mode = 'masuk') {
+    const c = await client();
+    return must(await c.rpc('data_chat', { p_tenant: tid, p_dari: dari, p_sampai: sampai, p_wa: wa, p_mode: mode }));
+  },
   async konversi(tid, from, to) {
     const c = await client();
     return must(await c.from('wa_konversi').select('*').eq('tenant_id', tid)
@@ -429,6 +433,19 @@ const demo = {
     const list = demoPantau().temuan.filter((x) => x.at >= from && x.at < to && (!aturan || x.aturan_id === aturan) && (!wa || x.wa_number_id === wa)
       && (!siapa || x.from_me === (siapa === 'cs')) && (status !== 'baru' || !x.ditinjau_at) && (status !== 'dihapus' || x.dihapus_at));
     return wait({ rows: list.slice(offset, offset + 20), total: list.length });
+  },
+  async dataChat(t, dari, sampai, wa = null, mode = 'masuk') {
+    const out = []; const [y, m] = dari.split('-').map(Number); const n = Number(sampai.slice(8));
+    const rnd = (i, k, a, b) => a + (((i + 3) * 2654435761 + k * 97 + m * 131 + (wa ? wa.length * 17 : 0)) % (b - a + 1));
+    const skala = wa ? 1 : 2;
+    for (let d = 1; d <= n; d++) {
+      const i = d;
+      const org = rnd(i, 1, 1, 14) * skala, ikl = rnd(i, 2, 1, 14) * skala, lama = rnd(i, 3, 1, 11) * skala;
+      const co = Math.min(org, rnd(i, 4, 0, 6) * skala), ci = Math.min(ikl, rnd(i, 5, 0, 5) * skala), cl = Math.min(lama, rnd(i, 6, 1, 9) * skala);
+      out.push({ tanggal: `${dari.slice(0, 8)}${String(d).padStart(2, '0')}`, baru_organik: org, baru_iklan: ikl, lama,
+        closing_organik: co, closing_iklan: ci, closing_lama: cl, orderan: co + ci + cl + rnd(i, 7, 0, 3), telepon: rnd(i, 8, 0, 3) === 3 ? 1 : 0 });
+    }
+    return wait(out);
   },
   async tinjauTemuan(id) { demoPantau().temuan.find((x) => x.id === id).ditinjau_at = new Date().toISOString(); },
   async konversi(t, from, to) { return wait(demoPantau().konversi.filter((k) => (k.masuk_at && k.masuk_at >= from && k.masuk_at < to) || (k.closing_at && k.closing_at >= from && k.closing_at < to))); },
