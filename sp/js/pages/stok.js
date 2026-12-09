@@ -527,7 +527,14 @@ async function rackScan(box, st, rack) {
     last.innerHTML = `<div class="alert green small"><b>${esc(p.name)}</b> × ${r.qty}${p.rack_code && p.rack_code !== rack ? ` · pindah dari rak ${esc(p.rack_code)}` : ''}</div>`;
     return { ok: true, title: p.name, info: `× ${r.qty} di rak ${rack}` };
   });
-  bindProductSearch(box.querySelector('#pq'), (p) => add(p));
+  // 2.77 cari nama / kode: pilih barang -> muncul di daftar dengan jumlah 0, isi sendiri jumlahnya (tidak otomatis +1)
+  bindProductSearch(box.querySelector('#pq'), (p) => {
+    const i = rows.findIndex((r) => r.id === p.id);
+    if (i >= 0) { const [x] = rows.splice(i, 1); rows.unshift(x); } else rows.unshift({ id: p.id, sku: p.sku, name: p.name, qty: 0 });
+    save(); paint();
+    box.querySelector('#plast').innerHTML = `<div class="alert blue small"><b>${esc(p.name)}</b> — isi jumlahnya di daftar di bawah.</div>`;
+    const q = box.querySelector('[data-pqty="0"]'); if (q) { q.focus(); q.select(); }
+  });
   on(box, 'click', '[data-pp]', (e, b) => { rows[+b.dataset.pp].qty++; save(); paint(); });
   on(box, 'click', '[data-pm]', (e, b) => { const i = +b.dataset.pm; rows[i].qty--; if (rows[i].qty <= 0) rows.splice(i, 1); save(); paint(); });
   on(box, 'change', '[data-pqty]', (e) => { const i = +e.target.dataset.pqty; rows[i].qty = Math.max(0, parseInt(e.target.value, 10) || 0); if (!rows[i].qty) rows.splice(i, 1); save(); paint(); });
@@ -535,7 +542,7 @@ async function rackScan(box, st, rack) {
   box.querySelector('#psave').onclick = async (e) => {
     e.target.disabled = true;
     try {
-      const items = rows.map((x) => ({ product_id: x.id, qty: x.qty }));
+      const items = rows.filter((x) => x.qty > 0).map((x) => ({ product_id: x.id, qty: x.qty }));
       let r;
       try { r = await rpc('penataan_rak', { p: { rack, ver, items } }); }
       catch (err) {

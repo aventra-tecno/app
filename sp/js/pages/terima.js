@@ -79,7 +79,24 @@ async function scanPO(el, id) {
     } catch (e) { toastErr(e); return false; }
   };
   bindScan(el, 'sb', onCode);
-  itemSearch(el, onCode);
+  // 2.77 cari nama barang: pilih barang -> isi sendiri jumlah yang masuk (tidak otomatis +1)
+  itemSearch(el, onCode, async (pr) => {
+    const it = p.po_items.find((i) => i.product_id === pr.id);
+    if (!it) { beep(false); toast(`${pr.name} tidak ada di daftar PO ini`, 'err'); return; }
+    const sisa = Math.max(it.qty - it.received_qty, 0);
+    if (!sisa) { beep(false); toast(`${pr.name} sudah lengkap (${it.qty})`, 'err'); return; }
+    const n = await askQty(pr.name, `Sudah di-scan ${it.received_qty} dari ${it.qty}. Sisa ${sisa}.`, sisa);
+    if (!n) return;
+    try {
+      const r = await rpc('receive_scan', { p_po: id, p_sku: pr.sku, p_qty: n });
+      const last = el.querySelector('#last');
+      if (!r.ok) { beep(false); last.innerHTML = `<div class="alert red">${esc(r.msg)}</div>`; return; }
+      beep(true);
+      const dest = r.dest === 'packing' ? 'Meja packing' : r.dest === 'meja' ? 'Meja kepala gudang' : r.dest;
+      last.innerHTML = `<div class="alert green"><b>${esc(r.name)}</b> +${n} · ${r.received}/${r.qty} → <b>${esc(dest)}</b></div>`;
+      ({ data: p } = await load()); paint();
+    } catch (e) { toastErr(e); }
+  });
   const finish = async (short) => {
     const q = p.po_items.reduce((a, i) => a + i.qty, 0), r = p.po_items.reduce((a, i) => a + i.received_qty, 0);
     if (r < q && !(await confirmBox('Barang kurang ' + (q - r), 'Kekurangan dicatat dan dilaporkan ke owner. Beli lagi di WIN untuk barang yang kurang.', 'Selesai dengan kekurangan'))) return;
@@ -127,7 +144,24 @@ async function scanDirect(el, id, p, load) {
     } catch (e) { toastErr(e); return false; }
   };
   bindScan(el, 'sb', onCode);
-  itemSearch(el, onCode);
+  // 2.77 cari nama barang: pilih barang -> isi sendiri jumlah yang masuk (tidak otomatis +1)
+  itemSearch(el, onCode, async (pr) => {
+    let it = p.po_items.find((i) => i.product_id === pr.id);
+    const n = await askQty(pr.name, it ? `Sudah ${it.received_qty} di daftar ini. Jumlah yang diisi akan ditambahkan.` : 'Belum ada di daftar ini.', null);
+    if (!n) return;
+    try {
+      const before = it ? it.received_qty : 0;
+      if (!it) {
+        const r = await rpc('win_direct_scan', { p_po: id, p_code: pr.sku });
+        if (!r.ok) { beep(false); el.querySelector('#last').innerHTML = `<div class="alert red">${esc(r.msg)}</div>`; return; }
+        ({ data: p } = await load());
+        it = p.po_items.find((i) => i.product_id === pr.id);
+      }
+      if (it) await rpc('win_direct_set', { p_item: it.id, p_qty: before + n });
+      await reload(); beep(true);
+      el.querySelector('#last').innerHTML = `<div class="alert green"><b>${esc(pr.name)}</b> +${n} · jadi ${before + n}</div>`;
+    } catch (e) { toastErr(e); }
+  });
   on(el, 'click', '[data-undo]', async (e, b) => { try { await rpc('win_direct_undo', { p_item: +b.dataset.undo }); await reload(); } catch (err) { toastErr(err); } });
   on(el, 'click', '[data-plus]', (e, b) => { const it = p.po_items.find((i) => i.id === +b.dataset.plus); if (it) setQ(it.id, it.received_qty + 1); });
   on(el, 'click', '[data-setq]', async (e, b) => {
@@ -215,8 +249,21 @@ function report(el) {
   load();
 }
 
-// 2.58 pilihan input barang: Scan barcode (bawaan) atau Cari nama barang — pilih dari hasil cari = sama seperti scan kodenya
-function itemSearch(el, onCode) {
+// 2.58 pilihan input barang: Scan barcode (bawaan) atau Cari nama barang.
+// 2.77 pilih dari hasil cari TIDAK lagi otomatis menambah 1: muncul isian jumlah yang masuk (onPick).
+async function askQty(name, hint, max) {
+  const v = await modal({ title: name, body: `<div class="small muted" style="margin-bottom:8px">${esc(hint)}</div>
+      <label class="field">Jumlah yang masuk<input class="input num" id="aq" type="number" inputmode="numeric" min="1" ${max ? `max="${max}"` : ''} placeholder="0" style="font-size:20px"></label>`,
+    actions: [{ label: 'Batal', value: null }, { label: 'Tambahkan', cls: 'btn-primary', onClick: (ov) => {
+      const n = parseInt(ov.querySelector('#aq').value, 10) || 0;
+      if (n <= 0) { toast('Isi jumlah yang masuk', 'err'); return false; }
+      if (max && n > max) { toast(`Paling banyak ${max}`, 'err'); return false; }
+      return n;
+    } }],
+    onOpen: (ov) => { const i = ov.querySelector('#aq'); setTimeout(() => i.focus(), 60); i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ov.querySelector('.modal-actions .btn-primary')?.click(); } }); } });
+  return v || 0;
+}
+function itemSearch(el, onCode, onPick) {
   let mode = (() => { try { return localStorage.getItem('terima-item-mode') || 'scan'; } catch (_) { return 'scan'; } })();
   const paint = () => {
     el.querySelectorAll('[data-imode]').forEach((b) => b.classList.toggle('on', b.dataset.imode === mode));
@@ -225,6 +272,7 @@ function itemSearch(el, onCode) {
   };
   const inp = el.querySelector('#srchin'); if (!inp) return;
   bindProductSearch(inp, async (p) => {
+    if (onPick) return onPick(p);
     const r = await onCode(p.sku);
     if (r && r.ok === false) toast(r.title || 'Gagal', 'err');
     else if (r) toast(`✓ ${r.title}${r.info ? ' · ' + r.info : ''}`, 'ok');
