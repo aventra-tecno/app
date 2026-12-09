@@ -17,13 +17,18 @@ export default {
     { sel: '#new', title: 'Pesanan baru', body: 'Isi nama & no. HP pembeli, scan barang, pilih ambil di rak atau beli di WIN, lalu simpan & cetak nota.' },
     { sel: '#hist', title: 'Riwayat', body: 'Tekan pesanan untuk cetak ulang nota, serahkan barang WIN, atau batalkan.' }
   ],
-  async render(el) {
+  async render(el, ctx = {}) {
     let items = [];
+    // 2.74 potongan dari Tukar barang (barang yang dikembalikan pembeli)
+    let tukars = [], tukar = null;
+    const wantTukar = +(ctx.params?.tukar || 0);
     el.innerHTML = `${pageHead('Toko offline')}
       <div class="stack">
         <section class="card stack" id="new">
           <div class="grid g2"><label class="field">Nama pembeli<input class="input" id="cn" placeholder="mis. Pak Joko" autocomplete="off"></label>
             <label class="field">No. HP<input class="input" id="cp" inputmode="tel" placeholder="08…" autocomplete="off"></label></div>
+          <div class="card" id="tkbox" style="background:var(--paper);padding:10px 12px;display:none"><label class="field" style="margin:0">Dari tukar barang (pembeli menukar barang marketplace)
+            <select class="input" id="tk"><option value="">— Bukan tukar barang —</option></select></label><div class="xs muted" id="tkinfo" style="margin-top:6px"></div></div>
           ${scanBox('sbo', 'Scan barang')}
           <input class="input" id="oq" placeholder="atau cari nama / kode barang" autocomplete="off">
           <div id="items"></div>
@@ -46,6 +51,7 @@ export default {
     const disc = () => Math.min(100, Math.max(0, parseFloat(String(el.querySelector('#dp')?.value || '0').replace(',', '.')) || 0));
     const paint = () => {
       const tot = items.reduce((a, i) => a + i.qty * i.price, 0);
+      const dsc = Math.round(tot * disc() / 100), pot = tukar ? Math.min(Number(tukar.kredit), tot - dsc) : 0;
       el.querySelector('#items').innerHTML = items.length ? `<div class="list no-page">${items.map((i, k) => `<div class="list-item ofl-row">
           <div class="grow" style="min-width:0"><b>${esc(i.p.name)}</b><div class="xs muted mono">${esc(i.p.sku)} · rak ${esc(i.p.rack_code || '–')} · stok ${avail(i.p)}</div>
             <div class="seg" role="group" aria-label="Sumber barang"><button type="button" class="${i.source === 'rak' ? 'on' : ''}" data-src="${k}:rak" ${avail(i.p) < i.qty ? 'disabled' : ''}>Ambil di rak</button><button type="button" class="${i.source === 'win' ? 'on' : ''}" data-src="${k}:win">Beli WIN</button></div></div>
@@ -53,7 +59,9 @@ export default {
             <label class="xs muted">Harga<input class="input sm num" data-pr="${k}" data-money value="${num(i.price)}" inputmode="numeric"></label>
             <button type="button" class="btn btn-ghost btn-sm" data-del="${k}" aria-label="Hapus" style="color:var(--red)">✕</button></div></div>`).join('')}</div>
         ${disc() ? `<div class="line-row"><span>Subtotal</span><span>${rp(tot)}</span></div><div class="line-row"><span>Diskon ${disc()}%</span><span class="neg">−${rp(Math.round(tot * disc() / 100))}</span></div>` : ''}
-        <div class="line-row total"><span>${items.reduce((a, i) => a + i.qty, 0)} barang${items.some((i) => i.source === 'win') ? ' · ada yang beli WIN' : ''}</span><span>${rp(tot - Math.round(tot * disc() / 100))}</span></div>`
+        ${tukar ? `<div class="line-row"><span>Potongan tukar barang <span class="xs muted mono">${esc(tukar.resi || '')}</span></span><span class="neg">−${rp(pot)}</span></div>
+          ${Number(tukar.kredit) > tot - dsc ? `<div class="alert yellow small">Belanja lebih kecil dari nilai barang tukar (${rp(tukar.kredit)}). Sisa ${rp(Number(tukar.kredit) - (tot - dsc))} <b>tidak dikembalikan</b>.</div>` : ''}` : ''}
+        <div class="line-row total"><span>${items.reduce((a, i) => a + i.qty, 0)} barang${items.some((i) => i.source === 'win') ? ' · ada yang beli WIN' : ''}${tukar ? ' · <b>pembeli bayar selisih</b>' : ''}</span><span>${rp(tot - dsc - pot)}</span></div>`
         : '<div class="small muted">Belum ada barang. Scan atau cari barangnya.</div>';
       el.querySelector('#save').disabled = !items.length;
     };
@@ -76,14 +84,35 @@ export default {
     el.querySelector('#save').onclick = async (e) => {
       e.target.disabled = true;
       try {
-        const r = await rpc('offline_order_save', { p: { name: el.querySelector('#cn').value, phone: el.querySelector('#cp').value, pay_method: el.querySelector('#pay').value, note: el.querySelector('#nt').value, diskon_pct: disc(),
+        const r = await rpc('offline_order_save', { p: { name: el.querySelector('#cn').value, phone: el.querySelector('#cp').value, pay_method: el.querySelector('#pay').value, note: el.querySelector('#nt').value, diskon_pct: disc(), tukar_id: tukar?.id || null,
           items: items.map((i) => ({ product_id: i.p.id, qty: i.qty, price: i.price, source: i.source })) } });
         toast(`Tersimpan ${r.order_no}${r.win ? ` · ${r.win} pcs beli di WIN` : ''}`, 'ok');
-        items = []; ['#cn', '#cp', '#nt'].forEach((s) => (el.querySelector(s).value = '')); el.querySelector('#dp').value = '0'; paint(); loadHist();
+        items = []; tukar = null; ['#cn', '#cp', '#nt'].forEach((s) => (el.querySelector(s).value = '')); el.querySelector('#dp').value = '0'; paint(); loadHist(); loadTukar();
         printNota(r.id);
       } catch (err) { toastErr(err); e.target.disabled = false; }
     };
 
+    const loadTukar = async () => {
+      const { data, error } = await supa.from('tukar_barang').select('id, resi, kembali, kredit, note, created_at').eq('status', 'menunggu').order('created_at', { ascending: false }).limit(50);
+      const box = el.querySelector('#tkbox');
+      if (error) { box.style.display = 'none'; return; }
+      tukars = data || [];
+      box.style.display = tukars.length || tukar ? '' : 'none';
+      const sel = el.querySelector('#tk');
+      sel.innerHTML = '<option value="">— Bukan tukar barang —</option>' + tukars.map((t) => `<option value="${t.id}">${esc(t.resi || '-')} · ${esc(t.kembali.map((k) => `${k.name} ×${k.qty}`).join(', ').slice(0, 60))} · ${rp(t.kredit)}</option>`).join('');
+      if (wantTukar && !tukar && tukars.some((t) => t.id === wantTukar)) { tukar = tukars.find((t) => t.id === wantTukar); fillName(); }
+      sel.value = tukar ? String(tukar.id) : '';
+      paintTukar();
+    };
+    const paintTukar = () => {
+      el.querySelector('#tkinfo').innerHTML = tukar ? `Barang kembali: ${tukar.kembali.map((k) => `${esc(k.name)} ×${k.qty}${k.rusak ? ` <span class="neg">(${k.rusak} rusak)</span>` : ''}`).join(' · ')}<br>Nilai potongan <b>${rp(tukar.kredit)}</b> · diterima ${fmtDateTime(tukar.created_at)}${tukar.note ? ' · ' + esc(tukar.note) : ''}<br>Scan barang pengganti di bawah, pembeli hanya membayar selisihnya.` : '';
+      paint();
+    };
+    function fillName() { if (tukar && !el.querySelector('#cn').value) { const nm = (tukar.note || '').split(' · ')[0]; el.querySelector('#cn').value = nm && !/^\d/.test(nm) ? nm : 'Tukar ' + (tukar.resi || ''); } }
+    el.querySelector('#tk').addEventListener('change', (e) => {
+      tukar = tukars.find((t) => String(t.id) === e.target.value) || null;
+      fillName(); paintTukar();
+    });
     const loadHist = async () => {
       const box = el.querySelector('#hist');
       const { data, error } = await supa.from('orders').select('id, order_no, status, total_jual, customer_name, customer_phone, created_at, note, order_items(qty, ready_qty, source)').eq('entry', 'offline').order('created_at', { ascending: false }).limit(40);
@@ -116,7 +145,7 @@ export default {
         }
       } catch (err) { toastErr(err); }
     });
-    paint(); loadHist();
+    paint(); loadHist(); loadTukar();
   }
 };
 
