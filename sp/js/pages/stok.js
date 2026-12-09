@@ -532,9 +532,13 @@ async function rackScan(box, st, rack) {
     const i = rows.findIndex((r) => r.id === p.id);
     if (i >= 0) { const [x] = rows.splice(i, 1); rows.unshift(x); } else rows.unshift({ id: p.id, sku: p.sku, name: p.name, qty: 0 });
     save(); paint();
-    box.querySelector('#plast').innerHTML = `<div class="alert blue small"><b>${esc(p.name)}</b> — isi jumlahnya di daftar di bawah.</div>`;
-    const q = box.querySelector('[data-pqty="0"]'); if (q) { q.focus(); q.select(); }
+    box.querySelector('#prows .list-item')?.classList.add('pick-hl');
+    box.querySelector('#prows').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    box.querySelector('#plast').innerHTML = `<div class="alert blue small"><b>${esc(p.name)}</b> ${i >= 0 ? `(${rows[0].qty} pcs)` : ''} — ada di paling atas daftar, ubah jumlahnya di sana.</div>`;
+    const q = box.querySelector('[data-pqty="0"]'); if (q) { q.focus({ preventScroll: true }); q.select(); }
   });
+  // 2.78 Enter di kotak cari = pilih hasil pertama
+  box.querySelector('#pq').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.value.trim()) { e.preventDefault(); box.querySelector('#pq + .ps-res .ps-item, .ps-res .ps-item')?.click(); } });
   on(box, 'click', '[data-pp]', (e, b) => { rows[+b.dataset.pp].qty++; save(); paint(); });
   on(box, 'click', '[data-pm]', (e, b) => { const i = +b.dataset.pm; rows[i].qty--; if (rows[i].qty <= 0) rows.splice(i, 1); save(); paint(); });
   on(box, 'change', '[data-pqty]', (e) => { const i = +e.target.dataset.pqty; rows[i].qty = Math.max(0, parseInt(e.target.value, 10) || 0); if (!rows[i].qty) rows.splice(i, 1); save(); paint(); });

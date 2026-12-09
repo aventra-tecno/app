@@ -1924,3 +1924,27 @@ html[data-theme="hitam"] .cpy { color: #6B4A00; background: #FFF4D6; }
 @media (max-width: 560px) { .grid.g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .grid.g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 560px) { .grid.g3 { grid-template-columns: 1fr; } }
+
+/* 2.78 Laba per barang & Penghasilan rapi di HP */
+@media (max-width: 899px) {
+  .card-h { flex-wrap: wrap; }
+  .card-h > .input { max-width: none !important; flex: 1 1 100%; }
+  table.tbl.mcard tbody tr.click { cursor: pointer; }
+  table.tbl.mcard tbody tr.click td:first-child { padding-bottom: 6px; }
+  table.tbl.mcard tbody tr.click td:first-child b { font-size: 14px; line-height: 1.35; }
+  table.tbl.mcard tfoot tr { background: var(--paper); border-top: 2px solid var(--line-2); }
+  table.tbl.mcard td[data-label=""] > span { text-align: left; }
+  table.tbl.mcard td.mono::before { font-family: inherit; }
+  .win-po summary { align-items: flex-start; }
+  .win-po summary > b { white-space: nowrap; }
+  .win-po summary .grow .xs { line-height: 1.45; }
+  #off .list-item, #toko .list-item, #rinci .list-item { gap: 10px; }
+  #off .list-item .right { flex: none; text-align: right; }
+  #rinci .list-item .grow, #off .list-item .grow { min-width: 0; }
+  .lb-sum .card b, .grid.g3 .card b { font-size: 15px; overflow-wrap: anywhere; }
+}
+/* 2.78 barang yang dipilih dari Cari nama: ditandai di paling atas */
+.pick-hl { background: #FFF7D6 !important; box-shadow: inset 4px 0 0 #E0B100; animation: pickHl 1.6s ease-out; }
+@keyframes pickHl { from { background: #FFE58A; } to { background: #FFF7D6; } }
+@media (prefers-reduced-motion: reduce) { .pick-hl { animation: none; } }
+.pick-hl { padding-left: 10px !important; padding-right: 6px !important; border-radius: 8px; }

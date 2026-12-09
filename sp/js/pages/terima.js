@@ -54,14 +54,17 @@ async function scanPO(el, id) {
     <div class="card stack" id="items"></div>
     <div class="row"><button class="btn btn-danger grow" id="short">Lapor kurang & selesai</button><button class="btn btn-primary btn-lg grow" id="done">Selesai terima</button></div>
   </div>`;
+  let pinned = [];   // 2.78 barang yang dipilih dari Cari nama -> tampil paling atas
   const paint = () => {
     const q = p.po_items.reduce((a, i) => a + i.qty, 0), r = p.po_items.reduce((a, i) => a + i.received_qty, 0);
+    const items = [...p.po_items].sort((a, b) => { const x = pinned.indexOf(a.product_id), y = pinned.indexOf(b.product_id); return (x < 0 ? 1e9 : x) - (y < 0 ? 1e9 : y); });
     el.querySelector('#items').innerHTML = `<div class="row between"><b>Sudah di-scan</b><span style="font-size:20px;font-weight:700">${r} <span class="small muted">/ ${q} item</span></span></div>
       <div class="progress"><div style="width:${q ? (r / q) * 100 : 0}%"></div></div>
-      ${p.po_items.map((i) => {
+      ${items.map((i) => {
         const full = i.received_qty >= i.qty;
         const toPack = p.to_meja ? 0 : Math.min(i.received_qty, i.for_orders), toRack = p.to_meja ? 0 : Math.max(0, i.received_qty - i.for_orders), toMeja = p.to_meja ? i.received_qty : 0;
-        return `<div class="row" style="padding:10px 0;border-top:1px solid var(--line)"><div class="grow"><b>${esc(i.products.name)}</b> <span class="small">${i.received_qty}/${i.qty}</span><div class="xs muted mono">${esc(i.products.sku)}</div></div>
+        return `<div class="row ${pinned[0] === i.product_id ? 'pick-hl' : ''}" data-row="${i.product_id}" style="padding:10px 0;border-top:1px solid var(--line)"><div class="grow"><b>${esc(i.products.name)}</b> <span class="small">${i.received_qty}/${i.qty}</span><div class="xs muted mono">${esc(i.products.sku)}</div>
+          ${!full && pinned.includes(i.product_id) ? `<div class="row" style="gap:6px;margin-top:6px"><button class="btn btn-sm" data-po1="${i.product_id}">+1</button><button class="btn btn-sm btn-primary" data-poisi="${i.product_id}">Isi jumlah masuk</button></div>` : ''}</div>
           <div class="stack s8" style="align-items:flex-end">${toMeja ? `<span class="tag green">${toMeja} → Meja</span>` : ''}${toPack ? `<span class="tag blue">${toPack} → Packing</span>` : ''}${toRack ? `<span class="tag">${toRack} → Rak ${esc(i.products.rack_code || '?')}</span>` : ''}${!full ? `<span class="tag red">Kurang ${i.qty - i.received_qty}</span>` : ''}</div></div>`;
       }).join('')}`;
   };
@@ -79,16 +82,19 @@ async function scanPO(el, id) {
     } catch (e) { toastErr(e); return false; }
   };
   bindScan(el, 'sb', onCode);
-  // 2.77 cari nama barang: pilih barang -> isi sendiri jumlah yang masuk (tidak otomatis +1)
-  itemSearch(el, onCode, async (pr) => {
+  // 2.78 cari nama barang: pilih / Enter -> barang pindah ke paling atas (stok TIDAK bertambah).
+  // Jumlah ditambah sendiri lewat tombol +1 / Isi jumlah masuk di baris itu, atau scan barcode.
+  itemSearch(el, onCode, (pr) => {
     const it = p.po_items.find((i) => i.product_id === pr.id);
     if (!it) { beep(false); toast(`${pr.name} tidak ada di daftar PO ini`, 'err'); return; }
-    const sisa = Math.max(it.qty - it.received_qty, 0);
-    if (!sisa) { beep(false); toast(`${pr.name} sudah lengkap (${it.qty})`, 'err'); return; }
-    const n = await askQty(pr.name, `Sudah di-scan ${it.received_qty} dari ${it.qty}. Sisa ${sisa}.`, sisa);
-    if (!n) return;
+    pinned = [pr.id, ...pinned.filter((x) => x !== pr.id)]; paint();
+    el.querySelector('#items').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    el.querySelector('#last').innerHTML = `<div class="alert blue small"><b>${esc(pr.name)}</b> ${it.received_qty}/${it.qty} — ada di paling atas daftar.</div>`;
+  });
+  const addPO = async (pid, n) => {
+    const it = p.po_items.find((i) => i.product_id === pid); if (!it) return;
     try {
-      const r = await rpc('receive_scan', { p_po: id, p_sku: pr.sku, p_qty: n });
+      const r = await rpc('receive_scan', { p_po: id, p_sku: it.products.sku, p_qty: n });
       const last = el.querySelector('#last');
       if (!r.ok) { beep(false); last.innerHTML = `<div class="alert red">${esc(r.msg)}</div>`; return; }
       beep(true);
@@ -96,6 +102,13 @@ async function scanPO(el, id) {
       last.innerHTML = `<div class="alert green"><b>${esc(r.name)}</b> +${n} · ${r.received}/${r.qty} → <b>${esc(dest)}</b></div>`;
       ({ data: p } = await load()); paint();
     } catch (e) { toastErr(e); }
+  };
+  on(el, 'click', '[data-po1]', (e, b) => addPO(+b.dataset.po1, 1));
+  on(el, 'click', '[data-poisi]', async (e, b) => {
+    const it = p.po_items.find((i) => i.product_id === +b.dataset.poisi); if (!it) return;
+    const sisa = Math.max(it.qty - it.received_qty, 0);
+    const n = await askQty(it.products.name, `Sudah di-scan ${it.received_qty} dari ${it.qty}. Sisa ${sisa}.`, sisa);
+    if (n) addPO(it.product_id, n);
   });
   const finish = async (short) => {
     const q = p.po_items.reduce((a, i) => a + i.qty, 0), r = p.po_items.reduce((a, i) => a + i.received_qty, 0);
@@ -120,11 +133,16 @@ async function scanDirect(el, id, p, load) {
       <div class="card stack" id="scan"><div class="chips" id="imode" role="tablist" aria-label="Cara input barang"><button class="chip" data-imode="scan">${icon('scan', 15)} Scan barcode</button><button class="chip" data-imode="cari">${icon('search', 15)} Cari nama barang</button></div><div id="sbwrap">${scanBox('sb', 'Scan barang WIN yang datang')}</div><div class="stack s8 hidden" id="srch"><input class="input" id="srchin" placeholder="Ketik nama / kode barang, misal: panel vario hitam" autocomplete="off" enterkeyhint="search"></div><div class="xs muted">Angka di belakang kode = isi kolian: <span class="mono">…AA1</span> / <span class="mono">…AA</span> = 1 pcs, <span class="mono">…AA9</span> = 9 pcs.</div><div id="last" aria-live="polite"></div></div>` : ''}
     <div class="card stack" id="items"></div>
   </div>`;
+  let pinned = [], pending = [];   // 2.78 dipilih dari Cari nama -> paling atas; pending = belum ada di daftar
   const paint = () => {
-    const items = [...p.po_items].sort((a, b) => b.id - a.id);
+    const rank = (pid) => { const x = pinned.indexOf(pid); return x < 0 ? 1e9 : x; };
+    const items = [...p.po_items].sort((a, b) => rank(a.product_id) - rank(b.product_id) || b.id - a.id);
+    pending = pending.filter((x) => !p.po_items.some((i) => i.product_id === x.id));
     const t = items.reduce((a, i) => a + i.received_qty, 0);
     el.querySelector('#items').innerHTML = `<div class="row between"><b>${open ? 'Sudah di-scan' : 'Diterima'}</b><span style="font-size:22px;font-weight:700">${t} <span class="small muted">barang · ${items.length} macam</span></span></div>
-      ${items.length ? items.map((i) => `<div class="row" style="padding:10px 0;border-top:1px solid var(--line)"><div class="grow" style="min-width:0"><b>${esc(i.products.name)}</b><div class="xs muted mono">${esc(i.products.sku)}${i.products.rack_code ? ' · rak ' + esc(i.products.rack_code) : ''}</div></div>
+      ${pending.map((x) => `<div class="row pick-hl" style="padding:10px 0;border-top:1px solid var(--line)"><div class="grow" style="min-width:0"><b>${esc(x.name)}</b><div class="xs muted mono">${esc(x.sku)}${x.rack_code ? ' · rak ' + esc(x.rack_code) : ''} · <span class="neg">belum ada di daftar</span></div></div>
+        <div class="row" style="gap:6px"><button class="btn btn-sm" data-pnew1="${x.id}">+1</button><button class="btn btn-sm btn-primary" data-pnewn="${x.id}">Isi jumlah</button><button class="btn btn-ghost btn-sm" data-pnewx="${x.id}" aria-label="Hapus">✕</button></div></div>`).join('')}
+      ${items.length ? items.map((i) => `<div class="row ${pinned[0] === i.product_id ? 'pick-hl' : ''}" style="padding:10px 0;border-top:1px solid var(--line)"><div class="grow" style="min-width:0"><b>${esc(i.products.name)}</b><div class="xs muted mono">${esc(i.products.sku)}${i.products.rack_code ? ' · rak ' + esc(i.products.rack_code) : ''}</div></div>
         ${open ? `<div class="qty-step"><button class="btn btn-ghost btn-sm" data-undo="${i.id}" aria-label="Kurangi 1">−</button><button class="qs-n" data-setq="${i.id}" aria-label="Ubah jumlah">${i.received_qty}</button><button class="btn btn-ghost btn-sm" data-plus="${i.id}" aria-label="Tambah 1">+</button></div>` : `<b style="font-size:18px">${i.received_qty}</b>`}</div>`).join('')
         : '<div class="small muted">Belum ada barang. Scan barang pertama.</div>'}`;
   };
@@ -144,11 +162,18 @@ async function scanDirect(el, id, p, load) {
     } catch (e) { toastErr(e); return false; }
   };
   bindScan(el, 'sb', onCode);
-  // 2.77 cari nama barang: pilih barang -> isi sendiri jumlah yang masuk (tidak otomatis +1)
-  itemSearch(el, onCode, async (pr) => {
+  // 2.78 cari nama barang: pilih / Enter -> barang pindah ke paling atas (stok TIDAK bertambah).
+  // Jumlah diubah sendiri lewat − / angka / + di baris itu. Barang yang belum ada di daftar muncul di atas dengan tombol +1 / Isi jumlah.
+  itemSearch(el, onCode, (pr) => {
+    const it = p.po_items.find((i) => i.product_id === pr.id);
+    pinned = [pr.id, ...pinned.filter((x) => x !== pr.id)];
+    if (!it && !pending.some((x) => x.id === pr.id)) pending.unshift({ id: pr.id, sku: pr.sku, name: pr.name, rack_code: pr.rack_code });
+    paint();
+    el.querySelector('#items').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    el.querySelector('#last').innerHTML = `<div class="alert blue small"><b>${esc(pr.name)}</b> ${it ? `sudah ${it.received_qty}` : 'belum ada di daftar'} — ada di paling atas daftar.</div>`;
+  });
+  const addNew = async (pr, n) => {
     let it = p.po_items.find((i) => i.product_id === pr.id);
-    const n = await askQty(pr.name, it ? `Sudah ${it.received_qty} di daftar ini. Jumlah yang diisi akan ditambahkan.` : 'Belum ada di daftar ini.', null);
-    if (!n) return;
     try {
       const before = it ? it.received_qty : 0;
       if (!it) {
@@ -161,7 +186,11 @@ async function scanDirect(el, id, p, load) {
       await reload(); beep(true);
       el.querySelector('#last').innerHTML = `<div class="alert green"><b>${esc(pr.name)}</b> +${n} · jadi ${before + n}</div>`;
     } catch (e) { toastErr(e); }
-  });
+  };
+  const pend = (pid) => pending.find((x) => x.id === pid);
+  on(el, 'click', '[data-pnew1]', (e, b) => { const x = pend(+b.dataset.pnew1); if (x) addNew(x, 1); });
+  on(el, 'click', '[data-pnewn]', async (e, b) => { const x = pend(+b.dataset.pnewn); if (!x) return; const n = await askQty(x.name, 'Belum ada di daftar ini.', null); if (n) addNew(x, n); });
+  on(el, 'click', '[data-pnewx]', (e, b) => { pending = pending.filter((x) => x.id !== +b.dataset.pnewx); paint(); });
   on(el, 'click', '[data-undo]', async (e, b) => { try { await rpc('win_direct_undo', { p_item: +b.dataset.undo }); await reload(); } catch (err) { toastErr(err); } });
   on(el, 'click', '[data-plus]', (e, b) => { const it = p.po_items.find((i) => i.id === +b.dataset.plus); if (it) setQ(it.id, it.received_qty + 1); });
   on(el, 'click', '[data-setq]', async (e, b) => {
