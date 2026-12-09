@@ -130,7 +130,9 @@ export async function render(el, ctx) {
           return `${hari ? `<div class="ib-day">${new Date(m.at).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })}</div>` : ''}
           <div class="ib-msg ${m.from_me ? 'me' : 'them'}">
             ${m.ctwa ? `<div class="ib-note ctwa">Dari iklan CTWA${chat.ad_name ? ': ' + esc(chat.ad_name) : ''}</div>` : ''}
-            <div class="ib-bubble">${isiPesan(m, chat.kode)}<span class="ib-time">${jam(m.at)}</span></div>
+            <div class="ib-bubble ${m.dihapus_at ? 'hapus' : ''}">${isiPesan(m, chat.kode)}<span class="ib-time">${m.diedit_at ? 'diedit · ' : ''}${jam(m.at)}</span></div>
+            ${m.dihapus_at ? `<div class="ib-note hapus">${icon('trash')}Dihapus ${m.from_me ? 'CS' : 'pelanggan'} ${jam(m.dihapus_at)} · isi tetap tersimpan</div>` : ''}
+            ${m.teks_asli ? `<div class="ib-note edit" title="${esc(m.teks_asli)}">Sebelum diedit: ${esc(m.teks_asli.slice(0, 80))}${m.teks_asli.length > 80 ? '…' : ''}</div>` : ''}
             ${m.kode ? `<div class="ib-note kode">${icon('check')}Kode ${esc(m.kode)} terbaca bot · tercatat di Leads</div>` : ''}
           </div>`;
         }).join('') || '<div class="ib-day">Belum ada pesan tersimpan</div>'}
@@ -250,6 +252,7 @@ export async function render(el, ctx) {
     fTanda = b.dataset.t; $$('#ibTanda .chip', el).forEach((x) => x.classList.toggle('on', x === b)); muat();
   };
 
+  try { const dari = sessionStorage.getItem('ib_buka'); if (dari) { sessionStorage.removeItem('ib_buka'); bukaId = dari; } } catch { /* abaikan */ }
   drawChat();
   await muat();
   if (bukaId) buka(bukaId);

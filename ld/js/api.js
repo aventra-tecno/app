@@ -57,6 +57,32 @@ const real = {
     }
     return must(await r.order('last_at', { ascending: false }).range(offset, offset + 19));
   },
+  // ----- Pantau teks & closing rate (Premium) -----
+  async pantauAturan(tid) { const c = await client(); return must(await c.from('pantau_aturan').select('*').eq('tenant_id', tid).order('created_at')); },
+  async simpanAturan(row) {
+    const c = await client();
+    if (row.id) return must(await c.from('pantau_aturan').update(row).eq('id', row.id).select('*').single());
+    return must(await c.from('pantau_aturan').insert(row).select('*').single());
+  },
+  async hapusAturan(id) { const c = await client(); must(await c.from('pantau_aturan').delete().eq('id', id)); },
+  async temuan(tid, { from, to, aturan = '', wa = '', siapa = '', status = '', offset = 0 } = {}) {
+    const c = await client();
+    let r = c.from('pantau_temuan').select('*', { count: 'exact' }).eq('tenant_id', tid).gte('at', from).lt('at', to);
+    if (aturan) r = r.eq('aturan_id', aturan);
+    if (wa) r = r.eq('wa_number_id', wa);
+    if (siapa) r = r.eq('from_me', siapa === 'cs');
+    if (status === 'baru') r = r.is('ditinjau_at', null);
+    if (status === 'dihapus') r = r.not('dihapus_at', 'is', null);
+    const { data, error, count } = await r.order('at', { ascending: false }).range(offset, offset + 19);
+    if (error) throw new Error(error.message);
+    return { rows: data, total: count || 0 };
+  },
+  async tinjauTemuan(id, uid) { const c = await client(); must(await c.from('pantau_temuan').update({ ditinjau_at: new Date().toISOString(), ditinjau_oleh: uid }).eq('id', id)); },
+  async konversi(tid, from, to) {
+    const c = await client();
+    return must(await c.from('wa_konversi').select('*').eq('tenant_id', tid)
+      .or(`and(masuk_at.gte.${from},masuk_at.lt.${to}),and(closing_at.gte.${from},closing_at.lt.${to})`).limit(20000));
+  },
   async lengkapiLeads(tid) { const c = await client(); return must(await c.rpc('lengkapi_leads', { p_tenant: tid })); },
   async hubungkanChatKlik(chatId, clickId) { const c = await client(); return must(await c.rpc('hubungkan_chat_klik', { p_chat: chatId, p_click: clickId })); },
   async inboxChat(id) {
@@ -200,6 +226,7 @@ const D = (() => {
   const tid = 'demo-tenant';
   const now = Date.now();
   const tenant = { id: tid, nama: 'Mahyra Relaksia (contoh)', prefix: 'MR', teks_promo: 'bonus 15 menit',
+    plan: 'pro', rekening_resmi: ['7350441111'], closing_cfg: { semua: false, teks: ['saya mau pijat', 'kode promo'], nama_tanggal: true, order: ['FORMAT ORDER', 'Alamat'], order_mode: 'semua' },
     public_key: 'pk_demo1234567890abcdef', pixel_id: '123456789012345', test_event_code: 'TEST40462', pixel_browser: true, vc_name: 'Pijat Panggilan Surabaya', created_at: new Date(now - 30 * 864e5).toISOString() };
   const wa = [
     { id: 'w1', tenant_id: tid, label: 'SBY', phone: '6285778082138', template: 'Halo Mahyra Surabaya, saya mau pijat. Kode promo: {kode} ({promo})', aktif: true },
@@ -331,8 +358,43 @@ function demoMsgs(id) {
   add(70, false, 'Daerah Rungkut kak. Harganya berapa?');
   add(65, true, 'Untuk 90 menit Rp135.000 kak, sudah termasuk transport.');
   if (c.kode || c.ad_name) add(40, false, '', { tipe: 'foto' });
+  demoPantau().temuan.filter((x) => x.chat_id === id).forEach((x) => add(30, x.from_me, x.teks, { dihapus_at: x.dihapus_at }));
   add(0, c.last_from_me, c.last_text);
   return (_msgs[id] = m);
+}
+
+// ---- data contoh Pantau & Closing rate ----
+let _pantau = null;
+function demoPantau() {
+  if (_pantau) return _pantau;
+  const chats = demoChats();
+  const aturan = [
+    { id: 'pa1', nama: 'Transfer ke rekening pribadi', mode: 'kata', kata: ['transfer ke saya', 'tf ke saya', 'rekening saya', 'rek pribadi'], siapa: 'cs', aktif: true },
+    { id: 'pa2', nama: 'Nomor rekening di luar rekening resmi', mode: 'rekening', kata: [], siapa: 'semua', aktif: true },
+    { id: 'pa3', nama: 'Pesan yang dihapus CS', mode: 'hapus', kata: [], siapa: 'cs', aktif: true },
+    { id: 'pa4', nama: 'Ajak pindah nomor', mode: 'kata', kata: ['chat ke nomor ini', 'wa pribadi', 'nomor saya yang lain'], siapa: 'cs', aktif: true },
+  ];
+  const contoh = [
+    ['pa1', true, 'Kak transfer ke saya aja ya biar cepat diproses, nanti saya teruskan', 'transfer ke saya', true],
+    ['pa2', true, 'Silakan transfer ke BCA 7350 4412 98 a.n. Rina', '7350441298', true],
+    ['pa3', true, 'Rekening saya 1239-8812-77 ya kak', 'pesan dihapus', true],
+    ['pa4', true, 'Untuk promo khusus chat ke nomor ini aja kak 0813xxxx', 'chat ke nomor ini', false],
+    ['pa2', false, 'Sudah saya transfer ke 0987 6543 2100 ya', '098765432100', false],
+    ['pa1', true, 'tf ke saya dulu DP-nya kak', 'tf ke saya', false],
+  ];
+  const temuan = contoh.map(([a, cs, teks, cocok, hapus], i) => {
+    const c = chats[(i * 5 + 2) % chats.length];
+    const at = new Date(Date.now() - (i * 7 + 2) * 3600e3).toISOString();
+    return { id: 'pt' + i, chat_id: c.id, aturan_id: a, aturan_nama: aturan.find((x) => x.id === a).nama, wa_number_id: c.wa_number_id, phone: c.phone, nama: c.nama,
+      from_me: cs, teks, cocok, at, dihapus_at: hapus ? new Date(Date.parse(at) + 4 * 60e3).toISOString() : null, diedit_at: null, ditinjau_at: i > 3 ? at : null };
+  });
+  const sumber = ['teks', 'teks', 'semua', 'nama'];
+  const konversi = chats.map((c, i) => {
+    const masuk = new Date(Date.now() - ((i * 13) % 160 + 1) * 3600e3).toISOString();
+    const closing = i % 3 === 0 || (c.lead && c.lead.paid_at) ? new Date(Date.parse(masuk) + ((i % 5) + 1) * 47 * 60e3).toISOString() : null;
+    return { id: 'kv' + i, chat_id: c.id, wa_number_id: c.wa_number_id, phone: c.phone, nama: c.nama, masuk_at: i % 11 === 10 ? null : masuk, masuk_sumber: i % 11 === 10 ? null : sumber[i % 4], closing_at: i % 11 === 10 ? masuk : closing };
+  });
+  return (_pantau = { aturan, temuan, konversi });
 }
 
 const demo = {
@@ -360,6 +422,16 @@ const demo = {
     return wait(list.sort((a, b) => b.last_at.localeCompare(a.last_at)).slice(offset, offset + 20));
   },
   async lengkapiLeads() { return wait(0); },
+  async pantauAturan() { return wait(demoPantau().aturan.map((a) => ({ ...a }))); },
+  async simpanAturan(row) { const P = demoPantau(); if (row.id) return Object.assign(P.aturan.find((a) => a.id === row.id), row); const a = { ...row, id: 'pa' + Date.now(), created_at: new Date().toISOString() }; P.aturan.push(a); return a; },
+  async hapusAturan(id) { const P = demoPantau(); P.aturan = P.aturan.filter((a) => a.id !== id); },
+  async temuan(t, { from, to, aturan = '', wa = '', siapa = '', status = '', offset = 0 } = {}) {
+    const list = demoPantau().temuan.filter((x) => x.at >= from && x.at < to && (!aturan || x.aturan_id === aturan) && (!wa || x.wa_number_id === wa)
+      && (!siapa || x.from_me === (siapa === 'cs')) && (status !== 'baru' || !x.ditinjau_at) && (status !== 'dihapus' || x.dihapus_at));
+    return wait({ rows: list.slice(offset, offset + 20), total: list.length });
+  },
+  async tinjauTemuan(id) { demoPantau().temuan.find((x) => x.id === id).ditinjau_at = new Date().toISOString(); },
+  async konversi(t, from, to) { return wait(demoPantau().konversi.filter((k) => (k.masuk_at && k.masuk_at >= from && k.masuk_at < to) || (k.closing_at && k.closing_at >= from && k.closing_at < to))); },
   async hubungkanChatKlik(chatId, clickId) {
     const ch = demoChats().find((x) => x.id === chatId); const k = D.clicks.find((x) => x.id === clickId);
     if (D.leads.some((l) => l.click_id === clickId)) throw new Error(`Klik ${k.kode} sudah terhubung ke chat lain`);

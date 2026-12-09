@@ -1,6 +1,7 @@
 // Aventra Leads · Kinerja CS (v1.12.0)
 import { api } from '../api.js';
-import { esc, rp, num, range, TAHAP, ALASAN, $ } from '../ui.js';
+import { esc, rp, num, range, TAHAP, ALASAN, isPro, $ } from '../ui.js';
+import { api as _api } from '../api.js';
 
 let mode = localStorage.getItem('ld_kinerja_mode') || 'cs';
 
@@ -101,10 +102,54 @@ export async function render(el, { state }) {
       <h3>Alasan belum closing (tim)</h3>
       <div class="bars">${alTop.map(([k, v]) => `<div class="bar-row al"><span></span><span>${esc(ALASAN[k])}</span><div class="bar"><i style="width:${v / maxAl * 100}%"></i></div><b>${v}</b></div>`).join('') || '<p class="muted">CS belum mengisi alasan di menu Leads & Closing.</p>'}</div>
     </div>
-  </div>`;
+  </div>
+  <div id="crWa" class="mt"></div>`;
+  closingRateWa($('#crWa', el), state, from, to);
 
   $('#kmode', el).onclick = (e) => {
     const b = e.target.closest('[data-m]'); if (!b) return;
     mode = b.dataset.m; localStorage.setItem('ld_kinerja_mode', mode); render(el, { state });
   };
+}
+
+// ---------------------------------------------------------------- v1.21.0: Closing rate dari chat WA (Premium)
+const SUMBER_CR = { teks: 'teks iklan', semua: 'semua chat', nama: 'nama bertanggal' };
+async function closingRateWa(el, state, from, to) {
+  const t = state.tenant;
+  if (!isPro(t)) { el.innerHTML = '<div class="card pro-lock sm"><span class="pro-badge">PRO</span><b>Closing rate dari chat WA</b><span class="muted small">Hitung closing otomatis dari format order yang dikirim CS. Fitur Premium.</span></div>'; return; }
+  if (!t.closing_cfg) { el.innerHTML = '<div class="note warn"><div><b>Closing rate dari chat WA</b> belum diatur. Buka <b>Pengaturan → Pantau &amp; Closing</b>, isi kapan chat dihitung dan kata format order.</div></div>'; return; }
+  el.innerHTML = '<div class="card"><div class="loading">Menghitung closing rate chat WA…</div></div>';
+  let rows;
+  try { rows = await _api.konversi(t.id, from, to); }
+  catch (e) { el.innerHTML = `<div class="note bad"><div>${esc(e.message)}. Jalankan update-1.20.sql dulu.</div></div>`; return; }
+  const inP = (iso) => iso && iso >= from && iso < to;
+  const waLabel = Object.fromEntries(state.wa.map((w) => [w.id, w.label]));
+  const g = {};
+  rows.forEach((k) => {
+    const x = (g[k.wa_number_id || '-'] ??= { k: k.wa_number_id || '-', masuk: 0, close: 0, luar: 0, sb: { teks: 0, semua: 0, nama: 0 }, sbc: { teks: 0, semua: 0, nama: 0 }, w: [] });
+    if (inP(k.masuk_at)) {
+      x.masuk++; x.sb[k.masuk_sumber] = (x.sb[k.masuk_sumber] || 0) + 1;
+      if (k.closing_at) { x.close++; x.sbc[k.masuk_sumber] = (x.sbc[k.masuk_sumber] || 0) + 1; x.w.push(Date.parse(k.closing_at) - Date.parse(k.masuk_at)); }
+    } else if (!k.masuk_at && inP(k.closing_at)) x.luar++;
+  });
+  const list = Object.values(g).filter((x) => x.masuk || x.luar).sort((a, b) => b.close - a.close || b.masuk - a.masuk);
+  const T = list.reduce((a, x) => ({ masuk: a.masuk + x.masuk, close: a.close + x.close, luar: a.luar + x.luar }), { masuk: 0, close: 0, luar: 0 });
+  const aktif = Object.keys(SUMBER_CR).filter((k) => (k === 'teks' ? t.closing_cfg.teks?.length : t.closing_cfg[k === 'nama' ? 'nama_tanggal' : 'semua']));
+  el.innerHTML = `<div class="card flush">
+    <div class="card-head"><h3>Closing rate dari chat WA <span class="pro-badge">PRO</span></h3>
+      <small class="muted">Closing = CS mengirim format order · dihitung dari: ${aktif.map((k) => SUMBER_CR[k]).join(', ') || '-'}</small></div>
+    <div class="kpis three cr-kpi">
+      <div class="kpi"><small>Closing rate</small><b>${pct(T.close, T.masuk)}</b><span>${num(T.close)} closing dari ${num(T.masuk)} chat terhitung</span></div>
+      <div class="kpi"><small>Chat terhitung</small><b>${num(T.masuk)}</b><span>${aktif.map((k) => `${SUMBER_CR[k]} ${num(list.reduce((a, x) => a + (x.sb[k] || 0), 0))}`).join(' · ')}</span></div>
+      <div class="kpi"><small>Closing di luar aturan</small><b>${num(T.luar)}</b><span>format order terkirim, tapi chat-nya tidak memenuhi aturan "dihitung"</span></div>
+    </div>
+    <table class="tbl kin"><thead><tr><th>Nomor / cabang</th><th class="r">Chat terhitung</th>${aktif.map((k) => `<th class="r">${SUMBER_CR[k]}</th>`).join('')}<th class="r">Closing</th><th class="r">Ke closing</th><th class="r">Di luar aturan</th></tr></thead>
+    <tbody>${list.map((x) => `<tr>
+      <td data-l="Nomor"><div class="kin-who"><span class="avatar">${esc(((waLabel[x.k] || '?')[0] || '?').toUpperCase())}</span><div><b>${esc(waLabel[x.k] || 'Tanpa nomor')}</b><small>nomor WA</small></div></div></td>
+      <td class="r" data-l="Chat terhitung"><b>${num(x.masuk)}</b></td>
+      ${aktif.map((k) => `<td class="r" data-l="${SUMBER_CR[k]}">${x.sb[k] ? `${num(x.sbc[k] || 0)}/${num(x.sb[k])} <small class="muted">${pct(x.sbc[k] || 0, x.sb[k])}</small>` : '<span class="muted">–</span>'}</td>`).join('')}
+      <td class="r" data-l="Closing"><b>${num(x.close)}</b> <span class="badge ${x.masuk && x.close / x.masuk >= 0.25 ? 'ok' : x.masuk && x.close / x.masuk >= 0.15 ? 'warn' : 'bad'}">${pct(x.close, x.masuk)}</span></td>
+      <td class="r" data-l="Ke closing">${jamStr(median(x.w))}</td>
+      <td class="r" data-l="Di luar aturan">${x.luar ? num(x.luar) : '<span class="muted">–</span>'}</td></tr>`).join('') || `<tr><td colspan="${5 + aktif.length}" class="empty">Belum ada chat terhitung di periode ini. Data mulai terkumpul setelah aturan disimpan.</td></tr>`}</tbody></table>
+  </div>`;
 }

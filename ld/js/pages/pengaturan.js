@@ -1,11 +1,11 @@
 // Aventra Leads · Pengaturan
 import { api } from '../api.js';
 import { FUNCTIONS_URL, SCRIPT_URL } from '../config.js';
-import { esc, num, waktu, jam, modal, toast, icon, copyText, metaDates, $, $$ } from '../ui.js';
+import { esc, num, waktu, jam, modal, toast, icon, copyText, metaDates, isPro, kunciPro, $, $$ } from '../ui.js';
 import { loadTenantData } from '../app.js';
 
 let tab = 'bisnis';
-const TABS = { bisnis: 'Bisnis', pixel: 'Pixel & Token', meta: 'Meta Ads', wa: 'Nomor WA & Scan QR', pasang: 'Pasang di Landing Page', tes: 'Tes Pemasangan', ext: 'Ekstensi WhatsApp', api: 'API untuk ERP' };
+const TABS = { bisnis: 'Bisnis', pixel: 'Pixel & Token', meta: 'Meta Ads', wa: 'Nomor WA & Scan QR', pantau: 'Pantau & Closing ★', pasang: 'Pasang di Landing Page', tes: 'Tes Pemasangan', ext: 'Ekstensi WhatsApp', api: 'API untuk ERP' };
 
 export async function render(el, ctx) {
   el.innerHTML = `<div class="tabs">${Object.entries(TABS).map(([k, v]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${v}</button>`).join('')}</div><div id="tabBody"></div>`;
@@ -14,7 +14,7 @@ export async function render(el, ctx) {
     tab = b.dataset.t; clearInterval(tesTimer); clearInterval(gwTimer); $$('.tabs button', el).forEach((x) => x.classList.toggle('on', x === b)); draw();
   };
   const body = $('#tabBody', el);
-  const draw = () => ({ bisnis, pixel, meta: metaAds, wa, pasang, tes, ext: extTab, api: apiTab })[tab === 'wagw' ? (tab = 'wa') : tab](body, ctx);
+  const draw = () => ({ bisnis, pixel, meta: metaAds, wa, pantau: pantauTab, pasang, tes, ext: extTab, api: apiTab })[tab === 'wagw' ? (tab = 'wa') : tab](body, ctx);
   draw();
 }
 
@@ -569,3 +569,127 @@ const EVENTS = [
 const KAPAN = { load: 'Saat halaman dibuka', scroll: 'Saat scroll 50% halaman', lama: 'Setelah 30 detik di halaman', wa: 'Saat klik tombol WA', klik: 'Saat klik tombol khusus' };
 const DEF_W = { ViewContent: 'load', Search: 'klik', AddToCart: 'wa', InitiateCheckout: 'wa', Schedule: 'wa', FindLocation: 'klik', CustomizeProduct: 'klik', SubmitApplication: 'klik' };
 const evAktif = (t) => (Array.isArray(t.pixel_events) ? t.pixel_events : [{ e: 'PageView', w: 'load' }, { e: 'ViewContent', w: 'load' }]);
+
+// ---------------------------------------------------------------- Pantau teks & aturan closing (v1.21.0, Premium)
+const PRESET = [
+  { nama: 'Transfer ke rekening pribadi', mode: 'kata', siapa: 'cs', kata: ['transfer ke saya', 'tf ke saya', 'transfer ke rekening saya', 'rekening saya', 'rek saya', 'rek pribadi', 'dana saya', 'ovo saya', 'gopay saya', 'shopeepay saya'] },
+  { nama: 'Nomor rekening di luar rekening resmi', mode: 'rekening', siapa: 'semua', kata: [] },
+  { nama: 'Pesan yang dihapus CS', mode: 'hapus', siapa: 'cs', kata: [] },
+  { nama: 'Ajak pindah nomor / di luar kantor', mode: 'kata', siapa: 'cs', kata: ['chat ke nomor ini', 'wa pribadi', 'nomor saya yang lain', 'langsung ke saya aja', 'jangan lewat admin'] },
+  { nama: 'Pelanggan komplain', mode: 'kata', siapa: 'pelanggan', kata: ['kecewa', 'komplain', 'tidak puas', 'refund', 'uang kembali', 'penipu'] },
+];
+const MODE = { kata: 'Kata / kalimat', rekening: 'Nomor rekening asing', hapus: 'Pesan dihapus', regex: 'Pola (regex, lanjutan)' };
+const SIAPA = { cs: 'Ditulis CS', pelanggan: 'Ditulis pelanggan', semua: 'CS & pelanggan' };
+const baris = (s) => s.split(/\n|,/).map((x) => x.trim()).filter(Boolean);
+
+async function pantauTab(el, { state }) {
+  const t = state.tenant;
+  if (!isPro(t)) { el.innerHTML = kunciPro('Pantau teks & closing rate'); return; }
+  el.innerHTML = '<div class="loading">Memuat…</div>';
+  let aturan;
+  try { aturan = await api.pantauAturan(t.id); }
+  catch (e) { el.innerHTML = `<div class="note bad"><div>${esc(e.message)}. Jalankan update-1.20.sql dulu.</div></div>`; return; }
+  const cfg = { semua: false, teks: [], nama_tanggal: false, order: [], order_mode: 'semua', ...(t.closing_cfg || {}) };
+
+  const draw = () => {
+    el.innerHTML = `<div class="grid2 g-top pantau-set">
+      <div class="stack">
+        <div class="card">
+          <h3>${icon('eye')}Pantau teks <span class="pro-badge">PRO</span></h3>
+          <p class="muted small">Gateway memeriksa setiap pesan CS & pelanggan. Yang cocok masuk menu <b>Pantau Chat</b> (hanya owner/admin) dan tetap tersimpan walau pesannya dihapus.</p>
+          <div class="pa-list">${aturan.map((a) => `<div class="pa-row ${a.aktif ? '' : 'off'}" data-id="${a.id}">
+              <label class="switch"><input type="checkbox" data-a="aktif" ${a.aktif ? 'checked' : ''}><span></span></label>
+              <div class="pa-mid"><b>${esc(a.nama)}</b><small>${MODE[a.mode]} · ${SIAPA[a.siapa]}${a.mode === 'kata' ? ` · ${a.kata.length} kata` : ''}</small>
+                ${a.mode === 'kata' ? `<span class="pa-kata">${a.kata.slice(0, 6).map((k) => `<code>${esc(k)}</code>`).join(' ')}${a.kata.length > 6 ? ' …' : ''}</span>` : ''}</div>
+              <button class="btn sm" data-a="ubah">${icon('edit')}</button>
+            </div>`).join('') || '<p class="muted small">Belum ada aturan. Mulai dari contoh di bawah.</p>'}</div>
+          <div class="btn-row"><button class="btn primary sm" id="paAdd">${icon('plus')}Aturan baru</button>
+            ${PRESET.filter((p) => !aturan.some((a) => a.nama === p.nama)).map((p, i) => `<button class="btn sm" data-preset="${PRESET.indexOf(p)}">+ ${esc(p.nama)}</button>`).join('')}</div>
+        </div>
+        <form class="card form" id="rek">
+          <h3>Rekening resmi usaha</h3>
+          <p class="muted small">Nomor rekening / e-wallet resmi. Aturan "Nomor rekening asing" tidak menandai nomor di daftar ini.</p>
+          <label>Satu nomor per baris (angka saja)<textarea name="rek" rows="3" placeholder="7350441111&#10;1234567890">${esc((t.rekening_resmi || []).join('\n'))}</textarea></label>
+          <button class="btn primary sm">Simpan rekening</button>
+        </form>
+      </div>
+      <form class="card form" id="cl">
+        <h3>${icon('award')}Aturan closing rate CS <span class="pro-badge">PRO</span></h3>
+        <p class="muted small">Terpisah dari Leads. Dihitung per nomor WA (cabang/CS) di menu <b>Kinerja CS</b> → Closing rate chat.</p>
+        <fieldset><legend>1. Chat mulai dihitung jika…</legend>
+          <label class="check"><input type="checkbox" name="pakai_teks" ${cfg.teks.length ? 'checked' : ''}><span><b>Pesan pelanggan mengandung teks iklan</b><small class="muted block">mis. teks otomatis dari iklan CTWA / landing page</small></span></label>
+          <textarea name="teks" rows="3" placeholder="Halo, saya mau tanya promo&#10;Saya mau pesan cuci AC">${esc(cfg.teks.join('\n'))}</textarea>
+          <label class="check"><input type="checkbox" name="semua" ${cfg.semua ? 'checked' : ''}><span><b>Semua chat baru dari pelanggan</b><small class="muted block">tanpa kata apa pun, setiap pelanggan yang chat dihitung</small></span></label>
+          <label class="check"><input type="checkbox" name="nama_tanggal" ${cfg.nama_tanggal ? 'checked' : ''}><span><b>Nama kontak mengandung tanggal</b><small class="muted block">mis. CS menyimpan kontak "Budi Gubeng 9/12" atau "Rina 12 Des"</small></span></label>
+        </fieldset>
+        <fieldset><legend>2. Dihitung closing jika CS mengirim format order berisi…</legend>
+          <textarea name="order" rows="4" placeholder="FORMAT ORDER&#10;Nama&#10;Alamat&#10;Tanggal">${esc(cfg.order.join('\n'))}</textarea>
+          <label>Cocok jika<select name="order_mode"><option value="semua" ${cfg.order_mode === 'semua' ? 'selected' : ''}>Semua kata di atas ada di pesan</option><option value="salah_satu" ${cfg.order_mode === 'salah_satu' ? 'selected' : ''}>Salah satu kata ada di pesan</option></select></label>
+        </fieldset>
+        <p class="muted small">Berlaku untuk chat yang masuk setelah disimpan. Closing dihitung sekali per chat.</p>
+        <button class="btn primary">Simpan aturan closing</button>
+      </form>
+    </div>`;
+
+    $('#paAdd', el).onclick = () => ubah({ nama: '', mode: 'kata', siapa: 'cs', kata: [], aktif: true });
+    $$('[data-preset]', el).forEach((b) => (b.onclick = async () => {
+      try { aturan.push(await api.simpanAturan({ tenant_id: t.id, aktif: true, ...PRESET[b.dataset.preset] })); toast('Aturan ditambahkan'); draw(); } catch (e) { toast(e.message, 'err'); }
+    }));
+    $$('.pa-row', el).forEach((r) => {
+      const a = aturan.find((x) => x.id === r.dataset.id);
+      r.querySelector('[data-a=aktif]').onchange = async (e) => {
+        try { await api.simpanAturan({ id: a.id, aktif: e.target.checked }); a.aktif = e.target.checked; r.classList.toggle('off', !a.aktif); } catch (err) { toast(err.message, 'err'); }
+      };
+      r.querySelector('[data-a=ubah]').onclick = () => ubah(a);
+    });
+    $('#rek', el).onsubmit = async (e) => {
+      e.preventDefault();
+      const rek = baris(e.target.rek.value).map((x) => x.replace(/\D/g, '')).filter((x) => x.length >= 6);
+      try { await api.updateTenant(t.id, { rekening_resmi: rek }); t.rekening_resmi = rek; toast('Tersimpan'); } catch (err) { toast(err.message, 'err'); }
+    };
+    $('#cl', el).onsubmit = async (e) => {
+      e.preventDefault();
+      const f = e.target;
+      const baru = { semua: f.semua.checked, teks: f.pakai_teks.checked ? baris(f.teks.value) : [], nama_tanggal: f.nama_tanggal.checked, order: baris(f.order.value), order_mode: f.order_mode.value };
+      if (f.pakai_teks.checked && !baru.teks.length) { toast('Isi teks iklan, atau hilangkan centangnya', 'err'); return; }
+      if (!baru.semua && !baru.teks.length && !baru.nama_tanggal) { toast('Pilih minimal satu cara chat dihitung', 'err'); return; }
+      if (!baru.order.length) { toast('Isi kata format order', 'err'); return; }
+      try { await api.updateTenant(t.id, { closing_cfg: baru }); t.closing_cfg = baru; Object.assign(cfg, baru); toast('Aturan closing disimpan'); } catch (err) { toast(err.message, 'err'); }
+    };
+  };
+
+  const ubah = (a) => {
+    const m = modal(a.id ? 'Ubah aturan pantau' : 'Aturan pantau baru', `<form class="form" id="paf">
+      <label>Nama aturan<input name="nama" required maxlength="60" value="${esc(a.nama)}" placeholder="mis. Transfer ke rekening pribadi"></label>
+      <div class="row2"><label>Jenis<select name="mode">${Object.entries(MODE).map(([k, v]) => `<option value="${k}" ${a.mode === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+        <label>Pesan yang diperiksa<select name="siapa">${Object.entries(SIAPA).map(([k, v]) => `<option value="${k}" ${a.siapa === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label></div>
+      <label id="pafKata">Kata / kalimat (satu per baris, huruf besar-kecil sama saja)<textarea name="kata" rows="5" placeholder="transfer ke saya&#10;rekening saya">${esc(a.kata.join('\n'))}</textarea></label>
+      <p class="muted small" id="pafInfo"></p>
+      <div class="btn-row"><button class="btn primary">Simpan</button>${a.id ? '<button type="button" class="btn danger-ghost" id="pafDel">Hapus aturan</button>' : ''}</div></form>`);
+    const f = m.el.querySelector('#paf');
+    const sync = () => {
+      const md = f.mode.value;
+      f.querySelector('#pafKata').hidden = !['kata', 'regex'].includes(md);
+      f.querySelector('#pafInfo').textContent = { kata: 'Pesan yang mengandung salah satu kata di atas akan ditandai.', regex: 'Isi 1 pola regex di baris pertama (untuk pengguna lanjutan).',
+        rekening: 'Menandai deretan 10–16 angka (selain nomor HP & rekening resmi) di pesan.', hapus: 'Menandai pesan yang dihapus "untuk semua orang". Isi pesan aslinya tetap tersimpan.' }[md];
+    };
+    f.mode.onchange = sync; sync();
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const kata = ['kata', 'regex'].includes(f.mode.value) ? (f.mode.value === 'regex' ? [f.kata.value.split('\n')[0].trim()] : baris(f.kata.value)) : [];
+      if (['kata', 'regex'].includes(f.mode.value) && !kata.filter(Boolean).length) { toast('Isi minimal satu kata', 'err'); return; }
+      const row = { nama: f.nama.value.trim(), mode: f.mode.value, siapa: f.siapa.value, kata };
+      try {
+        const hasil = await api.simpanAturan(a.id ? { id: a.id, ...row } : { tenant_id: t.id, aktif: true, ...row });
+        if (a.id) Object.assign(a, hasil || row); else aturan.push(hasil);
+        m.close(); toast('Tersimpan'); draw();
+      } catch (err) { toast(err.message, 'err'); }
+    };
+    const del = m.el.querySelector('#pafDel');
+    if (del) del.onclick = async () => {
+      if (!confirm('Hapus aturan ini? Temuan lama tetap tersimpan.')) return;
+      try { await api.hapusAturan(a.id); aturan = aturan.filter((x) => x.id !== a.id); m.close(); draw(); } catch (err) { toast(err.message, 'err'); }
+    };
+  };
+  draw();
+}

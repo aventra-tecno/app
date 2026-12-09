@@ -837,3 +837,28 @@ tr:hover .pel-edit svg, .pel-edit:focus svg { opacity: 1; }
 /* v1.20.2 — tombol tambah bisnis */
 .biz-add { margin-left: auto; flex: none; width: 28px; height: 28px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .08); color: #fff; display: grid; place-items: center; cursor: pointer; }
 .biz-add:hover { background: rgba(255, 255, 255, .18); } .biz-add svg { width: 15px; height: 15px; }
+/* v1.21.0 — Premium: Pantau teks & closing rate */
+.pro-badge { display: inline-block; vertical-align: middle; margin-left: 6px; padding: 2px 7px; border-radius: 6px; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; color: #5A3E00; background: linear-gradient(135deg, #FFE08A, #F5B82E); }
+.pro-lock { display: grid; gap: 6px; justify-items: start; max-width: 560px; } .pro-lock.sm { max-width: none; grid-template-columns: auto 1fr; align-items: center; gap: 4px 10px; } .pro-lock.sm .muted { grid-column: 2; }
+.pantau-set h3 { display: flex; align-items: center; gap: 8px; } .pantau-set h3 svg { width: 18px; height: 18px; color: #128C7E; }
+.pantau-set fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px 12px; display: grid; gap: 8px; margin: 0; }
+.pantau-set legend { font-weight: 700; font-size: 13px; padding: 0 6px; }
+.pa-list { display: grid; gap: 8px; margin: 10px 0; }
+.pa-row { display: flex; gap: 12px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.pa-row.off { opacity: .55; } .pa-mid { flex: 1; min-width: 0; display: grid; gap: 2px; } .pa-mid small { color: var(--muted); }
+.pa-kata { display: flex; flex-wrap: wrap; gap: 4px; } .pa-kata code { font-size: 11.5px; }
+.switch { position: relative; width: 38px; height: 22px; flex: none; } .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+.switch span { position: absolute; inset: 0; border-radius: 22px; background: #CBD5D0; cursor: pointer; transition: background .15s; }
+.switch span::after { content: ''; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+.switch input:checked + span { background: #25D366; } .switch input:checked + span::after { transform: translateX(16px); }
+.pt-list { display: grid; gap: 10px; }
+.pt-item { display: grid; gap: 8px; border-left: 4px solid #E24B4A; } .pt-item.done { border-left-color: #C9D3CE; opacity: .8; }
+.pt-top { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: center; }
+.pt-rule { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: #A32D2D; } .pt-rule svg { width: 16px; height: 16px; }
+.pt-who { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pt-teks { margin: 0; padding: 10px 12px; border-radius: 10px; background: #F7F7F5; border-left: 3px solid #D8D6CE; font-size: 14px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pt-teks mark, .ib-bubble mark { background: #FFE58F; }
+.tg-cs { background: #FDECEC; color: #A32D2D; } .tg-hapus { background: #A32D2D; color: #fff; } .tg-edit { background: #FFF2D6; color: #9A6500; }
+.ib-bubble.hapus { outline: 2px dashed #E24B4A; outline-offset: 1px; }
+.ib-note.hapus { background: #FDECEC; color: #A32D2D; } .ib-note.edit { background: #FFF2D6; color: #8A5A00; font-weight: 500; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-kpi { padding: 0 16px 12px; }

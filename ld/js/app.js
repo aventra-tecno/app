@@ -16,6 +16,7 @@ const PAGES = [
   { id: 'funnel', label: 'Funnel & Target', icon: 'funnel', load: () => import('./pages/funnel.js') },
   { id: 'klik', label: 'Klik Tombol WA', icon: 'click', load: () => import('./pages/klik.js') },
   { id: 'log', label: 'Log Event Meta', icon: 'pulse', load: () => import('./pages/log.js') },
+  { id: 'pantau', label: 'Pantau Chat', icon: 'eye', load: () => import('./pages/pantau.js'), admin: true },
   { id: 'kinerja', label: 'Kinerja CS', icon: 'award', load: () => import('./pages/kinerja.js'), admin: true },
   { id: 'tim', label: 'Tim & Akses', icon: 'team', load: () => import('./pages/tim.js'), admin: true },
   { id: 'pengaturan', label: 'Pengaturan', icon: 'gear', load: () => import('./pages/pengaturan.js'), admin: true },
@@ -250,7 +251,7 @@ async function route() {
   $$('.side-nav a').forEach((a) => a.classList.toggle('active', a.dataset.page === page.id));
   $('#pageTitle').textContent = page.label;
   // menu tanpa filter tanggal: sembunyikan pilihan tanggal, kotak sinkron Meta bergeser ke kanan
-  $('#periodSeg').style.display = ['ringkasan', 'leads', 'klik', 'funnel', 'kinerja', 'log'].includes(page.id) ? '' : 'none';
+  $('#periodSeg').style.display = ['ringkasan', 'leads', 'klik', 'funnel', 'kinerja', 'log', 'pantau'].includes(page.id) ? '' : 'none';
   pullTenant();
   const el = $('#page');
   const my = ++seq;
