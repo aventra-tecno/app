@@ -28,7 +28,7 @@ export const PAGES = {
   barang:     { label: 'Master barang', short: 'Barang', icon: 'grid', roles: ['owner', 'admin', 'kepala_gudang'], group: 'Gudang' },
   penghasilan: { label: 'Penghasilan Shopee & offline', short: 'Penghasilan', icon: 'wallet', roles: ['owner', 'admin'], group: 'Keuangan' },
   harga:      { label: 'Atur harga', short: 'Harga', icon: 'tag', roles: ['owner'], group: 'Keuangan' },
-  laba:       { label: 'Laba per barang', short: 'Laba', icon: 'chart', roles: ['owner'], group: 'Keuangan' },
+  laba:       { label: 'Laba per barang', short: 'Laba', icon: 'chart', roles: ['owner', 'admin'], group: 'Keuangan' },
   gaji:       { label: 'Gaji & operasional', short: 'Gaji', icon: 'wallet', roles: ['owner'], group: 'Keuangan' },
   'rekap-absen': { label: 'Rekap absensi', short: 'Rekap absen', icon: 'calendar', roles: ['owner', 'supervisor', 'keuangan'], group: 'Keuangan', mod: 'rekap_absen' },
   kas:        { label: 'Keuangan & kas', short: 'Kas', icon: 'wallet', roles: ['owner', 'keuangan'], group: 'Keuangan', mod: 'kas' },

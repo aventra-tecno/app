@@ -1,12 +1,16 @@
 import { rpc } from '../supa.js';
+import { store } from '../store.js';
 import { esc, rp, num, todayStr, addDays, monthStart, chips, on, toastErr, pageHead, emptyState, skeleton, icon, downloadXlsx, modal, fmtDateTime, statusTag } from '../ui.js';
 
 export default {
   async render(el) {
-    let period = 'month', sort = 'laba', rows = [];
+    // 2.76 admin hanya tab Rugi, Margin tipis & Sering retur
+    const isOwner = store.role === 'owner';
+    let period = 'month', sort = isOwner ? 'laba' : 'rugi', rows = [];
+    const SORTS = isOwner ? [['laba', 'Laba terbesar'], ['thin', 'Margin tipis'], ['rugi', 'Rugi'], ['qty', 'Paling laku'], ['retur', 'Sering retur']] : [['rugi', 'Rugi'], ['thin', 'Margin tipis'], ['retur', 'Sering retur']];
     const range = () => { const t = todayStr(); return period === '7' ? [addDays(t, -6), t] : period === '30' ? [addDays(t, -29), t] : period === 'last' ? [monthStart(addDays(monthStart(t), -1)), addDays(monthStart(t), -1)] : [monthStart(t), t]; };
     el.innerHTML = `${pageHead('Laba per barang', 'Dana Shopee dibagi proporsional per barang dalam satu resi, dikurangi harga beli. Cancel & retur tidak dihitung sebagai penjualan.', `<button class="btn" id="xl">${icon('download', 18)} Unduh Excel</button>`)}
-      <div class="stack"><div class="row wrap between">${chips('p', [['7', '7 hari'], ['month', 'Bulan ini'], ['last', 'Bulan lalu'], ['30', '30 hari']], period)}${chips('s', [['laba', 'Laba terbesar'], ['thin', 'Margin tipis'], ['rugi', 'Rugi'], ['qty', 'Paling laku'], ['retur', 'Sering retur']], sort)}</div>
+      <div class="stack"><div class="row wrap between">${chips('p', [['7', '7 hari'], ['month', 'Bulan ini'], ['last', 'Bulan lalu'], ['30', '30 hari']], period)}${chips('s', SORTS, sort)}</div>
       <div class="card flush" id="tbl">${skeleton()}</div></div>`;
     const load = async () => {
       const [a, b] = range();
