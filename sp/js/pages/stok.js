@@ -506,6 +506,14 @@ async function rackScan(box, st, rack) {
   }
   // 2.69 daftar barang selalu segar saat mulai scan rak (barang baru dari HP / akun lain langsung dikenali)
   const products = await allProductsCached({ force: true, active: true }).catch(() => allProductsCached({ active: true }).catch(() => []));
+  // 2.83 rak yang belum dihitung di penataan ini: daftar langsung terisi barang yang tercatat di rak ini
+  // dengan jumlah = stok aplikasi sekarang. Tinggal Edit yang beda dengan fisik, lalu Simpan rak.
+  let prefilled = false;
+  if (!rows.length && !ver && !d0) {
+    rows = products.filter((p) => p.rack_code === rack && Number(p.stock || 0) > 0).sort((a, b) => String(a.name).localeCompare(String(b.name)))
+      .map((p) => ({ id: p.id, sku: p.sku, name: p.name, qty: Number(p.stock), prefill: true }));
+    prefilled = rows.length > 0;
+  }
   box.innerHTML = `<div class="stack">
     <div class="row between wrap"><button class="btn btn-ghost btn-sm" id="pback">${icon('back', 16)} Kembali</button><span class="row"><span class="small muted">Rak</span><b class="mono" style="font-size:22px">${esc(rack)}</b></span></div>
     <button class="btn btn-primary btn-lg" id="psave">${icon('check', 18)} Simpan rak ${esc(rack)}</button>
@@ -532,6 +540,7 @@ async function rackScan(box, st, rack) {
     };
     const beda = rows.filter((r) => cmp(r)?.d).length;
     box.querySelector('#prows').innerHTML = `<div class="card-h"><h2>Isi rak ${esc(rack)}</h2><span class="small"><b>${t}</b> pcs · ${rows.length} jenis${beda ? ` · <span class="warn-t"><b>${beda}</b> ${savedRack ? 'diubah' : 'beda dengan stok aplikasi'}</span>` : ''}</span></div>
+      ${prefilled && rows.some((r) => r.prefill) ? `<div class="alert blue small" style="margin:0 14px 8px">Daftar ini terisi otomatis dari <b>stok aplikasi</b> barang di rak ${esc(rack)}. Cocokkan dengan fisiknya: barang yang jumlahnya beda tekan <b>Edit</b>, barang yang tidak ada isi 0. Setelah itu tekan <b>Simpan rak ${esc(rack)}</b>.</div>` : ''}
       ${rows.length ? `<div class="xs muted" style="padding:0 14px 6px">${savedRack
         ? `Rak ini <b>sudah pernah disimpan</b>. Yang kuning = hitungan yang <b>kamu ubah</b> sekarang; saat Simpan rak, stok hanya bergeser sebesar perubahan itu. "Stok aplikasi" sekarang sudah termasuk barang yang terjual / masuk setelah rak ini dihitung.`
         : `"Stok aplikasi" = stok barang itu di aplikasi sekarang (semua rak). Saat <b>Simpan rak</b>, stok berubah mengikuti hitungan.`}</div>` : ''}
