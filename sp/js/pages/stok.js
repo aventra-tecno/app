@@ -538,7 +538,7 @@ async function rackScan(box, st, rack) {
       ${rows.length ? `<div class="list no-page">${rows.map((r, i) => { const c = cmp(r), d = c?.d; const sa = stk(r.id); return `<div class="list-item ${d ? 'op-beda' : ''}" style="padding:8px 14px"><div class="grow" style="min-width:0"><b class="small">${esc(r.name)}</b><div class="xs muted mono">${esc(r.sku)}</div>
         ${!c ? '' : d ? `<div class="xs op-diff">${c.txt} → hitungan <b>${r.qty}</b> <span>(${r.qty - c.base > 0 ? '+' : ''}${r.qty - c.base})</span></div>` : `<div class="xs pos">${c.txt} ✓ ${savedRack ? 'tidak diubah' : 'sama'}</div>`}
         ${savedRack && sa != null ? `<div class="xs muted">stok aplikasi sekarang ${sa}</div>` : ''}</div>
-      <button class="btn btn-ghost btn-sm" data-pm="${i}" aria-label="Kurangi 1">−</button><input class="input sm num" style="width:64px" inputmode="numeric" data-pqty="${i}" value="${r.qty}" aria-label="Jumlah ${esc(r.name)}"><button class="btn btn-ghost btn-sm" data-pp="${i}" aria-label="Tambah 1">+</button></div>`; }).join('')}</div>` : `<div style="padding:14px">${emptyState('Belum ada barang. Scan barang pertama.', 'box')}</div>`}`;
+      <b class="op-qty" aria-label="Jumlah ${esc(r.name)}">${r.qty}</b><button class="btn btn-sm" data-pedit="${i}" aria-label="Ubah jumlah ${esc(r.name)}">Edit</button></div>`; }).join('')}</div>` : `<div style="padding:14px">${emptyState('Belum ada barang. Scan barang pertama.', 'box')}</div>`}`;
   };
   const add = (p, n = 1) => {
     const i = rows.findIndex((r) => r.id === p.id);
@@ -567,10 +567,35 @@ async function rackScan(box, st, rack) {
     box.querySelector('#prows .list-item')?.classList.add('pick-hl');
     box.querySelector('#prows').scrollIntoView({ block: 'start', behavior: 'smooth' });
     box.querySelector('#plast').innerHTML = `<div class="alert blue small"><b>${esc(p.name)}</b> ${i >= 0 ? `(${rows[0].qty} pcs)` : ''} — ada di paling atas daftar, ubah jumlahnya di sana.</div>`;
-    const q = box.querySelector('[data-pqty="0"]'); if (q) { q.focus({ preventScroll: true }); q.select(); }
+    if (i < 0) editQty(0);   // 2.82 barang baru di rak ini -> langsung isi jumlahnya
   });
   // 2.78 Enter di kotak cari = pilih hasil pertama
   box.querySelector('#pq').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.value.trim()) { e.preventDefault(); box.querySelector('#pq + .ps-res .ps-item, .ps-res .ps-item')?.click(); } });
+  // 2.82 jumlah tidak lagi diubah dengan tombol − / + di daftar (takut salah klik): tekan Edit -> isi jumlah
+  const editQty = async (i) => {
+    const r = rows[i]; if (!r) return;
+    const v = await modal({ title: r.name, body: `<div class="xs muted mono" style="margin-bottom:8px">${esc(r.sku)} · rak ${esc(rack)}</div>
+        <label class="field">Jumlah fisik di rak ini<div class="row" style="gap:6px;flex-wrap:nowrap"><button type="button" class="btn" data-eq="-1" aria-label="Kurangi 1">−</button>
+          <input class="input num" id="eqn" type="number" inputmode="numeric" min="0" value="${r.qty}" style="font-size:20px;text-align:center"><button type="button" class="btn" data-eq="1" aria-label="Tambah 1">+</button></div></label>
+        <div class="xs muted">Isi 0 untuk menghapus barang ini dari daftar rak.</div>`,
+      actions: [{ label: 'Batal', value: null }, { label: 'Hapus dari rak', cls: 'btn-danger', value: 'hapus' }, { label: 'Simpan', cls: 'btn-primary', onClick: (ov) => {
+        const n = parseInt(ov.querySelector('#eqn').value, 10);
+        if (!Number.isFinite(n) || n < 0) { toast('Isi jumlah 0 atau lebih', 'err'); return false; }
+        return { n };
+      } }],
+      onOpen: (ov) => {
+        const inp = ov.querySelector('#eqn'); setTimeout(() => { inp.focus(); inp.select(); }, 60);
+        ov.querySelectorAll('[data-eq]').forEach((b) => b.addEventListener('click', () => { inp.value = Math.max((parseInt(inp.value, 10) || 0) + +b.dataset.eq, 0); }));
+        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ov.querySelector('.modal-actions .btn-primary')?.click(); } });
+      } });
+    if (v == null) { if (!r.qty) { rows.splice(rows.indexOf(r), 1); save(); paint(); } return; }
+    const n = v === 'hapus' ? 0 : v.n;
+    const k = rows.indexOf(r);
+    if (n <= 0) rows.splice(k, 1); else r.qty = n;
+    save(); paint();
+    box.querySelector('#plast').innerHTML = `<div class="alert ${n ? 'green' : 'yellow'} small"><b>${esc(r.name)}</b> ${n ? `jumlah jadi ${n}` : 'dihapus dari daftar rak'}.</div>`;
+  };
+  on(box, 'click', '[data-pedit]', (e, b) => editQty(+b.dataset.pedit));
   on(box, 'click', '[data-pp]', (e, b) => { rows[+b.dataset.pp].qty++; save(); paint(); });
   on(box, 'click', '[data-pm]', (e, b) => { const i = +b.dataset.pm; rows[i].qty--; if (rows[i].qty <= 0) rows.splice(i, 1); save(); paint(); });
   on(box, 'change', '[data-pqty]', (e) => { const i = +e.target.dataset.pqty; rows[i].qty = Math.max(0, parseInt(e.target.value, 10) || 0); if (!rows[i].qty) rows.splice(i, 1); save(); paint(); });
