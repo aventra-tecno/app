@@ -501,7 +501,7 @@ async function rackScan(box, st, rack) {
   let rows = Array.isArray(d0) ? d0 : d0?.rows, ver = Array.isArray(d0) ? null : (d0?.ver ?? null);
   if (!rows) {
     const { data } = await supa.from('penataan_items').select('qty, counted_at, products(id, sku, name)').eq('penataan_id', st.id).eq('rack_code', rack);
-    rows = (data || []).map((r) => ({ id: r.products.id, sku: r.products.sku, name: r.products.name, qty: r.qty }));
+    rows = (data || []).map((r) => ({ id: r.products.id, sku: r.products.sku, name: r.products.name, qty: r.qty, saved: r.qty }));
     ver = (data || []).reduce((m, r) => (!m || new Date(r.counted_at) > new Date(m) ? r.counted_at : m), null);
   }
   // 2.69 daftar barang selalu segar saat mulai scan rak (barang baru dari HP / akun lain langsung dikenali)
@@ -521,12 +521,23 @@ async function rackScan(box, st, rack) {
   const paint = () => {
     const t = rows.reduce((a, r) => a + r.qty, 0);
     // 2.81 tampilkan stok di aplikasi vs hitungan, yang beda diberi warna
+    // 2.81.2 rak yang SUDAH pernah disimpan: bandingkan dengan hitungan tersimpan (stok aplikasi sudah ikut berubah karena
+    // penjualan / barang masuk setelah dihitung, jadi tidak bisa dibandingkan langsung). Rak yang belum pernah disimpan:
+    // bandingkan dengan stok aplikasi.
     const stk = (id) => { const p = products.find((x) => x.id === id); return p ? Number(p.stock || 0) : null; };
-    const beda = rows.filter((r) => stk(r.id) != null && stk(r.id) !== r.qty).length;
-    box.querySelector('#prows').innerHTML = `<div class="card-h"><h2>Isi rak ${esc(rack)}</h2><span class="small"><b>${t}</b> pcs · ${rows.length} jenis${beda ? ` · <span class="warn-t"><b>${beda}</b> beda dengan stok aplikasi</span>` : ''}</span></div>
-      ${rows.length ? `<div class="xs muted" style="padding:0 14px 6px">"stok aplikasi" = stok barang itu di aplikasi sekarang (semua rak). Saat <b>Simpan rak</b>, stok berubah mengikuti hitungan.</div>` : ''}
-      ${rows.length ? `<div class="list no-page">${rows.map((r, i) => { const sa = stk(r.id), d = sa != null && sa !== r.qty; return `<div class="list-item ${d ? 'op-beda' : ''}" style="padding:8px 14px"><div class="grow" style="min-width:0"><b class="small">${esc(r.name)}</b><div class="xs muted mono">${esc(r.sku)}</div>
-        ${sa == null ? '' : d ? `<div class="xs op-diff">stok aplikasi <b>${sa}</b> → hitungan <b>${r.qty}</b> <span>(${r.qty - sa > 0 ? '+' : ''}${r.qty - sa})</span></div>` : `<div class="xs pos">stok aplikasi ${sa} ✓ sama</div>`}</div>
+    const savedRack = !!ver;
+    const cmp = (r) => {
+      if (savedRack) { const sv = Number(r.saved || 0); return { base: sv, d: r.qty !== sv, txt: r.saved == null ? 'baru di rak ini' : `tersimpan ${sv}` }; }
+      const sa = stk(r.id); return sa == null ? null : { base: sa, d: sa !== r.qty, txt: `stok aplikasi ${sa}` };
+    };
+    const beda = rows.filter((r) => cmp(r)?.d).length;
+    box.querySelector('#prows').innerHTML = `<div class="card-h"><h2>Isi rak ${esc(rack)}</h2><span class="small"><b>${t}</b> pcs · ${rows.length} jenis${beda ? ` · <span class="warn-t"><b>${beda}</b> ${savedRack ? 'diubah' : 'beda dengan stok aplikasi'}</span>` : ''}</span></div>
+      ${rows.length ? `<div class="xs muted" style="padding:0 14px 6px">${savedRack
+        ? `Rak ini <b>sudah pernah disimpan</b>. Yang kuning = hitungan yang <b>kamu ubah</b> sekarang; saat Simpan rak, stok hanya bergeser sebesar perubahan itu. "Stok aplikasi" sekarang sudah termasuk barang yang terjual / masuk setelah rak ini dihitung.`
+        : `"Stok aplikasi" = stok barang itu di aplikasi sekarang (semua rak). Saat <b>Simpan rak</b>, stok berubah mengikuti hitungan.`}</div>` : ''}
+      ${rows.length ? `<div class="list no-page">${rows.map((r, i) => { const c = cmp(r), d = c?.d; const sa = stk(r.id); return `<div class="list-item ${d ? 'op-beda' : ''}" style="padding:8px 14px"><div class="grow" style="min-width:0"><b class="small">${esc(r.name)}</b><div class="xs muted mono">${esc(r.sku)}</div>
+        ${!c ? '' : d ? `<div class="xs op-diff">${c.txt} → hitungan <b>${r.qty}</b> <span>(${r.qty - c.base > 0 ? '+' : ''}${r.qty - c.base})</span></div>` : `<div class="xs pos">${c.txt} ✓ ${savedRack ? 'tidak diubah' : 'sama'}</div>`}
+        ${savedRack && sa != null ? `<div class="xs muted">stok aplikasi sekarang ${sa}</div>` : ''}</div>
       <button class="btn btn-ghost btn-sm" data-pm="${i}" aria-label="Kurangi 1">−</button><input class="input sm num" style="width:64px" inputmode="numeric" data-pqty="${i}" value="${r.qty}" aria-label="Jumlah ${esc(r.name)}"><button class="btn btn-ghost btn-sm" data-pp="${i}" aria-label="Tambah 1">+</button></div>`; }).join('')}</div>` : `<div style="padding:14px">${emptyState('Belum ada barang. Scan barang pertama.', 'box')}</div>`}`;
   };
   const add = (p, n = 1) => {
