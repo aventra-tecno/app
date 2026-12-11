@@ -244,48 +244,98 @@ async function tabOpname(box) {
   let mode = st.aktif ? 'tata' : 'hitung';
   box.innerHTML = `<div class="stack">${st.off ? '' : chips('om', [['hitung', 'Hitung ulang rak'], ['tata', st.aktif ? 'Penataan ulang · berjalan' : 'Penataan ulang rak']], mode)}<div id="ombody"></div></div>`;
   const show = () => { const b = box.querySelector('#ombody'); mode === 'tata' ? tabPenataan(b) : opnameRak(b); };
-  on(box, 'click', '[data-chips="om"] .chip', (e, b) => { mode = b.dataset.v; b.parentElement.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === b)); show(); });
+  on(box, 'click', '[data-chips="om"] .chip', (e, b) => { if (b.dataset.v !== mode && kerja.mine().some((k) => k.kind === 'opname' || k.kind === 'penataan')) { kerja.showMine(); return; } mode = b.dataset.v; b.parentElement.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === b)); show(); });
   show();
 }
 
+// 2.83 Hitung ulang rak: pilih rak (daftar / ketik / scan label rak) -> daftar barang di rak itu dengan
+// jumlah = stok aplikasi sekarang + tombol Edit. Yang diubah ditandai kuning; Simpan = stok disamakan dengan angka baru.
 async function opnameRak(box) {
-  const { data: racks } = await supa.from('racks').select('code').order('code');
   box.innerHTML = `<div class="stack"><div class="card stack">
-      <div class="alert blue small">Hitung barang fisik di satu rak, isi jumlahnya, lalu simpan. Stok sistem sengaja tidak ditampilkan supaya hitungan jujur. Selisih kurang langsung dilaporkan ke owner beserta siapa yang terakhir memegang barang itu.</div>
-      <label class="field">Pilih rak<select class="input" id="rk"><option value="">— pilih rak —</option>${(racks || []).map((r) => `<option>${esc(r.code)}</option>`).join('')}</select></label></div>
+      <div class="alert blue small">Pilih rak, cocokkan jumlah tiap barang dengan fisiknya. Yang beda tekan <b>Edit</b>, lalu <b>Simpan</b>. Selisih kurang dilaporkan ke owner.</div>
+      <button class="btn btn-primary btn-lg" id="rkpick">${icon('scan', 20)} Pilih / scan rak</button>
+      <div id="rkcur"></div></div>
     <div id="op"></div></div>`;
-  let curRack = '';
-  box.querySelector('#rk').addEventListener('change', async (e) => {
-    // 2.81 rak sebelumnya yang sudah diisi tapi belum disimpan
-    if (curRack && [...box.querySelectorAll('[data-count]')].some((i) => i.value !== '')) { e.target.value = curRack; kerja.showMine(); return; }
+  let curRack = '', rows = [];
+  const op = box.querySelector('#op');
+  const changed = () => rows.filter((r) => r.qty !== r.stock);
+  const track = () => { if (changed().length) kerja.set('opname', curRack, { label: `Stok opname rak ${curRack}`, link: '#/stok?tab=opname', products: rows.map((r) => r.id), racks: [curRack] }); else kerja.clear('opname', curRack); };
+  const paint = () => {
+    const ch = changed();
+    op.querySelector('#oplist').innerHTML = `<div class="card-h"><h2>Isi rak ${esc(curRack)}</h2><span class="small">${rows.length} jenis · <b>${rows.reduce((a, r) => a + r.qty, 0)}</b> pcs${ch.length ? ` · <span class="warn-t"><b>${ch.length}</b> diubah</span>` : ''}</span></div>
+      ${rows.length ? `<div class="list no-page">${rows.map((r, i) => { const d = r.qty !== r.stock; return `<div class="list-item ${d ? 'op-beda' : ''}" style="padding:8px 14px"><div class="grow" style="min-width:0"><b class="small">${esc(r.name)}</b><div class="xs muted mono">${esc(r.sku)}</div>
+          ${d ? `<div class="xs op-diff">stok aplikasi <b>${r.stock}</b> → jadi <b>${r.qty}</b> <span>(${r.qty - r.stock > 0 ? '+' : ''}${r.qty - r.stock})</span></div>` : ''}</div>
+        <b class="op-qty">${r.qty}</b><button class="btn btn-sm" data-oedit="${i}" aria-label="Ubah jumlah ${esc(r.name)}">Edit</button></div>`; }).join('')}</div>`
+        : `<div style="padding:14px">${emptyState('Belum ada barang tercatat di rak ini.', 'box')}</div>`}`;
+    op.querySelector('#save').disabled = !ch.length;
+  };
+  const edit = async (i) => {
+    const r = rows[i]; if (!r) return;
+    const v = await modal({ title: r.name, body: `<div class="xs muted mono" style="margin-bottom:8px">${esc(r.sku)} · rak ${esc(curRack)} · stok aplikasi ${r.stock}</div>
+        <label class="field">Jumlah fisik di rak<div class="row" style="gap:6px;flex-wrap:nowrap"><button type="button" class="btn" data-eq="-1" aria-label="Kurangi 1">−</button>
+          <input class="input num" id="eqn" type="number" inputmode="numeric" min="0" value="${r.qty}" style="font-size:20px;text-align:center"><button type="button" class="btn" data-eq="1" aria-label="Tambah 1">+</button></div></label>`,
+      actions: [{ label: 'Batal', value: null }, { label: 'Kembalikan', value: 'reset' }, { label: 'Simpan', cls: 'btn-primary', onClick: (ov) => {
+        const n = parseInt(ov.querySelector('#eqn').value, 10);
+        if (!Number.isFinite(n) || n < 0) { toast('Isi jumlah 0 atau lebih', 'err'); return false; }
+        return { n };
+      } }],
+      onOpen: (ov) => {
+        const inp = ov.querySelector('#eqn'); setTimeout(() => { inp.focus(); inp.select(); }, 60);
+        ov.querySelectorAll('[data-eq]').forEach((b) => b.addEventListener('click', () => { inp.value = Math.max((parseInt(inp.value, 10) || 0) + +b.dataset.eq, 0); }));
+        inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ov.querySelector('.modal-actions .btn-primary')?.click(); } });
+      } });
+    if (v == null) return;
+    r.qty = v === 'reset' ? r.stock : v.n;
+    track(); paint();
+  };
+  const open = async (rack) => {
+    if (curRack && changed().length) { kerja.showMine(); return; }
     if (curRack) kerja.clear('opname', curRack);
-    const rack = e.target.value; const op = box.querySelector('#op'); curRack = rack;
-    if (!rack) { op.innerHTML = ''; return; }
-    const { data } = await supa.from('products').select('id, sku, name').eq('rack_code', rack).eq('active', true).order('name');
-    if (!data.length) { op.innerHTML = `<div class="card">${emptyState('Belum ada barang di rak ini.', 'box')}</div>`; return; }
-    op.innerHTML = `<div class="card stack"><button class="btn btn-primary btn-lg" id="save">${icon('check', 18)} Simpan stok opname rak ${esc(rack)}</button>${scanBox('osb', 'Scan barang untuk menambah hitungan +1')}
-      <div class="list">${data.map((p) => `<div class="list-item" style="padding:10px 0"><div class="grow"><b>${esc(p.name)}</b><div class="xs muted mono">${esc(p.sku)}</div></div>
-        <input class="input num" style="width:90px" inputmode="numeric" data-count="${p.id}" data-sku="${esc(p.sku)}" placeholder="0" aria-label="Jumlah fisik ${esc(p.name)}"></div>`).join('')}</div></div>`;
-    // 2.81 begitu ada isian -> pekerjaan aktif; semua isian dikosongkan -> selesai
-    const track = () => { if ([...op.querySelectorAll('[data-count]')].some((i) => i.value !== '')) kerja.set('opname', rack, { label: `Stok opname rak ${rack}`, link: '#/stok?tab=opname', products: data.map((p) => p.id), racks: [rack] }); else kerja.clear('opname', rack); };
-    op.addEventListener('input', (ev) => { if (ev.target.matches('[data-count]')) track(); });
+    curRack = rack;
+    box.querySelector('#rkcur').innerHTML = `<div class="row" style="justify-content:space-between"><span class="small muted">Rak</span><b class="mono" style="font-size:22px">${esc(rack)}</b></div>`;
+    op.innerHTML = `<div class="card">${skeleton()}</div>`;
+    const { data } = await supa.from('products').select('id, sku, name, stock').eq('rack_code', rack).eq('active', true).order('name');
+    rows = (data || []).map((p) => ({ id: p.id, sku: p.sku, name: p.name, stock: Number(p.stock || 0), qty: Number(p.stock || 0) }));
+    op.innerHTML = `<div class="card stack"><button class="btn btn-primary btn-lg" id="save" disabled>${icon('check', 18)} Simpan perubahan rak ${esc(rack)}</button>
+        ${scanBox('osb', 'Scan barang rak ini (+1 dari angka sekarang)')}<div id="olast" aria-live="polite"></div>
+        <input class="input" id="oq" placeholder="atau cari nama / kode barang di rak ini" autocomplete="off"></div>
+      <section class="card flush" id="oplist"></section>`;
+    paint();
+    const focus = (r, msg) => { const k = rows.indexOf(r); rows.splice(k, 1); rows.unshift(r); paint(); op.querySelector('#oplist .list-item')?.classList.add('pick-hl'); op.querySelector('#olast').innerHTML = msg; };
     bindScan(op, 'osb', (code) => {
-      const inp = [...op.querySelectorAll('[data-sku]')].find((i) => skuMatch(code, i.dataset.sku));
-      if (!inp) { beep(false); return { ok: false, title: 'Bukan barang rak ' + rack, info: 'Barang ini tidak terdaftar di rak ini' }; }
-      inp.value = (parseInt(inp.value, 10) || 0) + 1; track(); beep(true); return { ok: true, title: inp.closest('.list-item')?.querySelector('b')?.textContent || 'Barang', info: 'Hitungan sekarang: ' + inp.value };
+      const r = rows.find((x) => skuMatch(code, x.sku));
+      if (!r) { beep(false); return { ok: false, title: 'Bukan barang rak ' + rack, info: 'Barang ini tidak tercatat di rak ini' }; }
+      r.qty += 1; track(); beep(true); focus(r, `<div class="alert green small"><b>${esc(r.name)}</b> jadi ${r.qty}</div>`);
+      return { ok: true, title: r.name, info: 'Jumlah sekarang: ' + r.qty };
     });
+    const oq = op.querySelector('#oq');
+    bindProductSearch(oq, (p) => {
+      const r = rows.find((x) => x.id === p.id);
+      if (!r) { beep(false); op.querySelector('#olast').innerHTML = `<div class="alert yellow small"><b>${esc(p.name)}</b> tercatat di rak <b>${esc(p.rack_code || '-')}</b>, bukan ${esc(rack)}. Pindahkan dulu lewat Barang & lokasi, atau pakai Penataan ulang.</div>`; return; }
+      focus(r, `<div class="alert blue small"><b>${esc(r.name)}</b> ada di paling atas — tekan <b>Edit</b> untuk mengubah jumlahnya.</div>`);
+    });
+    oq.addEventListener('keydown', (e) => { if (e.key === 'Enter' && oq.value.trim()) { e.preventDefault(); op.querySelector('.ps-res .ps-item')?.click(); } });
     op.querySelector('#save').onclick = async (ev) => {
-      const items = [...op.querySelectorAll('[data-count]')].filter((i) => i.value !== '').map((i) => ({ product_id: +i.dataset.count, counted: parseInt(i.value, 10) || 0 }));
-      if (!items.length) return toast('Isi minimal satu jumlah', 'err');
+      const items = changed().map((r) => ({ product_id: r.id, counted: r.qty }));
+      if (!items.length) return toast('Belum ada jumlah yang diubah', 'err');
+      const ok = await modal({ title: `Simpan perubahan rak ${esc(rack)}?`, body: `<div class="small">${changed().map((r) => `${esc(r.name)}: <b>${r.stock} → ${r.qty}</b>`).join('<br>')}</div>`,
+        actions: [{ label: 'Batal', value: null }, { label: 'Simpan', cls: 'btn-primary', value: true }] });
+      if (!ok) return;
       ev.target.disabled = true;
       try {
         const r = await rpc('opname_submit', { p: { rack_code: rack, items } });
         toast(`Tersimpan. ${r.kurang} barang kurang${r.kurang ? ' (' + rp(r.nilai_hilang) + ')' : ''}, ${r.lebih} lebih.`, r.kurang ? 'err' : 'ok');
         kerja.clear('opname', rack); curRack = '';
-        box.querySelector('#rk').value = ''; op.innerHTML = ''; toTop();
+        await open(rack); toTop();
       } catch (e) { toastErr(e); ev.target.disabled = false; }
     };
-  });
+  };
+  op.addEventListener('click', (e) => { const b = e.target.closest('[data-oedit]'); if (b) edit(+b.dataset.oedit); });
+  box.querySelector('#rkpick').onclick = async () => {
+    if (curRack && changed().length) { kerja.showMine(); return; }
+    const k = await pickRack({ title: 'Pilih rak yang akan dihitung ulang', okLabel: 'Buka rak' });
+    if (k) open(k.rack);
+  };
 }
 
 async function tabRak(box) {
@@ -506,14 +556,7 @@ async function rackScan(box, st, rack) {
   }
   // 2.69 daftar barang selalu segar saat mulai scan rak (barang baru dari HP / akun lain langsung dikenali)
   const products = await allProductsCached({ force: true, active: true }).catch(() => allProductsCached({ active: true }).catch(() => []));
-  // 2.83 rak yang belum dihitung di penataan ini: daftar langsung terisi barang yang tercatat di rak ini
-  // dengan jumlah = stok aplikasi sekarang. Tinggal Edit yang beda dengan fisik, lalu Simpan rak.
-  let prefilled = false;
-  if (!rows.length && !ver && !d0) {
-    rows = products.filter((p) => p.rack_code === rack && Number(p.stock || 0) > 0).sort((a, b) => String(a.name).localeCompare(String(b.name)))
-      .map((p) => ({ id: p.id, sku: p.sku, name: p.name, qty: Number(p.stock), prefill: true }));
-    prefilled = rows.length > 0;
-  }
+  const prefilled = false;
   box.innerHTML = `<div class="stack">
     <div class="row between wrap"><button class="btn btn-ghost btn-sm" id="pback">${icon('back', 16)} Kembali</button><span class="row"><span class="small muted">Rak</span><b class="mono" style="font-size:22px">${esc(rack)}</b></span></div>
     <button class="btn btn-primary btn-lg" id="psave">${icon('check', 18)} Simpan rak ${esc(rack)}</button>

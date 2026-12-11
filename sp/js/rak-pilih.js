@@ -29,6 +29,7 @@ export async function pickRack(opts = {}) {
       <div class="seg rk-mode" role="group" aria-label="Cara isi rak"><button type="button" class="on" data-rm="ketik">${icon('list', 14)} Ketik</button><button type="button" data-rm="kamera">${icon('camera', 14)} Scan kamera</button></div>
       <input class="input mono" id="rk" placeholder="Ketik rak, mis. A" autocapitalize="characters" autocomplete="off" spellcheck="false">
       <div class="rk-sug" id="rks"></div>
+      ${list.length ? `<label class="field" style="margin:0">atau pilih dari daftar rak<select class="input" id="rksel"><option value="">— pilih rak —</option>${list.map((c) => `<option>${esc(c)}</option>`).join('')}</select></label>` : ''}
       ${list.length ? '' : '<div class="alert yellow small">Belum ada rak terdaftar. Tambah dulu di Stok & rak › Rak & label.</div>'}
     </div>`,
     actions: [{ label: 'Batal', value: null }, { label: opts.okLabel || 'Simpan', cls: 'btn-primary', onClick: (ov) => {
@@ -51,6 +52,7 @@ export async function pickRack(opts = {}) {
           : `<span class="xs muted">Tidak ada rak "${esc(q)}".</span>`;
       };
       inp.addEventListener('input', paint);
+      ov.querySelector('#rksel')?.addEventListener('change', (e) => { if (e.target.value) { inp.value = e.target.value; paint(); } });   // 2.83 pilih rak dari dropdown
       sug.addEventListener('click', (e) => { const b = e.target.closest('[data-rk]'); if (b) { inp.value = b.dataset.rk; paint(); } });
       ov.querySelector('.rk-mode').addEventListener('click', (e) => {
         const b = e.target.closest('[data-rm]'); if (!b) return;
