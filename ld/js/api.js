@@ -40,7 +40,7 @@ const real = {
   async waSessions(tid) { const c = await client(); return must(await c.from('wa_sessions').select('*').eq('tenant_id', tid).order('created_at')); },
   async addWaSession(tid, label, waNumberId = null) { const c = await client(); return must(await c.from('wa_sessions').insert({ tenant_id: tid, label, wa_number_id: waNumberId }).select('*').single()); },
   // ----- Inbox WA (hanya baca) -----
-  async inboxChats(tid, { wa = '', filter = '', q = '', offset = 0, iklan = null } = {}) {
+  async inboxChats(tid, { wa = '', filter = '', q = '', offset = 0, iklan = null, mode = 'pantau' } = {}) {
     const c = await client();
     const LEAD = 'id, stage, alasan, paid_at, nilai, purchase_sent_at, nama, phone, sumber, click_id, created_at';
     let r = c.from('wa_chats').select(`*, lead:leads${filter === 'closing' ? '!inner' : ''}(${LEAD})`).eq('tenant_id', tid);
@@ -50,6 +50,8 @@ const real = {
     if (filter === 'tanpa') r = r.is('kode', null).is('ad_name', null).is('lead_id', null);
     if (filter === 'closing') r = r.not('lead.paid_at', 'is', null);
     if (iklan) r = r.in('iklan_id', iklan.length ? iklan : ['-']);
+    if (mode === 'leads') r = r.or('lead_id.not.is.null,kode.not.is.null,ad_name.not.is.null,iklan_sumber.in.(ctwa,lp)');
+    if (['organik', 'iklan', 'lama'].includes(filter)) r = r.eq('jenis', filter);
     const bersih = q.replace(/[^\p{L}\p{N} -]/gu, '').trim();
     if (bersih) {
       const d = bersih.replace(/\D/g, '').replace(/^0/, '');
@@ -338,12 +340,14 @@ function demoChats() {
     const at = new Date(Math.min(now - i * 37 * 60e3, Date.parse(l.created_at) + 3600e3 * (i % 5))).toISOString();
     const ik = l.sumber === 'ctwa' ? { iklan_id: l.ad_id || '120219999', iklan_nama: l.ad_name || 'CTWA Reels Pijat', campaign_nama: 'CTWA Mahyra SBY', iklan_sumber: 'ctwa' }
       : c?.ad_id || c?.ad_name ? { iklan_id: c.ad_id || null, iklan_nama: c.ad_name || c.utm_content, campaign_nama: c.campaign_name || c.utm_campaign, iklan_sumber: 'lp' } : { iklan_sumber: c ? 'organik' : null };
-    return { ...ik, id: 'ch' + l.id, wa_number_id: l.wa_number_id || D.wa[0]?.id, jid: l.phone + '@s.whatsapp.net', phone: l.phone, nama: l.nama, lead_id: l.id,
+    const jn = i % 7 === 3 ? { jenis: 'lama', jenis_alasan: 'pernah chat' } : ik.iklan_sumber === 'ctwa' ? { jenis: 'iklan', jenis_alasan: 'ctwa' }
+      : ik.iklan_sumber === 'lp' ? { jenis: 'iklan', jenis_alasan: 'kode promo' } : { jenis: 'organik', jenis_alasan: null };
+    return { ...ik, ...jn, id: 'ch' + l.id, wa_number_id: l.wa_number_id || D.wa[0]?.id, jid: l.phone + '@s.whatsapp.net', phone: l.phone, nama: l.nama, lead_id: l.id,
       kode: c?.kode || null, ad_id: l.sumber === 'ctwa' ? l.ad_id || '1201' : null, ad_name: l.sumber === 'ctwa' ? l.ad_name || 'CTWA Reels Pijat' : null,
       last_text: l.paid_at ? 'Terima kasih kak, sudah transfer ya 🙏' : i % 3 ? 'Baik kak, ditunggu ya' : 'Kak masih ada slot jam 7 malam?', last_tipe: 'teks', last_from_me: !!(i % 3), last_at: at, jumlah: 6 };
   });
   ['Rudi', 'Lina', 'Pak Harto', 'Mbak Ayu', 'Doni', 'Sinta'].forEach((n, i) => _chats.push({ id: 'cx' + i, wa_number_id: D.wa[i % D.wa.length]?.id, jid: '62813000' + i + '@s.whatsapp.net',
-    phone: '62813000111' + i, nama: n, lead_id: null, kode: null, ad_id: null, ad_name: null, last_text: i % 2 ? 'Oke makasih' : 'Halo, alamatnya di mana ya?', last_tipe: 'teks',
+    phone: '62813000111' + i, nama: n, lead_id: null, jenis: i % 3 === 1 ? 'lama' : 'organik', jenis_alasan: i % 3 === 1 ? 'nama kontak bertanggal' : null, kode: null, ad_id: null, ad_name: null, last_text: i % 2 ? 'Oke makasih' : 'Halo, alamatnya di mana ya?', last_tipe: 'teks',
     last_from_me: !!(i % 2), last_at: new Date(now - (i * 95 + 20) * 60e3).toISOString(), jumlah: 3 }));
   // contoh saran: klik tombol WA 4 menit sebelum chat pertama "Rudi" (pelanggan menghapus kodenya)
   const cx = _chats.find((x) => x.id === 'cx0'); const ad = D.clicks.find((k) => k.ad_id) || {};
@@ -416,12 +420,14 @@ const demo = {
   async klaimUndangan() { return 0; },
   async waSessions() { return D.wa_sessions.map((s) => { if (s.status === 'qr' && Date.now() - s._t > 7000) Object.assign(s, { status: 'terhubung', qr: null, phone: D.wa.find((w) => w.id === s.wa_number_id)?.phone || '6285778082138' }); return { ...s }; }); },
   async addWaSession(t, label, waNumberId = null) { const s = { id: 's' + Date.now(), label, wa_number_id: waNumberId, status: 'qr', qr: DEMO_QR, chat_tercatat: 0, _t: Date.now(), last_seen: new Date().toISOString() }; D.wa_sessions.push(s); return s; },
-  async inboxChats(t, { wa = '', filter = '', q = '', offset = 0, iklan = null } = {}) {
+  async inboxChats(t, { wa = '', filter = '', q = '', offset = 0, iklan = null, mode = 'pantau' } = {}) {
     const lead = (c) => D.leads.find((l) => l.id === c.lead_id) || null;
     const s = q.trim().toLowerCase(), d = s.replace(/\D/g, '').replace(/^0/, '');
     const list = demoChats().map((c) => ({ ...c, lead: lead(c) })).filter((c) => (!wa || c.wa_number_id === wa)
       && (filter !== 'kode' || c.kode) && (filter !== 'ctwa' || c.ad_name) && (filter !== 'tanpa' || (!c.kode && !c.ad_name && !c.lead_id))
       && (filter !== 'closing' || c.lead?.paid_at) && (!iklan || iklan.includes(c.iklan_id))
+      && (mode !== 'leads' || c.lead_id || c.kode || c.ad_name || ['ctwa', 'lp'].includes(c.iklan_sumber))
+      && (!['organik', 'iklan', 'lama'].includes(filter) || c.jenis === filter)
       && (!s || (c.nama || '').toLowerCase().includes(s) || (c.kode || '').toLowerCase().includes(s) || (d.length >= 3 && (c.phone || '').includes(d))));
     return wait(list.sort((a, b) => b.last_at.localeCompare(a.last_at)).slice(offset, offset + 20));
   },

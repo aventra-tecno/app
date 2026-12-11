@@ -9,7 +9,12 @@ let selIk = { c: '', a: '', d: '' };
 let bukaFilter = false;
 let timer = 0;
 
-const TANDA = [['', 'Semua'], ['kode', 'Berkode'], ['ctwa', 'Iklan CTWA'], ['closing', 'Closing'], ['tanpa', 'Belum ditandai']];
+// dua mode Inbox: Leads (chat dari iklan + alat lead) / Pantau (semua chat + golongan organik/iklan/lama)
+let mode = (() => { try { return localStorage.getItem('ld_ib_mode') || 'leads'; } catch { return 'leads'; } })();
+const TANDA_MODE = {
+  leads: [['', 'Semua lead'], ['kode', 'Berkode'], ['ctwa', 'Iklan CTWA'], ['closing', 'Closing']],
+  pantau: [['', 'Semua chat'], ['organik', 'Organik'], ['iklan', 'Iklan'], ['lama', 'Cust lama'], ['tanpa', 'Belum jadi lead']],
+};
 const JENIS = { foto: ['image', 'Foto'], video: ['image', 'Video'], suara: ['mic', 'Pesan suara'], dokumen: ['file', 'Dokumen'], stiker: ['image', 'Stiker'], lokasi: ['file', 'Lokasi'], kontak: ['file', 'Kontak'], lainnya: ['file', 'Pesan'] };
 
 const waktuPendek = (iso) => {
@@ -18,10 +23,18 @@ const waktuPendek = (iso) => {
   if (now - d < 6 * 864e5) return d.toLocaleDateString('id-ID', { weekday: 'short' });
   return tgl(iso);
 };
+// golongan chat (dari aturan Data Chat): organik / iklan / lama + alasannya
+const ALASAN_JENIS = { ctwa: 'dari iklan CTWA', 'kode promo': 'kode promo landing page', 'teks iklan': 'teks iklan', 'pernah chat': 'pernah chat sebelumnya', 'ada di Leads': 'ada di Leads', 'nama kontak bertanggal': 'nama kontak bertanggal' };
+function labelJenis(c, besar = false) {
+  if (!c.jenis) return '';
+  const nm = { organik: 'Organik', iklan: 'Iklan', lama: 'Cust lama' }[c.jenis];
+  const al = ALASAN_JENIS[c.jenis_alasan] || c.jenis_alasan || '';
+  return `<span class="tg jn-${c.jenis}" title="${esc(nm + (al ? ' · ' + al : ''))}">${nm}${al && (besar || c.jenis !== 'organik') ? ` · ${esc(al)}` : ''}</span>`;
+}
 // label asal chat: iklan mana
 function labelIklan(c, besar = false) {
   if (c.iklan_sumber === 'organik') return `<span class="ib-ad org">Organik · tanpa iklan</span>`;
-  if (!c.iklan_sumber && !c.iklan_nama) return `<span class="ib-ad unk">Sumber belum diketahui</span>`;
+  if (!c.iklan_sumber && !c.iklan_nama) return c.jenis ? '' : `<span class="ib-ad unk">Sumber belum diketahui</span>`;
   const nm = c.iklan_nama || (c.iklan_id ? `Iklan ${c.iklan_id}` : 'Iklan');
   return `<span class="ib-ad ${c.iklan_sumber === 'ctwa' ? 'ctwa' : ''}" title="${esc(c.campaign_nama || '')}">${c.iklan_sumber === 'ctwa' ? 'CTWA' : 'Iklan'} · ${esc(nm)}${besar && c.campaign_nama ? ` <small>· ${esc(c.campaign_nama)}</small>` : ''}</span>`;
 }
@@ -60,7 +73,8 @@ export async function render(el, ctx) {
       <div class="ib-tools">
         <div class="search">${icon('search')}<input id="ibCari" placeholder="Cari nama, nomor, atau kode" value="${esc(fCari)}"></div>
         ${state.wa.length > 1 ? `<select id="ibWa"><option value="">Semua nomor CS</option>${state.wa.map((w) => `<option value="${w.id}" ${fWa === w.id ? 'selected' : ''}>${esc(w.label)} · ${esc(w.phone)}</option>`).join('')}</select>` : ''}
-        <div class="ib-chips" id="ibTanda">${TANDA.map(([k, v]) => `<button class="chip ${fTanda === k ? 'on' : ''}" data-t="${k}">${v}</button>`).join('')}
+        <div class="seg ib-mode" id="ibMode"><button data-m="leads" class="${mode === 'leads' ? 'on' : ''}">${icon('users')}Mode Leads</button><button data-m="pantau" class="${mode === 'pantau' ? 'on' : ''}">${icon('eye')}Mode Pantau</button></div>
+        <div class="ib-chips" id="ibTanda">${TANDA_MODE[mode].map(([k, v]) => `<button class="chip ${fTanda === k ? 'on' : ''}" data-t="${k}">${v}</button>`).join('')}
           <button class="chip ib-fik ${selIk.c || selIk.a || selIk.d ? 'aktif' : ''}" id="ibFik">${icon('funnel')}Iklan${selIk.c || selIk.a || selIk.d ? ' •' : ''}</button></div>
         <div class="ib-iklan" id="ibIklan" ${bukaFilter ? '' : 'hidden'}><div class="loading small">Memuat iklan…</div></div>
       </div>
@@ -77,18 +91,18 @@ export async function render(el, ctx) {
         <span class="ib-mid">
           <span class="ib-top"><b>${esc(c.lead?.nama || c.nama || hp(c.phone) || 'Tanpa nama')}</b><small>${waktuPendek(c.last_at)}</small></span>
           <span class="ib-last">${c.last_from_me ? '<i class="ib-me">Anda:</i> ' : ''}${c.last_tipe && c.last_tipe !== 'teks' ? `${icon((JENIS[c.last_tipe] || JENIS.lainnya)[0])}${(JENIS[c.last_tipe] || JENIS.lainnya)[1]}` : esc(c.last_text || '')}</span>
-          <span class="ib-tags">${tanda(c)}${labelIklan(c)}</span>
+          <span class="ib-tags">${mode === 'pantau' ? labelJenis(c) + (c.lead?.paid_at ? tanda(c) : '') : tanda(c) + labelIklan(c)}</span>
         </span>
       </button>`).join('')
       + (chats.length && !habis ? '<button class="btn sm ib-more" id="ibMore">Muat 20 chat lagi</button>' : '')
-      || `<div class="ib-empty">${icon('chat')}<b>Belum ada chat</b><span>${fCari || fTanda || fWa ? 'Tidak ada chat yang cocok dengan filter.' : 'Sambungkan nomor CS lewat Pengaturan → Nomor WA → Scan QR. Chat masuk akan muncul di sini.'}</span></div>`;
+      || `<div class="ib-empty">${icon('chat')}<b>Belum ada chat</b><span>${fCari || fTanda || fWa ? 'Tidak ada chat yang cocok dengan filter.' : mode === 'leads' ? 'Belum ada chat dari iklan (kode promo / CTWA). Pindah ke Mode Pantau untuk melihat semua chat.' : 'Sambungkan nomor CS lewat Pengaturan → Nomor WA → Scan QR. Chat masuk akan muncul di sini.'}</span></div>`;
     const more = $('#ibMore', rowsEl);
     if (more) more.onclick = () => muat(true);
   };
   const muat = async (lanjut = false) => {
     if (memuat) return; memuat = true;
     try {
-      const baru = await api.inboxChats(tid, { wa: fWa, filter: fTanda, q: fCari, offset: lanjut ? chats.length : 0, iklan: idIklan() });
+      const baru = await api.inboxChats(tid, { wa: fWa, filter: fTanda, q: fCari, offset: lanjut ? chats.length : 0, iklan: idIklan(), mode });
       chats = lanjut ? chats.concat(baru) : baru;
       habis = baru.length < 20;
       drawList();
@@ -115,7 +129,7 @@ export async function render(el, ctx) {
           <small>${chat.phone ? `<a class="wa-link" href="https://wa.me/${esc(chat.phone)}" target="_blank" rel="noopener">${esc(hp(chat.phone))}</a>` : 'nomor disamarkan WhatsApp'}${wa ? ` · masuk ke ${esc(wa.label)}` : ''}</small></div>
       </header>
       <div class="ib-lead">
-        <div class="ib-tags">${tanda(chat, true)}${labelIklan(chat, true)}</div>
+        <div class="ib-tags">${mode === 'pantau' ? labelJenis(chat, true) + labelIklan(chat, true) : tanda(chat, true) + labelIklan(chat, true)}</div>
         ${l ? (l.paid_at ? '' : `<div class="ib-act">
             <select class="mini" data-f="stage">${['A', 'B', 'C', 'D'].map((k) => `<option value="${k}" ${l.stage === k ? 'selected' : ''}>${k} · ${TAHAP[k]}</option>`).join('')}</select>
             <select class="mini" data-f="alasan"><option value="">Alasan –</option>${Object.entries(ALASAN).map(([k, v]) => `<option value="${k}" ${String(l.alasan) === k ? 'selected' : ''}>${k} · ${v}</option>`).join('')}</select>
@@ -245,6 +259,12 @@ export async function render(el, ctx) {
   $('#ibCari', el).oninput = (e) => { fCari = e.target.value; clearTimeout(tunda); tunda = setTimeout(() => muat(), 300); };
   const waSel = $('#ibWa', el);
   if (waSel) waSel.onchange = () => { fWa = waSel.value; muat(); };
+  $('#ibMode', el).onclick = (e) => {
+    const b = e.target.closest('[data-m]'); if (!b || b.dataset.m === mode) return;
+    mode = b.dataset.m; fTanda = '';
+    try { localStorage.setItem('ld_ib_mode', mode); } catch { /* abaikan */ }
+    render(el, ctx);
+  };
   $('#ibFik', el).onclick = () => { bukaFilter = !bukaFilter; $('#ibIklan', el).hidden = !bukaFilter; if (bukaFilter) drawFilterIklan(); };
   if (bukaFilter || selIk.c || selIk.a || selIk.d) { bukaFilter = true; $('#ibIklan', el).hidden = false; await drawFilterIklan(); }
   $('#ibTanda', el).onclick = (e) => {

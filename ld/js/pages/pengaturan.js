@@ -574,7 +574,7 @@ const evAktif = (t) => (Array.isArray(t.pixel_events) ? t.pixel_events : [{ e: '
 // ---------------------------------------------------------------- Pantau teks & aturan closing (v1.21.0, Premium)
 const PRESET = [
   { nama: 'Transfer ke rekening pribadi', mode: 'kata', siapa: 'cs', kata: ['transfer ke saya', 'tf ke saya', 'transfer ke rekening saya', 'rekening saya', 'rek saya', 'rek pribadi', 'dana saya', 'ovo saya', 'gopay saya', 'shopeepay saya'] },
-  { nama: 'Nomor rekening di luar rekening resmi', mode: 'rekening', siapa: 'semua', kata: [] },
+  { nama: 'Nomor rekening di luar rekening resmi', mode: 'rekening', siapa: 'semua', kata: ['no. order', 'no order', 'nomor order', 'no. pesanan', 'id pesanan', 'invoice', 'no. resi', 'resi', 'kode booking', 'no. transaksi'] },
   { nama: 'Pesan yang dihapus CS', mode: 'hapus', siapa: 'cs', kata: [] },
   { nama: 'Ajak pindah nomor / di luar kantor', mode: 'kata', siapa: 'cs', kata: ['chat ke nomor ini', 'wa pribadi', 'nomor saya yang lain', 'langsung ke saya aja', 'jangan lewat admin'] },
   { nama: 'Pelanggan komplain', mode: 'kata', siapa: 'pelanggan', kata: ['kecewa', 'komplain', 'tidak puas', 'refund', 'uang kembali', 'penipu'] },
@@ -600,8 +600,8 @@ async function pantauTab(el, { state }) {
           <p class="muted small">Gateway memeriksa setiap pesan CS & pelanggan. Yang cocok masuk menu <b>Pantau Chat</b> (hanya owner/admin) dan tetap tersimpan walau pesannya dihapus.</p>
           <div class="pa-list">${aturan.map((a) => `<div class="pa-row ${a.aktif ? '' : 'off'}" data-id="${a.id}">
               <label class="switch"><input type="checkbox" data-a="aktif" ${a.aktif ? 'checked' : ''}><span></span></label>
-              <div class="pa-mid"><b>${esc(a.nama)}</b><small>${MODE[a.mode]} · ${SIAPA[a.siapa]}${a.mode === 'kata' ? ` · ${a.kata.length} kata` : ''}</small>
-                ${a.mode === 'kata' ? `<span class="pa-kata">${a.kata.slice(0, 6).map((k) => `<code>${esc(k)}</code>`).join(' ')}${a.kata.length > 6 ? ' …' : ''}</span>` : ''}</div>
+              <div class="pa-mid"><b>${esc(a.nama)}</b><small>${MODE[a.mode]} · ${SIAPA[a.siapa]}${a.mode === 'kata' ? ` · ${a.kata.length} kata` : a.mode === 'rekening' && a.kata.length ? ` · ${a.kata.length} pengecualian` : ''}</small>
+                ${['kata', 'rekening'].includes(a.mode) && a.kata.length ? `<span class="pa-kata">${a.mode === 'rekening' ? '<small class="muted">abaikan baris berisi:</small> ' : ''}${a.kata.slice(0, 6).map((k) => `<code>${esc(k)}</code>`).join(' ')}${a.kata.length > 6 ? ' …' : ''}</span>` : ''}</div>
               <button class="btn sm" data-a="ubah">${icon('edit')}</button>
             </div>`).join('') || '<p class="muted small">Belum ada aturan. Mulai dari contoh di bawah.</p>'}</div>
           <div class="btn-row"><button class="btn primary sm" id="paAdd">${icon('plus')}Aturan baru</button>
@@ -681,14 +681,16 @@ async function pantauTab(el, { state }) {
     const f = m.el.querySelector('#paf');
     const sync = () => {
       const md = f.mode.value;
-      f.querySelector('#pafKata').hidden = !['kata', 'regex'].includes(md);
+      f.querySelector('#pafKata').hidden = !['kata', 'regex', 'rekening'].includes(md);
+      f.kata.placeholder = md === 'rekening' ? 'no. order\nresi\ninvoice' : 'transfer ke saya\nrekening saya';
+      f.querySelector('#pafKata').firstChild.textContent = md === 'rekening' ? 'Abaikan baris yang mengandung (satu per baris), mis. No. Order, Resi, Invoice' : 'Kata / kalimat (satu per baris, huruf besar-kecil sama saja)';
       f.querySelector('#pafInfo').textContent = { kata: 'Pesan yang mengandung salah satu kata di atas akan ditandai.', regex: 'Isi 1 pola regex di baris pertama (untuk pengguna lanjutan).',
-        rekening: 'Menandai deretan 10–16 angka (selain nomor HP & rekening resmi) di pesan.', hapus: 'Menandai pesan yang dihapus "untuk semua orang". Isi pesan aslinya tetap tersimpan.' }[md];
+        rekening: 'Menandai deretan 10–16 angka selain nomor HP, rekening resmi, dan kode yang menempel huruf (mis. TBN-0912-006972). Baris yang berisi kata pengecualian di atas tidak diperiksa.', hapus: 'Menandai pesan yang dihapus "untuk semua orang". Isi pesan aslinya tetap tersimpan.' }[md];
     };
     f.mode.onchange = sync; sync();
     f.onsubmit = async (e) => {
       e.preventDefault();
-      const kata = ['kata', 'regex'].includes(f.mode.value) ? (f.mode.value === 'regex' ? [f.kata.value.split('\n')[0].trim()] : baris(f.kata.value)) : [];
+      const kata = ['kata', 'regex', 'rekening'].includes(f.mode.value) ? (f.mode.value === 'regex' ? [f.kata.value.split('\n')[0].trim()] : baris(f.kata.value)) : [];
       if (['kata', 'regex'].includes(f.mode.value) && !kata.filter(Boolean).length) { toast('Isi minimal satu kata', 'err'); return; }
       const row = { nama: f.nama.value.trim(), mode: f.mode.value, siapa: f.siapa.value, kata };
       try {

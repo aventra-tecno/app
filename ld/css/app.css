@@ -892,3 +892,9 @@ tr:hover .pel-edit svg, .pel-edit:focus svg { opacity: 1; }
 @media (max-width: 760px) { .dc-total { width: 100%; } .dc-lbl { min-width: 120px; } }
 .side-nav { min-height: 0; }
 @media (min-width: 901px) and (max-height: 980px) { .side-nav { gap: 4px; } .side-nav a { padding-top: 4px; padding-bottom: 4px; } }
+/* v1.23.0 — golongan chat di Inbox */
+.tg.jn-organik { background: #E7F6EC; color: #1E6B3A; } .tg.jn-iklan { background: #E3EEFF; color: #1D4ED8; } .tg.jn-lama { background: #EFE9FF; color: #5B3BB5; }
+/* v1.23.1 — Inbox: Mode Leads / Mode Pantau */
+.ib-mode { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+.ib-mode button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; }
+.ib-mode button svg { width: 15px; height: 15px; }
