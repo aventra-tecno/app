@@ -127,6 +127,8 @@ export async function allProducts() {
   return allProductsCached({ force: true, active: true });
 }
 
+// 2.80 tanda pemasok selain WIN (H-OTO, STRONG, ...) supaya barang bernama sama tidak tertukar
+export const supTag = (p) => (p?.supplier && String(p.supplier).toUpperCase() !== 'WIN' ? ` <span class="tag blue" style="font-size:10px;padding:0 6px">${esc(p.supplier)}</span>` : '');
 // kotak cari barang (nama / kode, aturan sama dengan scan) dengan daftar hasil di bawahnya
 export function bindProductSearch(input, onPick, { extraInfo } = {}) {
   const wrap = document.createElement('div'); wrap.className = 'ps-res'; input.after(wrap);
@@ -134,10 +136,10 @@ export function bindProductSearch(input, onPick, { extraInfo } = {}) {
   const run = debounce(async () => {
     const q = input.value.trim(); const my = ++seq;
     if (q.length < 2) { wrap.innerHTML = ''; return; }
-    const { data } = await supa.from('products').select('id, sku, name, rack_code, stock, meja_qty, harga_beli, harga_shopee, macallan').eq('active', true).or(codeOr(q)).order('name').limit(8);
+    const { data } = await supa.from('products').select('id, sku, name, rack_code, stock, meja_qty, harga_beli, harga_shopee, macallan, supplier').eq('active', true).or(codeOr(q)).order('name').limit(8);
     if (my !== seq) return;
     wrap._data = data || [];
-    wrap.innerHTML = (data || []).length ? data.map((p, i) => `<button type="button" class="ps-item" data-ps="${i}"><span class="grow"><b>${esc(p.name)}</b><span class="xs muted mono"> ${esc(p.sku)}</span></span><span class="xs muted">${extraInfo ? extraInfo(p) : `rak ${esc(p.rack_code || '–')} · stok ${p.stock}${p.meja_qty ? ' · meja ' + p.meja_qty : ''}`}</span></button>`).join('')
+    wrap.innerHTML = (data || []).length ? data.map((p, i) => `<button type="button" class="ps-item" data-ps="${i}"><span class="grow"><b>${esc(p.name)}</b>${supTag(p)}<span class="xs muted mono"> ${esc(p.sku)}</span></span><span class="xs muted">${extraInfo ? extraInfo(p) : `rak ${esc(p.rack_code || '–')} · stok ${p.stock}${p.meja_qty ? ' · meja ' + p.meja_qty : ''}`}</span></button>`).join('')
       : '<div class="xs muted" style="padding:8px">Tidak ada barang yang cocok.</div>';
   }, 250);
   input.addEventListener('input', run);

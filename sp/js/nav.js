@@ -18,6 +18,7 @@ export const PAGES = {
   beli:       { label: 'Beli WIN', icon: 'truck', roles: ['owner', 'kepala_gudang'], group: 'Gudang' },
   tugas:      { label: 'Tugas ambil', short: 'Tugas', icon: 'truck', roles: ['sopir'], group: 'Gudang' },
   terima:     { label: 'Terima barang WIN', short: 'Terima', icon: 'inbox', roles: ['owner', 'kepala_gudang'], group: 'Gudang' },
+  'terima-lain': { label: 'Terima pemasok lain', short: 'Terima lain', icon: 'inbox', roles: ['owner', 'kepala_gudang'], group: 'Gudang' },
   ambil:      { label: 'Ambil dari rak', short: 'Ambil', icon: 'cart', roles: ['owner', 'picker', 'kepala_gudang'], group: 'Gudang' },
   packing:    { label: 'Packing', icon: 'bag', roles: ['owner', 'packing'], group: 'Gudang' },
   cek:        { label: 'Cek barcode', short: 'Cek', icon: 'search', roles: ['*'], group: 'Gudang' },

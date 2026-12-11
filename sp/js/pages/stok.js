@@ -6,7 +6,7 @@ import { pickRack } from '../rak-pilih.js';
 import { bindProductSearch } from '../daftar-file.js';
 import { scanBox, bindScan } from '../scanner.js';
 
-const MOV = { initial: 'Stok awal', in_win: 'Masuk dari WIN', pick: 'Keluar untuk pesanan', to_packing: 'Langsung ke packing', pack_no_pick: 'Dipacking tanpa pick', return_good: 'Retur baik kembali', return_damaged: 'Retur rusak → karantina', opname: 'Stok opname', adjust: 'Penyesuaian manual', move_rack: 'Pindah rak', cancel_back: 'Cancel, kembali ke rak', to_meja: 'Belum ditaruh di rak', meja_back: 'Ditaruh di rak', karantina_bagus: 'Karantina dicek: bagus, kembali ke rak', karantina_jelek: 'Karantina dicek: jelek', rusak_masuk: 'Barang jelek dari rak', tukar_win: 'Barang jelek ditukar WIN' };
+const MOV = { initial: 'Stok awal', in_win: 'Masuk dari WIN', pick: 'Keluar untuk pesanan', to_packing: 'Langsung ke packing', pack_no_pick: 'Dipacking tanpa pick', return_good: 'Retur baik kembali', return_damaged: 'Retur rusak → karantina', opname: 'Stok opname', adjust: 'Penyesuaian manual', move_rack: 'Pindah rak', cancel_back: 'Cancel, kembali ke rak', to_meja: 'Belum ditaruh di rak', meja_back: 'Ditaruh di rak', karantina_bagus: 'Karantina dicek: bagus, kembali ke rak', karantina_jelek: 'Karantina dicek: jelek', rusak_masuk: 'Barang jelek dari rak', tukar_win: 'Barang jelek ditukar WIN', in_supplier: 'Masuk dari pemasok lain' };
 
 export default {
   tour: [
