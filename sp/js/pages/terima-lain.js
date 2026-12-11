@@ -1,3 +1,4 @@
+import { kerja } from '../kerja.js';
 import { supa, rpc } from '../supa.js';
 import { nameOf } from '../store.js';
 import { esc, rp, num, fmtDateTime, on, modal, toast, toastErr, pageHead, emptyState, skeleton, beep, chips } from '../ui.js';
@@ -36,6 +37,7 @@ export default {
     const paintList = () => {
       const rows = [...items].sort((a, b) => rank(a.product_id) - rank(b.product_id));
       const pcs = items.reduce((a, i) => a + i.qty, 0), val = items.reduce((a, i) => a + i.qty * Number(i.unit_cost || 0), 0);
+      if (items.length) kerja.set('terima_lain', rid, { label: `Terima ${sup} ${code}`, link: '#/terima-lain', products: items.map((i) => i.product_id) });
       box.querySelector('#rl').innerHTML = `<div class="row" style="justify-content:space-between;margin-bottom:6px"><b>${esc(code)}</b><span class="small">${num(items.length)} macam · <b>${num(pcs)} pcs</b> · modal ${rp(val)}</span></div>
         ${pending.map((x) => `<div class="row pick-hl" style="padding:10px 0;border-top:1px solid var(--line)"><div class="grow" style="min-width:0"><b>${esc(x.name)}</b><div class="xs muted mono">${esc(x.sku)} · rak ${esc(x.rack_code || '–')} · <span class="neg">belum masuk</span></div></div>
             <div class="row" style="gap:6px"><button class="btn btn-sm" data-p1="${x.id}">+1</button><button class="btn btn-sm btn-primary" data-pn="${x.id}">Isi jumlah</button><button class="btn btn-ghost btn-sm" data-px="${x.id}" aria-label="Hapus">✕</button></div></div>`).join('')}
@@ -91,12 +93,12 @@ export default {
         const note = await modal({ title: `Selesai terima ${esc(code)}?`, body: `<p style="margin-top:0">${num(items.length)} macam, ${num(items.reduce((a, i) => a + i.qty, 0))} pcs. Stok sudah bertambah sejak di-scan.</p><label class="field">Catatan / no. nota (opsional)<input class="input" id="fn"></label>`,
           actions: [{ label: 'Batal', value: null }, { label: 'Selesai', cls: 'btn-primary', onClick: (ov) => ov.querySelector('#fn').value || '-' }] });
         if (note == null) return;
-        try { const r = await rpc('sup_finish', { p_receipt: rid, p_note: note === '-' ? null : note }); toast(`Selesai: ${r.macam} macam, ${r.pcs} pcs, modal ${rp(r.nilai)}`, 'ok'); loadHist(); open(); } catch (e) { toastErr(e); }
+        try { const r = await rpc('sup_finish', { p_receipt: rid, p_note: note === '-' ? null : note }); toast(`Selesai: ${r.macam} macam, ${r.pcs} pcs, modal ${rp(r.nilai)}`, 'ok'); kerja.clear('terima_lain', rid); loadHist(); open(); } catch (e) { toastErr(e); }
       };
       box.querySelector('#cx').onclick = async () => {
         const ok = await modal({ title: 'Batalkan penerimaan ini?', body: 'Semua barang yang sudah di-scan di penerimaan ini <b>dikeluarkan lagi dari stok</b>.', actions: [{ label: 'Tidak', value: null }, { label: 'Batalkan', cls: 'btn-danger', value: true }] });
         if (!ok) return;
-        try { await rpc('sup_cancel', { p_receipt: rid }); toast('Penerimaan dibatalkan', 'ok'); loadHist(); open(); } catch (e) { toastErr(e); }
+        try { await rpc('sup_cancel', { p_receipt: rid }); toast('Penerimaan dibatalkan', 'ok'); kerja.clear('terima_lain', rid); loadHist(); open(); } catch (e) { toastErr(e); }
       };
     };
     on(el, 'click', '[data-p1]', (e, b) => setQty(+b.dataset.p1, 1, '+1'));
@@ -104,7 +106,7 @@ export default {
     on(el, 'click', '[data-px]', (e, b) => { pending = pending.filter((x) => x.id !== +b.dataset.px); paintList(); });
     on(el, 'click', '[data-d]', (e, b) => { const [pid, d] = b.dataset.d.split(':').map(Number); const it = items.find((i) => i.product_id === pid); if (it) setQty(pid, it.qty + d, d > 0 ? '+1' : '−1'); });
     el.addEventListener('change', (e) => { const q = e.target.closest('[data-q]'); if (q) setQty(+q.dataset.q, parseInt(q.value, 10) || 0, 'diubah'); });
-    on(el, 'click', '[data-chips="sp"] .chip', (e, b) => { if (b.dataset.v === sup) return; sup = b.dataset.v; el.querySelectorAll('[data-chips="sp"] .chip').forEach((x) => x.classList.toggle('on', x === b)); open(); });
+    on(el, 'click', '[data-chips="sp"] .chip', (e, b) => { if (b.dataset.v === sup) return; if (items.length) { kerja.showMine(); return; } sup = b.dataset.v; el.querySelectorAll('[data-chips="sp"] .chip').forEach((x) => x.classList.toggle('on', x === b)); open(); });
 
     const loadHist = async () => {
       const h = el.querySelector('#hist');

@@ -10,6 +10,7 @@ import { runTour, mainSteps } from './tour.js';
 import { APP_NAME } from './config.js';
 import { CURRENT, versionLabel, deviceLabel, watchUpdates, fetchLatest, getLatest, isOutdated, applyUpdate } from './version.js';
 import { setFallbackScan, showScanResult } from './scanner.js';
+import { kerja } from './kerja.js';
 import { GROUP_STYLE } from './pages/menu.js';
 import { startPaging } from './paging.js';
 import { initPush, unsubscribePush } from './push.js';
@@ -93,6 +94,7 @@ async function boot(session) {
     if (!store.profile.tab_prefs) { try { store.profile.tab_prefs = JSON.parse(localStorage.getItem('tab-prefs-' + store.profile.id) || 'null'); } catch (_) {} }
     renderShell();
     if (!hashBound) { window.addEventListener('hashchange', route); hashBound = true; }
+    await kerja.refresh().catch(() => {}); kerja.start();   // 2.81 pekerjaan belum selesai
     await route();
     subscribe();
     rpc('report_version', { p_version: CURRENT.version, p_device: deviceLabel() }).catch(() => {});
@@ -537,12 +539,20 @@ function sideInit() {
 }
 
 const FREE_PAGES = ['akun', 'panduan', 'notifikasi', 'menu', 'superadmin'];
+let lastHash = '';
 async function route() {
   const hash = location.hash.replace(/^#\/?/, '');
   const [pageRaw, qs] = hash.split('?');
   let page = pageRaw || HOME[store.role];
   if (!canOpen(page, store.role)) page = HOME[store.role];
   const params = Object.fromEntries(new URLSearchParams(qs || ''));
+  // 2.81 yang masih punya pekerjaan belum selesai tidak bisa pindah menu
+  if (!(await kerja.check(page, params))) {
+    if (lastHash && lastHash !== location.hash) history.replaceState(null, '', lastHash);
+    else if (!lastHash) { const k = kerja.mine()[0]; if (k?.link && k.link !== location.hash) { location.hash = k.link; return; } }
+    return;
+  }
+  lastHash = location.hash;
   document.getElementById('bell-panel')?.remove();
   document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('on', a.dataset.nav === page));
   sideOpenFor(page);

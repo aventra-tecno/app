@@ -1,3 +1,4 @@
+import { kerja } from '../kerja.js';
 import { supa, rpc } from '../supa.js';
 import { store } from '../store.js';
 import { esc, on, toast, toastErr, emptyState, skeleton, icon, beep, confirmBox, fmtDateTime, chips, todayStr, addDays, copyBtn, rp, modal } from '../ui.js';
@@ -59,6 +60,8 @@ async function scanPO(el, id) {
   const paint = () => {
     const q = p.po_items.reduce((a, i) => a + i.qty, 0), r = p.po_items.reduce((a, i) => a + i.received_qty, 0);
     const items = [...p.po_items].sort((a, b) => { const x = pinned.indexOf(a.product_id), y = pinned.indexOf(b.product_id); return (x < 0 ? 1e9 : x) - (y < 0 ? 1e9 : y); });
+    // 2.81 sudah mulai di-scan & belum "Selesai terima" -> pekerjaan aktif (barangnya terkunci untuk jabatan lain)
+    if (p.status === 'sampai' && r > 0) kerja.set('terima_win', id, { label: `Terima barang WIN ${p.code}`, link: `#/terima?po=${id}`, products: p.po_items.map((i) => i.product_id) });
     el.querySelector('#items').innerHTML = `<div class="row between"><b>Sudah di-scan</b><span style="font-size:20px;font-weight:700">${r} <span class="small muted">/ ${q} item</span></span></div>
       <div class="progress"><div style="width:${q ? (r / q) * 100 : 0}%"></div></div>
       ${items.map((i) => {
@@ -138,6 +141,7 @@ async function scanDirect(el, id, p, load) {
   const paint = () => {
     const rank = (pid) => { const x = pinned.indexOf(pid); return x < 0 ? 1e9 : x; };
     const items = [...p.po_items].sort((a, b) => rank(a.product_id) - rank(b.product_id) || b.id - a.id);
+    if (p.status === 'sampai' && p.po_items.some((i) => i.received_qty > 0)) kerja.set('terima_win', id, { label: `Terima barang WIN ${p.code} (beli langsung)`, link: `#/terima?po=${id}`, products: p.po_items.map((i) => i.product_id) });
     pending = pending.filter((x) => !p.po_items.some((i) => i.product_id === x.id));
     const t = items.reduce((a, i) => a + i.received_qty, 0);
     el.querySelector('#items').innerHTML = `<div class="row between"><b>${open ? 'Sudah di-scan' : 'Diterima'}</b><span style="font-size:22px;font-weight:700">${t} <span class="small muted">barang · ${items.length} macam</span></span></div>

@@ -1,3 +1,4 @@
+import { kerja } from '../kerja.js';
 import { supa, rpc, fetchAll } from '../supa.js';
 import { allProductsCached } from '../products-cache.js';
 import { store, nameOf } from '../store.js';
@@ -23,7 +24,7 @@ export default {
       old.replaceWith(box);
       return ({ barang: tabBarang, opname: tabOpname, rak: tabRak, karantina: tabKarantina }[tab])(box, params);
     };
-    on(el, 'click', '[data-chips="tab"] .chip', (e, b) => { tab = b.dataset.v; b.parentElement.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === b)); show(); });
+    on(el, 'click', '[data-chips="tab"] .chip', (e, b) => { if (b.dataset.v !== 'opname' && kerja.mine().some((k) => ['opname', 'penataan'].includes(k.kind))) { kerja.showMine(); return; } tab = b.dataset.v; b.parentElement.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === b)); show(); });
     show();
   }
 };
@@ -253,18 +254,25 @@ async function opnameRak(box) {
       <div class="alert blue small">Hitung barang fisik di satu rak, isi jumlahnya, lalu simpan. Stok sistem sengaja tidak ditampilkan supaya hitungan jujur. Selisih kurang langsung dilaporkan ke owner beserta siapa yang terakhir memegang barang itu.</div>
       <label class="field">Pilih rak<select class="input" id="rk"><option value="">— pilih rak —</option>${(racks || []).map((r) => `<option>${esc(r.code)}</option>`).join('')}</select></label></div>
     <div id="op"></div></div>`;
+  let curRack = '';
   box.querySelector('#rk').addEventListener('change', async (e) => {
-    const rack = e.target.value; const op = box.querySelector('#op');
+    // 2.81 rak sebelumnya yang sudah diisi tapi belum disimpan
+    if (curRack && [...box.querySelectorAll('[data-count]')].some((i) => i.value !== '')) { e.target.value = curRack; kerja.showMine(); return; }
+    if (curRack) kerja.clear('opname', curRack);
+    const rack = e.target.value; const op = box.querySelector('#op'); curRack = rack;
     if (!rack) { op.innerHTML = ''; return; }
     const { data } = await supa.from('products').select('id, sku, name').eq('rack_code', rack).eq('active', true).order('name');
     if (!data.length) { op.innerHTML = `<div class="card">${emptyState('Belum ada barang di rak ini.', 'box')}</div>`; return; }
     op.innerHTML = `<div class="card stack"><button class="btn btn-primary btn-lg" id="save">${icon('check', 18)} Simpan stok opname rak ${esc(rack)}</button>${scanBox('osb', 'Scan barang untuk menambah hitungan +1')}
       <div class="list">${data.map((p) => `<div class="list-item" style="padding:10px 0"><div class="grow"><b>${esc(p.name)}</b><div class="xs muted mono">${esc(p.sku)}</div></div>
         <input class="input num" style="width:90px" inputmode="numeric" data-count="${p.id}" data-sku="${esc(p.sku)}" placeholder="0" aria-label="Jumlah fisik ${esc(p.name)}"></div>`).join('')}</div></div>`;
+    // 2.81 begitu ada isian -> pekerjaan aktif; semua isian dikosongkan -> selesai
+    const track = () => { if ([...op.querySelectorAll('[data-count]')].some((i) => i.value !== '')) kerja.set('opname', rack, { label: `Stok opname rak ${rack}`, link: '#/stok?tab=opname', products: data.map((p) => p.id), racks: [rack] }); else kerja.clear('opname', rack); };
+    op.addEventListener('input', (ev) => { if (ev.target.matches('[data-count]')) track(); });
     bindScan(op, 'osb', (code) => {
       const inp = [...op.querySelectorAll('[data-sku]')].find((i) => skuMatch(code, i.dataset.sku));
       if (!inp) { beep(false); return { ok: false, title: 'Bukan barang rak ' + rack, info: 'Barang ini tidak terdaftar di rak ini' }; }
-      inp.value = (parseInt(inp.value, 10) || 0) + 1; beep(true); return { ok: true, title: inp.closest('.list-item')?.querySelector('b')?.textContent || 'Barang', info: 'Hitungan sekarang: ' + inp.value };
+      inp.value = (parseInt(inp.value, 10) || 0) + 1; track(); beep(true); return { ok: true, title: inp.closest('.list-item')?.querySelector('b')?.textContent || 'Barang', info: 'Hitungan sekarang: ' + inp.value };
     });
     op.querySelector('#save').onclick = async (ev) => {
       const items = [...op.querySelectorAll('[data-count]')].filter((i) => i.value !== '').map((i) => ({ product_id: +i.dataset.count, counted: parseInt(i.value, 10) || 0 }));
@@ -273,6 +281,7 @@ async function opnameRak(box) {
       try {
         const r = await rpc('opname_submit', { p: { rack_code: rack, items } });
         toast(`Tersimpan. ${r.kurang} barang kurang${r.kurang ? ' (' + rp(r.nilai_hilang) + ')' : ''}, ${r.lebih} lebih.`, r.kurang ? 'err' : 'ok');
+        kerja.clear('opname', rack); curRack = '';
         box.querySelector('#rk').value = ''; op.innerHTML = ''; toTop();
       } catch (e) { toastErr(e); ev.target.disabled = false; }
     };
@@ -503,11 +512,22 @@ async function rackScan(box, st, rack) {
     <div class="card stack">${scanBox('psb', 'Scan setiap barang yang ditaruh di rak ' + rack)}<div id="plast" aria-live="polite"></div>
       <input class="input" id="pq" placeholder="atau cari nama / kode barang" autocomplete="off"></div>
     <div class="card flush" id="prows"></div></div>`;
-  const save = () => draftSet(key, { rows, ver });
+  const save = () => {
+    draftSet(key, { rows, ver });
+    // 2.81 rak yang sedang dihitung (belum disimpan) = pekerjaan aktif
+    if (rows.some((r) => r.qty > 0)) kerja.set('penataan', rack, { label: `Penataan rak ${rack}`, link: '#/stok?tab=opname', products: rows.map((r) => r.id), racks: [rack] });
+    else kerja.clear('penataan', rack);
+  };
   const paint = () => {
     const t = rows.reduce((a, r) => a + r.qty, 0);
-    box.querySelector('#prows').innerHTML = `<div class="card-h"><h2>Isi rak ${esc(rack)}</h2><span class="small"><b>${t}</b> pcs · ${rows.length} jenis</span></div>${rows.length ? `<div class="list no-page">${rows.map((r, i) => `<div class="list-item" style="padding:8px 14px"><div class="grow" style="min-width:0"><b class="small">${esc(r.name)}</b><div class="xs muted mono">${esc(r.sku)}</div></div>
-      <button class="btn btn-ghost btn-sm" data-pm="${i}" aria-label="Kurangi 1">−</button><input class="input sm num" style="width:64px" inputmode="numeric" data-pqty="${i}" value="${r.qty}" aria-label="Jumlah ${esc(r.name)}"><button class="btn btn-ghost btn-sm" data-pp="${i}" aria-label="Tambah 1">+</button></div>`).join('')}</div>` : `<div style="padding:14px">${emptyState('Belum ada barang. Scan barang pertama.', 'box')}</div>`}`;
+    // 2.81 tampilkan stok di aplikasi vs hitungan, yang beda diberi warna
+    const stk = (id) => { const p = products.find((x) => x.id === id); return p ? Number(p.stock || 0) : null; };
+    const beda = rows.filter((r) => stk(r.id) != null && stk(r.id) !== r.qty).length;
+    box.querySelector('#prows').innerHTML = `<div class="card-h"><h2>Isi rak ${esc(rack)}</h2><span class="small"><b>${t}</b> pcs · ${rows.length} jenis${beda ? ` · <span class="warn-t"><b>${beda}</b> beda dengan stok aplikasi</span>` : ''}</span></div>
+      ${rows.length ? `<div class="xs muted" style="padding:0 14px 6px">"stok aplikasi" = stok barang itu di aplikasi sekarang (semua rak). Saat <b>Simpan rak</b>, stok berubah mengikuti hitungan.</div>` : ''}
+      ${rows.length ? `<div class="list no-page">${rows.map((r, i) => { const sa = stk(r.id), d = sa != null && sa !== r.qty; return `<div class="list-item ${d ? 'op-beda' : ''}" style="padding:8px 14px"><div class="grow" style="min-width:0"><b class="small">${esc(r.name)}</b><div class="xs muted mono">${esc(r.sku)}</div>
+        ${sa == null ? '' : d ? `<div class="xs op-diff">stok aplikasi <b>${sa}</b> → hitungan <b>${r.qty}</b> <span>(${r.qty - sa > 0 ? '+' : ''}${r.qty - sa})</span></div>` : `<div class="xs pos">stok aplikasi ${sa} ✓ sama</div>`}</div>
+      <button class="btn btn-ghost btn-sm" data-pm="${i}" aria-label="Kurangi 1">−</button><input class="input sm num" style="width:64px" inputmode="numeric" data-pqty="${i}" value="${r.qty}" aria-label="Jumlah ${esc(r.name)}"><button class="btn btn-ghost btn-sm" data-pp="${i}" aria-label="Tambah 1">+</button></div>`; }).join('')}</div>` : `<div style="padding:14px">${emptyState('Belum ada barang. Scan barang pertama.', 'box')}</div>`}`;
   };
   const add = (p, n = 1) => {
     const i = rows.findIndex((r) => r.id === p.id);
@@ -519,7 +539,7 @@ async function rackScan(box, st, rack) {
     let p = products.find((x) => skuMatch(code, x.sku));
     if (!p) {   // 2.69 belum ada di daftar HP ini -> tanya server (barang baru)
       const id = await rpc('find_product', { p_code: code }).catch(() => null);
-      if (id) { const { data } = await supa.from('products').select('id, sku, name, rack_code').eq('id', id).maybeSingle(); if (data) { products.push(data); p = data; } }
+      if (id) { const { data } = await supa.from('products').select('id, sku, name, rack_code, stock').eq('id', id).maybeSingle(); if (data) { products.push(data); p = data; } }
     }
     const last = box.querySelector('#plast');
     if (!p) { beep(false); last.innerHTML = `<div class="alert red small">Kode ${esc(code)} tidak ada di master barang.</div>`; return { ok: false, title: 'Kode tidak dikenal', info: code }; }
@@ -530,6 +550,7 @@ async function rackScan(box, st, rack) {
   // 2.77 cari nama / kode: pilih barang -> muncul di daftar dengan jumlah 0, isi sendiri jumlahnya (tidak otomatis +1)
   bindProductSearch(box.querySelector('#pq'), (p) => {
     const i = rows.findIndex((r) => r.id === p.id);
+    if (!products.some((x) => x.id === p.id)) products.push(p);
     if (i >= 0) { const [x] = rows.splice(i, 1); rows.unshift(x); } else rows.unshift({ id: p.id, sku: p.sku, name: p.name, qty: 0 });
     save(); paint();
     box.querySelector('#prows .list-item')?.classList.add('pick-hl');
@@ -562,7 +583,7 @@ async function rackScan(box, st, rack) {
         if (!mode) { e.target.disabled = false; return; }
         r = await rpc('penataan_rak', { p: { rack, mode, items } });
       }
-      draftSet(key, null);
+      draftSet(key, null); kerja.clear('penataan', rack);
       toast(`Rak ${r.rack} tersimpan: ${r.jenis} jenis, ${r.pcs} pcs${r.mode === 'tambah' ? ` (total rak ${r.total_pcs} pcs)` : ''}`, 'ok');
       if (r.dobel?.length) await modal({ title: 'Barang ada di beberapa rak', body: `<p style="margin-top:0" class="small">Stoknya dijumlah, lokasinya dicatat di rak dengan jumlah terbanyak. Sebaiknya satukan di satu rak.</p><div class="list no-page">${r.dobel.map((d) => `<div class="list-item" style="padding:6px 0"><span class="grow small">${esc(d.name)}</span><span class="mono xs">${esc(d.racks)}</span></div>`).join('')}</div>`, actions: [{ label: 'Oke', cls: 'btn-primary', value: true }] });
       import('../products-cache.js').then((m) => m.touchProducts());

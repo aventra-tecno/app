@@ -1,3 +1,4 @@
+import { kerja } from './kerja.js';
 import { esc, icon, toast, beep, modal } from './ui.js';
 import { store } from './store.js';
 
@@ -46,6 +47,8 @@ export function bindScan(root, id, onScan, { autofocus = true } = {}) {
   const fire = async (code, meta = { source: 'ketik' }) => {
     code = String(code || '').replace(/[\r\n\t]/g, '').trim();
     if (!code || busy) return null;
+    // 2.81 barang yang sedang dikerjakan orang lain (Terima WIN / stok opname / dll.) terkunci
+    if (kerja.blocked(code)) { try { form.classList.add('bad'); } catch (_) {} return { ok: false, title: 'Barang terkunci' }; }
     busy = true;
     try {
       const res = await onScan(code, meta);

@@ -1,6 +1,7 @@
 // 2.33: daftar barang dari file (foto / screenshot, PDF, Excel / CSV) atau teks yang ditempel,
 // dicocokkan dengan master barang memakai aturan yang sama dengan scan (kode tanpa strip, barcode +1 angka).
 // Dipakai kepala gudang: daftar beli WIN (langsung ke meja) dan tugas ambil picker.
+import { kerja } from './kerja.js';
 import { supa } from './supa.js';
 import { esc, normSku, codeOr, loadScript, modal, debounce, parseNum } from './ui.js';
 
@@ -145,7 +146,9 @@ export function bindProductSearch(input, onPick, { extraInfo } = {}) {
   input.addEventListener('input', run);
   wrap.addEventListener('click', (e) => {
     const b = e.target.closest('[data-ps]'); if (!b) return;
-    onPick(wrap._data[+b.dataset.ps]); input.value = ''; wrap.innerHTML = ''; input.focus();
+    const p = wrap._data[+b.dataset.ps];
+    if (kerja.blocked(p.sku)) { input.value = ''; wrap.innerHTML = ''; return; }   // 2.81 sedang dikerjakan orang lain
+    onPick(p); input.value = ''; wrap.innerHTML = ''; input.focus();
   });
   return { clear: () => { input.value = ''; wrap.innerHTML = ''; } };
 }
