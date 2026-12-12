@@ -979,3 +979,4 @@ tr:hover .pel-edit svg, .pel-edit:focus svg { opacity: 1; }
 .shell.sa .me { cursor: default; }
 .side-nav a.nav-sa .nav-ic { background: rgba(242, 176, 30, .2); color: #F2B01E; }
 .side-nav a.nav-sa .nav-go { opacity: .6; }
+#tf label .badge { display: inline-block; justify-self: start; width: auto; }

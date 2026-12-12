@@ -200,6 +200,12 @@ async function bayar(el) {
       <p class="muted small">Supaya Pro aktif otomatis setelah pelanggan bayar. Status pembayaran tetap dicek ulang ke Mayar, jadi webhook palsu tidak bisa mengaktifkan Pro.</p>
       <div>${st(R.mayar_webhook_token)}</div>
       <div id="whBox">${R.mayar_webhook_token?.terisi ? `<p class="muted small">Alamat webhook sudah dibuat. Alamat lengkap hanya tampil sekali saat dibuat. Lupa atau mau ganti? Buat ulang, lalu tempel alamat barunya di Mayar.</p>` : ''}</div>
+      <form class="form" id="tf">
+        <label>Teruskan webhook ke aplikasi lain (opsional) ${R.mayar_webhook_teruskan?.terisi ? `<span class="badge ok">Terisi ${esc(R.mayar_webhook_teruskan.akhir || '')}</span>` : ''}
+          <input name="url" type="password" autocomplete="off" placeholder="${R.mayar_webhook_teruskan?.terisi ? 'kosongkan bila tidak diganti' : 'https://…supabase.co/functions/v1/tagihan?hook=…'}"></label>
+        <small class="muted">Mayar hanya punya <b>satu</b> alamat webhook per akun. Kalau akun Mayar ini juga dipakai aplikasi lain (mis. Stok Gudang Sparepart), tempel alamat webhook aplikasi itu di sini. Pembayaran yang bukan milik Aventra Leads diteruskan ke sana.</small>
+        <div class="btn-row"><button class="btn sm">Simpan alamat terusan</button>${R.mayar_webhook_teruskan?.terisi ? '<button type="button" class="btn sm danger-ghost" id="tfHapus">Hapus</button>' : ''}</div>
+      </form>
       <button class="btn ${R.mayar_webhook_token?.terisi ? '' : 'primary'}" id="whBuat">${icon('sync')}${R.mayar_webhook_token?.terisi ? 'Buat ulang alamat webhook' : 'Buat alamat webhook'}</button>
       <ol class="small sa-ol">
         <li>Buka dashboard Mayar (${mode === 'sandbox' ? 'web.mayar.io' : 'web.mayar.id'}) › <b>Integration › Webhook</b>.</li>
@@ -217,6 +223,15 @@ async function bayar(el) {
       toast('Pengaturan Mayar disimpan'); bayar(el);
     } catch (err) { toast(err.message, 'err'); }
   };
+  $('#tf', el).onsubmit = async (e) => {
+    e.preventDefault();
+    const v = e.target.url.value.trim();
+    if (!/^https:\/\/\S+$/.test(v)) return toast('Isi alamat lengkap yang diawali https://', 'err');
+    try { await api.sa('sa_simpan_rahasia', { p_kunci: 'mayar_webhook_teruskan', p_nilai: v }); toast('Alamat terusan disimpan'); bayar(el); }
+    catch (err) { toast(/check constraint/i.test(err.message) ? 'Jalankan update-1.26.sql dulu' : err.message, 'err'); }
+  };
+  const th = $('#tfHapus', el);
+  if (th) th.onclick = async () => { if (!confirm('Hapus alamat terusan?')) return; try { await api.sa('sa_simpan_rahasia', { p_kunci: 'mayar_webhook_teruskan', p_nilai: '' }); bayar(el); } catch (err) { toast(err.message, 'err'); } };
   $('#whBuat', el).onclick = async () => {
     if (R.mayar_webhook_token?.terisi && !confirm('Buat alamat baru? Alamat lama di Mayar langsung tidak berlaku, jadi harus diganti di Mayar juga.')) return;
     try {
