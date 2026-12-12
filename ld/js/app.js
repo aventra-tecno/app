@@ -11,18 +11,27 @@ export const state = {
 
 const PAGES = [
   { id: 'ringkasan', label: 'Ringkasan', icon: 'home', load: () => import('./pages/ringkasan.js') },
-  { id: 'leads', label: 'Leads & Closing', icon: 'users', load: () => import('./pages/leads.js') },
-  { id: 'inbox', label: 'Inbox WA', icon: 'chat', load: () => import('./pages/inbox.js') },
-  { id: 'funnel', label: 'Funnel & Target', icon: 'funnel', load: () => import('./pages/funnel.js') },
-  { id: 'klik', label: 'Klik Tombol WA', icon: 'click', load: () => import('./pages/klik.js') },
-  { id: 'log', label: 'Log Event Meta', icon: 'pulse', load: () => import('./pages/log.js') },
-  { id: 'datachat', label: 'Data Chat', icon: 'chart', load: () => import('./pages/datachat.js'), admin: true },
-  { id: 'pantau', label: 'Pantau Chat', icon: 'eye', load: () => import('./pages/pantau.js'), admin: true },
-  { id: 'kinerja', label: 'Kinerja CS', icon: 'award', load: () => import('./pages/kinerja.js'), admin: true },
-  { id: 'tim', label: 'Tim & Akses', icon: 'team', load: () => import('./pages/tim.js'), admin: true },
-  { id: 'pengaturan', label: 'Pengaturan', icon: 'gear', load: () => import('./pages/pengaturan.js'), admin: true },
+  { id: 'leads', label: 'Leads & Closing', icon: 'users', grup: 'iklan', load: () => import('./pages/leads.js') },
+  { id: 'klik', label: 'Klik Tombol WA', icon: 'click', grup: 'iklan', load: () => import('./pages/klik.js') },
+  { id: 'funnel', label: 'Funnel & Target', icon: 'funnel', grup: 'iklan', load: () => import('./pages/funnel.js') },
+  { id: 'log', label: 'Log Event Meta', icon: 'pulse', grup: 'iklan', load: () => import('./pages/log.js') },
+  { id: 'inbox', label: 'Inbox WA', icon: 'chat', grup: 'wa', load: () => import('./pages/inbox.js') },
+  { id: 'datachat', label: 'Data Chat', icon: 'chart', grup: 'wa', load: () => import('./pages/datachat.js'), admin: true },
+  { id: 'pantau', label: 'Pantau Chat', icon: 'eye', grup: 'wa', load: () => import('./pages/pantau.js'), admin: true },
+  { id: 'kinerja', label: 'Kinerja CS', icon: 'award', grup: 'wa', load: () => import('./pages/kinerja.js'), admin: true },
+  { id: 'tim', label: 'Tim & Akses', icon: 'team', grup: 'atur', load: () => import('./pages/tim.js'), admin: true },
+  { id: 'pengaturan', label: 'Pengaturan', icon: 'gear', grup: 'atur', load: () => import('./pages/pengaturan.js'), admin: true },
 ];
-export const MENU_LIST = PAGES.map(({ id, label, admin }) => ({ id, label, admin: !!admin }));
+// kelompok menu samping (bisa dibuka-tutup)
+const GRUP = [
+  { id: 'iklan', label: 'Iklan & Leads', icon: 'target' },
+  { id: 'wa', label: 'WhatsApp', icon: 'chat' },
+  { id: 'atur', label: 'Pengaturan', icon: 'gear' },
+];
+// default: hanya kelompok berisi menu aktif yang terbuka; kelompok yang dibuka manual diingat
+const grupBuka = () => { try { return new Set(JSON.parse(localStorage.getItem('ld_nav_buka') || '[]')); } catch { return new Set(); } };
+const simpanBuka = (s) => { try { localStorage.setItem('ld_nav_buka', JSON.stringify([...s])); } catch { /* abaikan */ } };
+export const MENU_LIST = PAGES.map(({ id, label, admin, grup }) => ({ id, label, admin: !!admin, grup }));
 const LOGO_LIGHT = 'img/logo-full-light.png';   // logo putih (untuk sidebar hijau gelap)
 const LOGO_COLOR = 'img/logo-lockup.png';        // logo berwarna (untuk halaman login)
 // logo resmi; bila gagal dimuat, tampilkan teks
@@ -69,7 +78,9 @@ async function boot() {
 export async function loadTenantData() {
   localStorage.setItem('ld_tenant', state.tenant.id);
   const [me, wa] = await Promise.all([api.myMember(state.tenant.id), api.waNumbers(state.tenant.id)]);
-  Object.assign(state, { role: me.role, nama: me.nama, jabatan: me.jabatan, menus: me.menus, wa });
+  // CS yang dibatasi cabangnya hanya melihat nomor WA cabangnya
+  const batas = me.role === 'cs' && Array.isArray(me.wa_ids) ? me.wa_ids : null;
+  Object.assign(state, { role: me.role, nama: me.nama, jabatan: me.jabatan, menus: me.menus, waIds: batas, wa: batas ? wa.filter((w) => batas.includes(w.id)) : wa });
 }
 
 // ------------------------------------------------------------------ LOGIN (lihat login.js)
@@ -91,6 +102,32 @@ function showOnboarding() {
 }
 
 // ------------------------------------------------------------------ KERANGKA
+const link = (p) => `<a href="#/${p.id}" data-page="${p.id}"><i class="nav-ic">${icon(p.icon)}</i><span>${p.label}</span><em class="nav-go">${icon('chev')}</em></a>`;
+function navHtml(pages) {
+  const bukaSet = grupBuka();
+  const lepas = pages.filter((p) => !p.grup).map(link).join('');
+  return lepas + GRUP.map((g) => {
+    const isi = pages.filter((p) => p.grup === g.id);
+    if (!isi.length) return '';
+    if (isi.length === 1) return link(isi[0]);
+    return `<div class="nav-grup ${bukaSet.has(g.id) ? 'buka' : ''}" data-grup="${g.id}">
+      <button type="button" class="nav-head" aria-expanded="${bukaSet.has(g.id)}"><i class="nav-ic">${icon(g.icon)}</i><span>${g.label}</span><em class="nav-car">${icon('chev')}</em></button>
+      <div class="nav-isi"><div>${isi.map(link).join('')}</div></div>
+    </div>`;
+  }).join('');
+}
+// status paket di bawah nama (owner/admin)
+function paketHtml() {
+  if (state.role === 'cs') return '';
+  const t = state.tenant;
+  const pro = t.plan === 'pro' && (!t.plan_until || Date.parse(t.plan_until) > Date.now());
+  const sisa = t.plan_until ? Math.ceil((Date.parse(t.plan_until) - Date.now()) / 864e5) : null;
+  const uji = pro && t.trial_mulai && sisa != null && sisa <= 14 && Date.parse(t.plan_until) - Date.parse(t.trial_mulai) <= 15 * 864e5;
+  const teks = !pro ? 'Paket Gratis' : uji ? `Uji coba Pro · sisa ${sisa} hari` : sisa != null ? `Pro · sisa ${sisa} hari` : 'Pro';
+  const tegas = !pro || (sisa != null && sisa <= 5);
+  return `<a class="paket ${pro ? 'pro' : ''} ${tegas ? 'tegas' : ''}" href="#/pengaturan?tab=langganan">${icon(pro ? 'award' : 'lock')}<span>${teks}</span><b>${pro && !tegas ? 'Detail' : 'Bayar'}</b></a>`;
+}
+
 function renderShell() {
   const pages = PAGES.filter(allowed);
   const initial = (state.nama || state.user?.email || '?').trim()[0].toUpperCase();
@@ -107,14 +144,12 @@ function renderShell() {
           <button class="biz-add" id="bizAdd" title="Tambah bisnis baru" aria-label="Tambah bisnis baru">${icon('plus')}</button>
         </div>
       </div>
-      <div class="nav-label">Menu</div>
-      <nav class="side-nav">
-        ${pages.map((p) => `<a href="#/${p.id}" data-page="${p.id}"><i class="nav-ic">${icon(p.icon)}</i><span>${p.label}</span><em class="nav-go">${icon('chev')}</em></a>`).join('')}
-      </nav>
+      <nav class="side-nav">${navHtml(pages)}</nav>
       <div class="side-foot">
         <button class="me" id="meBtn" title="Ganti nama"><span class="avatar">${esc(initial)}</span><div>
           <b>${esc(state.nama || 'Tanpa nama')}</b><small>${esc(state.user?.email ?? '')}</small>
           <small class="me-role">${esc(state.jabatan || roleLbl)} · v${APP_VERSION}${DEMO ? ' · DEMO' : ''}</small></div></button>
+        ${paketHtml()}
         <button class="btn out block" id="logout">${icon('out')}Keluar</button>
       </div>
     </aside>
@@ -149,6 +184,11 @@ function renderShell() {
   $('#menuBtn').onclick = () => toggle(true);
   scrim.onclick = () => toggle(false);
   $$('.side-nav a').forEach((a) => a.addEventListener('click', () => toggle(false)));
+  $$('.nav-head').forEach((b) => (b.onclick = () => {
+    const g = b.parentElement, buka = !g.classList.contains('buka');
+    g.classList.toggle('buka', buka); b.setAttribute('aria-expanded', buka);
+    const t = grupBuka(); if (buka) t.add(g.dataset.grup); else t.delete(g.dataset.grup); simpanBuka(t);
+  }));
   const setPeriod = (p) => {
     state.period = p; localStorage.setItem('ld_period', p);
     $$('#periodSeg button').forEach((x) => x.classList.toggle('on', x.dataset.p === p || (x.dataset.p === 'custom' && p.startsWith('custom:'))));
@@ -250,6 +290,12 @@ async function route() {
   if (!ok.length) { $('#page').innerHTML = '<div class="card"><b>Belum ada menu untuk akun ini</b><p class="muted">Minta owner/admin membuka akses menu di Tim & Akses.</p></div>'; return; }
   const page = ok.find((p) => p.id === id) || ok[0];
   $$('.side-nav a').forEach((a) => a.classList.toggle('active', a.dataset.page === page.id));
+  // kelompok berisi menu aktif selalu terbuka
+  const bukaSet = grupBuka();
+  $$('.nav-grup').forEach((g) => {
+    const on = !!g.querySelector(`a[data-page="${page.id}"]`), buka = on || bukaSet.has(g.dataset.grup);
+    g.classList.toggle('aktif', on); g.classList.toggle('buka', buka); g.querySelector('.nav-head').setAttribute('aria-expanded', buka);
+  });
   $('#pageTitle').textContent = page.label;
   // menu tanpa filter tanggal: sembunyikan pilihan tanggal, kotak sinkron Meta bergeser ke kanan
   $('#periodSeg').style.display = ['ringkasan', 'leads', 'klik', 'funnel', 'kinerja', 'log', 'pantau'].includes(page.id) ? '' : 'none';

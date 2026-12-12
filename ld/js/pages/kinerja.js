@@ -103,13 +103,50 @@ export async function render(el, { state }) {
       <div class="bars">${alTop.map(([k, v]) => `<div class="bar-row al"><span></span><span>${esc(ALASAN[k])}</span><div class="bar"><i style="width:${v / maxAl * 100}%"></i></div><b>${v}</b></div>`).join('') || '<p class="muted">CS belum mengisi alasan di menu Leads & Closing.</p>'}</div>
     </div>
   </div>
+  <div id="kbWa" class="mt"></div>
   <div id="crWa" class="mt"></div>`;
+  kecepatanBalas($('#kbWa', el), state, from, to);
   closingRateWa($('#crWa', el), state, from, to);
 
   $('#kmode', el).onclick = (e) => {
     const b = e.target.closest('[data-m]'); if (!b) return;
     mode = b.dataset.m; localStorage.setItem('ld_kinerja_mode', mode); render(el, { state });
   };
+}
+
+// ---------------------------------------------------------------- v1.24.0: Kecepatan balas CS (dari chat WA, Premium)
+const dtk = (d) => (d == null ? '-' : d < 60 ? `${d} dtk` : d < 3600 ? `${Math.round(d / 60)} mnt` : `${(d / 3600).toFixed(1).replace('.', ',')} jam`);
+const kelasBalas = (d) => (d == null ? '' : d <= 300 ? 'balas-ok' : d <= 1800 ? 'balas-lambat' : 'balas-buruk');
+async function kecepatanBalas(el, state, from, to) {
+  const t = state.tenant;
+  if (!isPro(t)) { el.innerHTML = ''; return; }
+  el.innerHTML = '<div class="card"><div class="loading">Menghitung kecepatan balas…</div></div>';
+  let rows;
+  try { rows = await _api.kecepatanBalas(t.id, from, to); }
+  catch (e) { el.innerHTML = `<div class="note bad"><div>${esc(e.message)}. Jalankan update-1.23.sql dulu.</div></div>`; return; }
+  const waLabel = Object.fromEntries(state.wa.map((w) => [w.id, w.label]));
+  rows = rows.filter((r) => r.kunjungan).sort((a, b) => (a.median_detik ?? 1e9) - (b.median_detik ?? 1e9));
+  const T = rows.reduce((a, r) => ({ k: a.k + r.kunjungan, d: a.d + r.dibalas, c: a.c + r.cepat_5mnt, w: a.w + r.menunggu }), { k: 0, d: 0, c: 0, w: 0 });
+  const medTot = rows.length ? Math.round(rows.reduce((a, r) => a + (r.median_detik || 0) * r.dibalas, 0) / Math.max(1, T.d)) : null;
+  el.innerHTML = `<div class="card flush">
+    <div class="card-head"><h3>Kecepatan balas CS <span class="pro-badge">PRO</span></h3>
+      <small class="muted">Dari pesan pertama pelanggan sampai balasan pertama CS · per kunjungan chat</small></div>
+    <div class="kpis three cr-kpi">
+      <div class="kpi"><small>Waktu balas (tengah)</small><b class="${kelasBalas(medTot)}">${dtk(medTot)}</b><span>separuh chat dibalas lebih cepat dari ini</span></div>
+      <div class="kpi"><small>Dibalas ≤ 5 menit</small><b>${pct(T.c, T.k)}</b><span>${num(T.c)} dari ${num(T.k)} chat masuk</span></div>
+      <div class="kpi"><small>Menunggu balasan sekarang</small><b class="${T.w ? 'balas-buruk' : ''}">${num(T.w)}</b><span>pesan terakhir dari pelanggan, 24 jam terakhir</span></div>
+    </div>
+    <table class="tbl kin"><thead><tr><th>Nomor / cabang</th><th class="r">Chat masuk</th><th class="r">Dibalas</th><th class="r">Waktu balas (tengah)</th><th class="r">Rata-rata</th><th class="r">≤ 5 menit</th><th class="r">Menunggu</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr>
+      <td data-l="Nomor"><div class="kin-who"><span class="avatar">${esc(((waLabel[r.wa_number_id] || '?')[0] || '?').toUpperCase())}</span><div><b>${esc(waLabel[r.wa_number_id] || 'Tanpa nomor')}</b><small>nomor WA</small></div></div></td>
+      <td class="r" data-l="Chat masuk">${num(r.kunjungan)}</td>
+      <td class="r" data-l="Dibalas">${num(r.dibalas)} <small class="muted">${pct(r.dibalas, r.kunjungan)}</small></td>
+      <td class="r" data-l="Waktu balas"><b class="${kelasBalas(r.median_detik)}">${dtk(r.median_detik)}</b></td>
+      <td class="r" data-l="Rata-rata">${dtk(r.rata_detik)}</td>
+      <td class="r" data-l="≤ 5 menit">${pct(r.cepat_5mnt, r.kunjungan)}</td>
+      <td class="r" data-l="Menunggu">${r.menunggu ? `<a href="#/inbox" class="badge bad" data-belum="${r.wa_number_id || ''}">${num(r.menunggu)}</a>` : '<span class="muted">–</span>'}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Belum ada data. Mulai terkumpul dari chat yang masuk setelah update 1.23.</td></tr>'}</tbody></table>
+  </div>`;
+  el.querySelectorAll('[data-belum]').forEach((a) => (a.onclick = () => { try { localStorage.setItem('ld_ib_mode', 'pantau'); sessionStorage.setItem('ib_filter', JSON.stringify({ tanda: 'belum', wa: a.dataset.belum })); } catch { /* abaikan */ } }));
 }
 
 // ---------------------------------------------------------------- v1.21.0: Closing rate dari chat WA (Premium)

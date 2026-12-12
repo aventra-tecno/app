@@ -33,7 +33,7 @@ const real = {
   async myMember(tid) {
     const c = await client(); const uid = (await c.auth.getUser()).data.user?.id;
     const r = must(await c.from('members').select('*').eq('tenant_id', tid).eq('user_id', uid).maybeSingle());
-    return { role: r?.role ?? 'cs', nama: r?.nama ?? null, jabatan: r?.jabatan ?? null, menus: r?.menus ?? null };
+    return { role: r?.role ?? 'cs', nama: r?.nama ?? null, jabatan: r?.jabatan ?? null, menus: r?.menus ?? null, wa_ids: r?.wa_ids ?? null };
   },
   async extStatus(tid) { const c = await client(); return must(await c.rpc('ext_status', { p_tenant: tid })); },
   // ----- WhatsApp Gateway (scan QR) -----
@@ -49,6 +49,7 @@ const real = {
     if (filter === 'ctwa') r = r.not('ad_name', 'is', null);
     if (filter === 'tanpa') r = r.is('kode', null).is('ad_name', null).is('lead_id', null);
     if (filter === 'closing') r = r.not('lead.paid_at', 'is', null);
+    if (filter === 'belum') r = r.eq('last_from_me', false).gte('last_at', new Date(Date.now() - 24 * 3600e3).toISOString());
     if (iklan) r = r.in('iklan_id', iklan.length ? iklan : ['-']);
     if (mode === 'leads') r = r.or('lead_id.not.is.null,kode.not.is.null,ad_name.not.is.null,iklan_sumber.in.(ctwa,lp)');
     if (['organik', 'iklan', 'lama'].includes(filter)) r = r.eq('jenis', filter);
@@ -106,6 +107,33 @@ const real = {
   async delWaSession(id) { const c = await client(); must(await c.from('wa_sessions').delete().eq('id', id)); },
   async gatewayStatus() { const c = await client(); return must(await c.from('gateway_status').select('*').eq('id', 1).maybeSingle()); },
   // ----- tim & akses -----
+  // ----- akses per cabang -----
+  async aturCabang(tid, uid, ids) { const c = await client(); must(await c.rpc('atur_cabang', { p_tenant: tid, p_user: uid, p_wa: ids })); },
+  async aturCabangUndangan(tid, id, ids) { const c = await client(); must(await c.rpc('atur_cabang_undangan', { p_tenant: tid, p_undangan: id, p_wa: ids })); },
+  // ----- notifikasi Telegram -----
+  async buatKodeTelegram(tid) { const c = await client(); return must(await c.rpc('buat_kode_telegram', { p_tenant: tid })); },
+  async tgTujuan(tid) { const c = await client(); return must(await c.from('telegram_tujuan').select('*').eq('tenant_id', tid).order('created_at')); },
+  async tgAktif(id, aktif) { const c = await client(); must(await c.from('telegram_tujuan').update({ aktif }).eq('id', id)); },
+  async tgHapus(id) { const c = await client(); must(await c.from('telegram_tujuan').delete().eq('id', id)); },
+  // ----- kecepatan balas CS -----
+  async kecepatanBalas(tid, from, to) { const c = await client(); return must(await c.rpc('kecepatan_balas', { p_tenant: tid, p_from: from, p_to: to })); },
+  // ----- langganan (Mayar) -----
+  async hargaPaket() { const c = await client(); return must(await c.from('harga_paket').select('*').eq('aktif', true).order('urut')); },
+  async tagihan(tid) { const c = await client(); return must(await c.from('tagihan').select('*').eq('tenant_id', tid).order('created_at', { ascending: false }).limit(10)); },
+  async langganan(body) {
+    const c = await client(); const s = (await c.auth.getSession()).data.session;
+    let r;
+    try {
+      r = await fetch(`${FUNCTIONS_URL}/langganan`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.access_token}`, apikey: SUPABASE_ANON_KEY },
+        body: JSON.stringify(body),
+      });
+    } catch { throw new Error('Tidak bisa menghubungi function "langganan". Pastikan sudah di-deploy dan Verify JWT OFF.'); }
+    if (r.status === 404) throw new Error('Function "langganan" belum di-deploy di Supabase');
+    const j = await r.json().catch(() => ({}));
+    if (j.error) throw new Error(j.error);
+    return j;
+  },
   async klaimUndangan() { const c = await client(); try { return must(await c.rpc('klaim_undangan')); } catch { return 0; } },
   async members(tid) { const c = await client(); return must(await c.rpc('daftar_anggota', { p_tenant: tid })); },
   async addMember(tid, email, nama, role, jabatan, menus) { const c = await client(); return must(await c.rpc('tambah_anggota', { p_tenant: tid, p_email: email, p_nama: nama, p_role: role, p_jabatan: jabatan, p_menus: menus })); },
@@ -232,7 +260,7 @@ const D = (() => {
   const tid = 'demo-tenant';
   const now = Date.now();
   const tenant = { id: tid, nama: 'Mahyra Relaksia (contoh)', prefix: 'MR', teks_promo: 'bonus 15 menit',
-    plan: 'pro', rekening_resmi: ['7350441111'], closing_cfg: { semua: false, teks: ['saya mau pijat', 'kode promo'], nama_tanggal: true, order: ['FORMAT ORDER', 'Alamat'], order_mode: 'semua' },
+    plan: 'pro', plan_until: new Date(now + 11 * 864e5).toISOString(), trial_mulai: new Date(now - 3 * 864e5).toISOString(), notif_cfg: { pantau: true, putus: true, lambat_menit: 15 }, rekening_resmi: ['7350441111'], closing_cfg: { semua: false, teks: ['saya mau pijat', 'kode promo'], nama_tanggal: true, order: ['FORMAT ORDER', 'Alamat'], order_mode: 'semua' },
     public_key: 'pk_demo1234567890abcdef', pixel_id: '123456789012345', test_event_code: 'TEST40462', pixel_browser: true, vc_name: 'Pijat Panggilan Surabaya', created_at: new Date(now - 30 * 864e5).toISOString() };
   const wa = [
     { id: 'w1', tenant_id: tid, label: 'SBY', phone: '6285778082138', template: 'Halo Mahyra Surabaya, saya mau pijat. Kode promo: {kode} ({promo})', aktif: true },
@@ -312,11 +340,13 @@ const D = (() => {
   const wa_sessions = [{ id: 's1', label: 'SBY', status: 'terhubung', phone: '6285778082138', chat_tercatat: 23, last_seen: new Date(now - 20e3).toISOString() }];
   const team = [
     { user_id: 'u1', email: 'akhmad@contoh.id', nama: 'Akhmad Janni', role: 'owner', jabatan: 'Pemilik', menus: null, status: 'aktif' },
-    { user_id: 'u2', email: 'cs.surabaya@contoh.id', nama: 'Rina', role: 'cs', jabatan: 'CS Surabaya', menus: ['leads', 'klik'], status: 'aktif' },
+    { user_id: 'u2', email: 'cs.surabaya@contoh.id', nama: 'Rina', role: 'cs', jabatan: 'CS Surabaya', menus: ['leads', 'klik', 'inbox'], wa_ids: ['w1'], status: 'aktif' },
     { user_id: 'u3', email: 'marketing@contoh.id', nama: 'Dimas', role: 'admin', jabatan: 'Marketing', menus: ['ringkasan', 'funnel', 'klik', 'log'], status: 'aktif' },
-    { user_id: null, undangan_id: 'i1', email: 'cs.malang@contoh.id', nama: 'Sari', role: 'cs', jabatan: 'CS Malang', menus: ['leads'], status: 'diundang' },
+    { user_id: null, undangan_id: 'i1', email: 'cs.malang@contoh.id', nama: 'Sari', role: 'cs', jabatan: 'CS Malang', menus: ['leads'], wa_ids: ['w2'], status: 'diundang' },
   ];
-  return { tenant, wa, clicks, leads, events, keys, insights, team, wa_sessions, adsToken: new Date(now - 3 * 864e5).toISOString(), token: new Date(now - 5 * 864e5).toISOString(), session: { user: { email: 'akhmad@contoh.id' } } };
+  const tg = [{ id: 'tg1', chat_id: '-100123', nama: 'Grup Owner Mahyra', aktif: true, created_at: new Date(now - 2 * 864e5).toISOString() }];
+  const tagihan = [{ id: 'g1', paket: 'pro_1', nama_paket: 'Pro 1 bulan', harga: 199000, hari: 30, status: 'lunas', created_at: new Date(now - 20 * 864e5).toISOString(), lunas_at: new Date(now - 20 * 864e5).toISOString() }];
+  return { tenant, wa, clicks, leads, events, keys, insights, team, wa_sessions, tg, tagihan, adsToken: new Date(now - 3 * 864e5).toISOString(), token: new Date(now - 5 * 864e5).toISOString(), session: { user: { email: 'akhmad@contoh.id' } } };
 })();
 const inRange = (iso, f, t) => iso >= f && iso < t;
 const sortDesc = (a) => a.slice().sort((x, y) => (x.created_at < y.created_at ? 1 : -1));
@@ -416,7 +446,26 @@ const demo = {
   async createTenant() { return D.tenant.id; },
   async updateTenant(id, p) { Object.assign(D.tenant, p); },
   async myRole() { return 'owner'; },
-  async myMember() { const m = D.team[0]; return { role: 'owner', nama: m.nama, jabatan: m.jabatan, menus: null }; },
+  async myMember() { const m = D.team[0]; return { role: 'owner', nama: m.nama, jabatan: m.jabatan, menus: null, wa_ids: null }; },
+  async aturCabang(t, uid, ids) { D.team.find((m) => m.user_id === uid).wa_ids = ids.length ? ids : null; },
+  async aturCabangUndangan(t, id, ids) { D.team.find((m) => m.undangan_id === id).wa_ids = ids.length ? ids : null; },
+  async buatKodeTelegram() { D.tenant.tg_kode = 'AV' + Math.random().toString(16).slice(2, 10).toUpperCase(); return D.tenant.tg_kode; },
+  async tgTujuan() { return wait(D.tg.slice()); },
+  async tgAktif(id, aktif) { D.tg.find((x) => x.id === id).aktif = aktif; },
+  async tgHapus(id) { D.tg = D.tg.filter((x) => x.id !== id); },
+  async kecepatanBalas() {
+    return wait(D.wa.map((w, i) => ({ wa_number_id: w.id, kunjungan: [86, 41][i] ?? 20, dibalas: [81, 37][i] ?? 18, median_detik: [214, 655][i] ?? 300, rata_detik: [402, 1210][i] ?? 500, cepat_5mnt: [55, 12][i] ?? 8, menunggu: [3, 5][i] ?? 1 })));
+  },
+  async hargaPaket() { return wait([
+    { kode: 'pro_1', nama: 'Pro 1 bulan', harga: 199000, hari: 30, catatan: 'Semua fitur Pro untuk 1 bisnis' },
+    { kode: 'pro_3', nama: 'Pro 3 bulan', harga: 549000, hari: 90, catatan: 'Hemat ±8%' },
+    { kode: 'pro_12', nama: 'Pro 12 bulan', harga: 1990000, hari: 365, catatan: 'Hemat ±17%' }]); },
+  async tagihan() { return wait(D.tagihan.slice()); },
+  async langganan(b) {
+    await wait();
+    if (b.aksi === 'buat') { const g = { id: 'g' + Date.now(), paket: b.paket, nama_paket: b.paket, harga: 199000, hari: 30, status: 'menunggu', link: '#', created_at: new Date().toISOString() }; D.tagihan.unshift(g); return { ok: true, link: null, tagihan_id: g.id }; }
+    return { ok: true, status: 'menunggu' };
+  },
   async klaimUndangan() { return 0; },
   async waSessions() { return D.wa_sessions.map((s) => { if (s.status === 'qr' && Date.now() - s._t > 7000) Object.assign(s, { status: 'terhubung', qr: null, phone: D.wa.find((w) => w.id === s.wa_number_id)?.phone || '6285778082138' }); return { ...s }; }); },
   async addWaSession(t, label, waNumberId = null) { const s = { id: 's' + Date.now(), label, wa_number_id: waNumberId, status: 'qr', qr: DEMO_QR, chat_tercatat: 0, _t: Date.now(), last_seen: new Date().toISOString() }; D.wa_sessions.push(s); return s; },
@@ -425,7 +474,7 @@ const demo = {
     const s = q.trim().toLowerCase(), d = s.replace(/\D/g, '').replace(/^0/, '');
     const list = demoChats().map((c) => ({ ...c, lead: lead(c) })).filter((c) => (!wa || c.wa_number_id === wa)
       && (filter !== 'kode' || c.kode) && (filter !== 'ctwa' || c.ad_name) && (filter !== 'tanpa' || (!c.kode && !c.ad_name && !c.lead_id))
-      && (filter !== 'closing' || c.lead?.paid_at) && (!iklan || iklan.includes(c.iklan_id))
+      && (filter !== 'closing' || c.lead?.paid_at) && (filter !== 'belum' || !c.last_from_me) && (!iklan || iklan.includes(c.iklan_id))
       && (mode !== 'leads' || c.lead_id || c.kode || c.ad_name || ['ctwa', 'lp'].includes(c.iklan_sumber))
       && (!['organik', 'iklan', 'lama'].includes(filter) || c.jenis === filter)
       && (!s || (c.nama || '').toLowerCase().includes(s) || (c.kode || '').toLowerCase().includes(s) || (d.length >= 3 && (c.phone || '').includes(d))));
@@ -465,7 +514,7 @@ const demo = {
   async inboxMessages(id, before = null) { const m = demoMsgs(id).filter((x) => !before || x.at < before); return wait(m.slice(-30)); },
   async cmdWaSession(id, p) { const s = D.wa_sessions.find((x) => x.id === id); if (p === 'logout') Object.assign(s, { status: 'keluar', phone: null }); else Object.assign(s, { status: 'qr', qr: DEMO_QR, _t: Date.now() }); },
   async delWaSession(id) { D.wa_sessions = D.wa_sessions.filter((x) => x.id !== id); },
-  async gatewayStatus() { return { versi: '1.0.0', last_seen: new Date(Date.now() - 12e3).toISOString() }; },
+  async gatewayStatus() { return { versi: '1.5.0', bot: 'aventra_notif_bot', last_seen: new Date(Date.now() - 12e3).toISOString() }; },
   async extStatus() { return { plan: 'free', plan_until: null, kuota: 100, terpakai: 37, prefix: 'MR' }; },
   async members() { return wait(D.team.slice()); },
   async addMember(t, email, nama, role, jabatan, menus) { D.team.push({ user_id: null, undangan_id: 'u' + Date.now(), email, nama, role, jabatan, menus, status: 'diundang' }); return 'diundang'; },

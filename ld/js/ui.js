@@ -55,6 +55,12 @@ export const icon = (name) => {
     check: 'M20 6 9 17l-5-5',
     x: 'M18 6 6 18M6 6l12 12',
     copy: 'M9 9h11v11H9zM5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1',
+    target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
+    bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0',
+    send: 'M22 2 11 13M22 2l-7 20-4-9-9-4z',
+    card: 'M3 6h18v12H3zM3 10h18M7 15h3',
+    clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+    tag: 'M3 12V4h8l10 10-8 8zM7.5 7.5h.01',
   }[name];
   return `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${p}"/></svg>`;
 };

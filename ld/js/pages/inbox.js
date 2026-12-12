@@ -12,11 +12,18 @@ let timer = 0;
 // dua mode Inbox: Leads (chat dari iklan + alat lead) / Pantau (semua chat + golongan organik/iklan/lama)
 let mode = (() => { try { return localStorage.getItem('ld_ib_mode') || 'leads'; } catch { return 'leads'; } })();
 const TANDA_MODE = {
-  leads: [['', 'Semua lead'], ['kode', 'Berkode'], ['ctwa', 'Iklan CTWA'], ['closing', 'Closing']],
-  pantau: [['', 'Semua chat'], ['organik', 'Organik'], ['iklan', 'Iklan'], ['lama', 'Cust lama'], ['tanpa', 'Belum jadi lead']],
+  leads: [['', 'Semua lead'], ['belum', 'Belum dibalas'], ['kode', 'Berkode'], ['ctwa', 'Iklan CTWA'], ['closing', 'Closing']],
+  pantau: [['', 'Semua chat'], ['belum', 'Belum dibalas'], ['organik', 'Organik'], ['iklan', 'Iklan'], ['lama', 'Cust lama'], ['tanpa', 'Belum jadi lead']],
 };
 const JENIS = { foto: ['image', 'Foto'], video: ['image', 'Video'], suara: ['mic', 'Pesan suara'], dokumen: ['file', 'Dokumen'], stiker: ['image', 'Stiker'], lokasi: ['file', 'Lokasi'], kontak: ['file', 'Kontak'], lainnya: ['file', 'Pesan'] };
 
+// pelanggan menunggu balasan (pesan terakhir dari pelanggan, < 24 jam)
+const menunggu = (c) => {
+  if (c.last_from_me) return '';
+  const m = Math.floor((Date.now() - Date.parse(c.last_at)) / 60000);
+  if (m < 3 || m > 1440) return '';
+  return `<span class="tg tunggu ${m >= 30 ? 'lama' : ''}" title="Pelanggan menunggu balasan">${icon('clock')}${m < 60 ? m + 'm' : Math.floor(m / 60) + 'j'}</span>`;
+};
 const waktuPendek = (iso) => {
   const d = new Date(iso), now = new Date();
   if (d.toDateString() === now.toDateString()) return jam(iso);
@@ -66,6 +73,8 @@ export async function render(el, ctx) {
   const tid = state.tenant.id;
   clearInterval(timer);
   let chats = [], habis = false, memuat = false;
+  // lompatan dari Kinerja CS: "menunggu balasan"
+  try { const j = JSON.parse(sessionStorage.getItem('ib_filter') || 'null'); if (j) { sessionStorage.removeItem('ib_filter'); fTanda = j.tanda || ''; fWa = j.wa || ''; } } catch { /* abaikan */ }
 
   el.innerHTML = `
   <div class="inbox ${bukaId ? 'lihat-chat' : ''}" id="ib">
@@ -84,6 +93,7 @@ export async function render(el, ctx) {
   </div>`;
 
   const rowsEl = $('#ibRows', el);
+  const waLbl = Object.fromEntries(state.wa.map((w) => [w.id, w.label]));
   const drawList = () => {
     rowsEl.innerHTML = chats.map((c) => `
       <button class="ib-row ${c.id === bukaId ? 'on' : ''}" data-id="${c.id}">
@@ -91,7 +101,7 @@ export async function render(el, ctx) {
         <span class="ib-mid">
           <span class="ib-top"><b>${esc(c.lead?.nama || c.nama || hp(c.phone) || 'Tanpa nama')}</b><small>${waktuPendek(c.last_at)}</small></span>
           <span class="ib-last">${c.last_from_me ? '<i class="ib-me">Anda:</i> ' : ''}${c.last_tipe && c.last_tipe !== 'teks' ? `${icon((JENIS[c.last_tipe] || JENIS.lainnya)[0])}${(JENIS[c.last_tipe] || JENIS.lainnya)[1]}` : esc(c.last_text || '')}</span>
-          <span class="ib-tags">${mode === 'pantau' ? labelJenis(c) + (c.lead?.paid_at ? tanda(c) : '') : tanda(c) + labelIklan(c)}</span>
+          <span class="ib-tags">${menunggu(c)}${state.wa.length > 1 && !fWa && waLbl[c.wa_number_id] ? `<span class="tg cab">${esc(waLbl[c.wa_number_id])}</span>` : ''}${mode === 'pantau' ? labelJenis(c) + (c.lead?.paid_at ? tanda(c) : '') : tanda(c) + labelIklan(c)}</span>
         </span>
       </button>`).join('')
       + (chats.length && !habis ? '<button class="btn sm ib-more" id="ibMore">Muat 20 chat lagi</button>' : '')
