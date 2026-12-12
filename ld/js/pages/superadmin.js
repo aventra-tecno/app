@@ -247,7 +247,8 @@ async function bayar(el) {
 
 // ---------------------------------------------------------------- Bot Telegram
 async function bot(el) {
-  const [rah, ring] = await Promise.all([api.sa('sa_status_rahasia'), api.sa('sa_ringkasan')]);
+  const [rah, ring, saTg, set] = await Promise.all([api.sa('sa_status_rahasia'), api.sa('sa_ringkasan'),
+    api.sa('sa_telegram_daftar').catch(() => null), api.appSetting()]);
   const R = rah.find((r) => r.kunci === 'telegram_bot_token');
   const g = ring.gateway || {};
   el.innerHTML = `<div class="grid2 g-top">
@@ -269,7 +270,9 @@ async function bot(el) {
       </ol>
       <p class="muted small">Setelah aktif, setiap owner menghubungkan Telegram-nya sendiri dari Pengaturan › Notifikasi.</p>
     </div>
-  </div>`;
+  </div>
+  <div class="card mt" id="saTg"></div>`;
+  telegramSA($('#saTg', el), g.bot, saTg, set.sa_notif);
   $('#bf', el).onsubmit = async (e) => {
     e.preventDefault();
     const v = e.target.token.value.trim();
@@ -278,6 +281,55 @@ async function bot(el) {
   };
   const h = $('#bHapus', el);
   if (h) h.onclick = async () => { if (!confirm('Hapus token? Notifikasi Telegram semua bisnis berhenti.')) return; try { await api.sa('sa_simpan_rahasia', { p_kunci: 'telegram_bot_token', p_nilai: '' }); bot(el); } catch (err) { toast(err.message, 'err'); } };
+}
+
+// Telegram untuk super admin sendiri: gateway mati, nomor terputus, order & pembayaran, bisnis baru
+const SA_JENIS = [['gateway', 'Gateway WhatsApp mati / menyala lagi', 'Dicek dari Supabase tiap 5 menit, jadi tetap terkirim walau VPS mati'],
+  ['putus', 'Nomor WA bisnis mana pun terputus / tersambung lagi', 'Perangkat dikeluarkan dari HP CS atau sesi error'],
+  ['order', 'Order baru (tagihan dibuat)', 'Pengguna menekan Bayar sekarang di tab Langganan'],
+  ['bayar', 'Pembayaran masuk', 'Tagihan lunas lewat Mayar'],
+  ['daftar', 'Bisnis baru daftar', 'Termasuk email pemiliknya']];
+async function telegramSA(box, botName, daftar, cfg) {
+  if (!daftar) { box.innerHTML = '<div class="note warn"><div>Jalankan <b>update-1.27.sql</b> dulu untuk notifikasi Telegram super admin.</div></div>'; return; }
+  const on = { gateway: true, putus: true, order: true, bayar: true, daftar: true, ...(cfg || {}) };
+  const kode = await api.sa('sa_kode_telegram', { p_baru: false });
+  box.innerHTML = `<h3>${icon('shield')}Telegram Super Admin</h3>
+    <div class="grid2 g-top">
+      <div class="stack">
+        ${!botName ? '<div class="note warn"><div>Isi token bot di atas dan pastikan gateway v1.7.0 berjalan, lalu muat ulang halaman ini.</div></div>' : `
+        <div class="tg-step"><span class="num">1</span><div class="grow"><b>Kode super admin</b>
+          <div class="kode-box mt-s"><code>${esc(kode)}</code><button class="btn sm" data-copy="/start ${esc(kode)}">${icon('copy')}Salin</button><button class="btn sm" id="saKodeBaru">${icon('sync')}Ganti</button></div>
+          <small class="muted">Kode ini rahasia: siapa pun yang memakainya ikut menerima notifikasi super admin.</small></div></div>
+        <div class="tg-step mt"><span class="num">2</span><div class="grow"><b>Hubungkan</b>
+          <div class="btn-row mt-s"><a class="btn tg" href="https://t.me/${esc(botName)}?start=${esc(kode)}" target="_blank" rel="noopener">${icon('send')}Hubungkan Telegram saya</a>
+          <a class="btn" href="https://t.me/${esc(botName)}?startgroup=${esc(kode)}" target="_blank" rel="noopener">${icon('team')}Ke grup</a></div>
+          <small class="muted">Tekan Start di Telegram, tunggu balasan "✅ Terhubung ke Super Admin", lalu <a href="#" id="saMuat">muat ulang daftar</a>.</small></div></div>`}
+        <div class="tg-list mt">${daftar.map((x) => `<div class="tg-row ${x.aktif ? '' : 'off'}" data-chat="${esc(x.chat_id)}">
+          <label class="switch"><input type="checkbox" data-a="aktif" ${x.aktif ? 'checked' : ''}><span></span></label>
+          <div class="grow"><b>${esc(x.nama || x.chat_id)}</b><small>${String(x.chat_id).startsWith('-') ? 'Grup' : 'Pribadi'} · sejak ${tglPendek(x.created_at)}</small></div>
+          <button class="btn sm danger-ghost" data-a="hapus">${icon('trash')}</button></div>`).join('') || '<p class="muted small">Belum ada Telegram super admin yang terhubung.</p>'}</div>
+      </div>
+      <form class="form" id="saJenis">
+        <div class="field-lbl">Kirim ke Telegram super admin saat…</div>
+        ${SA_JENIS.map(([k, l, d]) => `<label class="check"><input type="checkbox" name="${k}" ${on[k] ? 'checked' : ''}><span><b>${l}</b><small class="muted block">${d}</small></span></label>`).join('')}
+        <small class="muted">Semua kejadian tetap tercatat di lonceng 🔔 pojok kanan atas, walau tidak dikirim ke Telegram.</small>
+        <button class="btn primary">Simpan</button>
+      </form>
+    </div>`;
+  box.querySelectorAll('[data-copy]').forEach((b) => (b.onclick = () => copyText(b.dataset.copy)));
+  const segar = async () => telegramSA(box, botName, await api.sa('sa_telegram_daftar'), cfg);
+  const kb = box.querySelector('#saKodeBaru');
+  if (kb) kb.onclick = async () => { if (!confirm('Ganti kode? Telegram yang sudah terhubung tetap menerima notifikasi.')) return; try { await api.sa('sa_kode_telegram', { p_baru: true }); segar(); } catch (e) { toast(e.message, 'err'); } };
+  const mu = box.querySelector('#saMuat'); if (mu) mu.onclick = (e) => { e.preventDefault(); segar(); };
+  box.querySelectorAll('.tg-row').forEach((r) => {
+    r.querySelector('[data-a=aktif]').onchange = async (e) => { try { await api.sa('sa_telegram_atur', { p_chat: r.dataset.chat, p_aktif: e.target.checked, p_hapus: false }); r.classList.toggle('off', !e.target.checked); } catch (err) { toast(err.message, 'err'); } };
+    r.querySelector('[data-a=hapus]').onclick = async () => { if (!confirm('Hapus Telegram ini dari notifikasi super admin?')) return; try { await api.sa('sa_telegram_atur', { p_chat: r.dataset.chat, p_aktif: false, p_hapus: true }); segar(); } catch (err) { toast(err.message, 'err'); } };
+  });
+  box.querySelector('#saJenis').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target; cfg = Object.fromEntries(SA_JENIS.map(([k]) => [k, f[k].checked]));
+    try { await api.sa('sa_simpan_setting', { p_kunci: 'sa_notif', p_nilai: cfg }); toast('Tersimpan'); } catch (err) { toast(err.message, 'err'); }
+  };
 }
 
 // ---------------------------------------------------------------- Umum

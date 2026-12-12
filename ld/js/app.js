@@ -1,5 +1,6 @@
 // Aventra Leads · kerangka aplikasi, login, router
 import { api } from './api.js';
+import { pasangLonceng } from './lonceng.js';
 import { showLogin as loginPage, stopLogin } from './login.js';
 import { APP_VERSION, DEMO } from './config.js';
 import { esc, icon, toast, modal, $, $$, RANGE_LABEL, customLabel, range, ymdLocal, metaDates, tzBeda } from './ui.js';
@@ -166,6 +167,7 @@ function renderShell() {
         <div class="top-right">
           <div class="sync-box" id="syncBox"></div>
           <div class="seg" id="periodSeg">${Object.entries(RANGE_LABEL).map(([k, v]) => `<button data-p="${k}" class="${k === state.period ? 'on' : ''}">${v}</button>`).join('')}<button data-p="custom" class="pickdate ${state.period.startsWith('custom:') ? 'on' : ''}">${icon('calendar')}<span>${esc(customLabel(state.period))}</span></button></div>
+          <div class="bell-box" id="bellBox"></div>
         </div>
       </header>
       ${state.setting?.pengumuman ? `<div class="pengumuman">${icon('bell')}<span>${esc(state.setting.pengumuman)}</span></div>` : ''}
@@ -174,6 +176,7 @@ function renderShell() {
   </div>`;
 
   drawSync();
+  pasangLonceng($('#bellBox'), state.tenant.id);
   $('#meBtn').onclick = () => {
     const m = modal('Nama saya', `<form class="form" id="nf"><label>Nama<input name="nama" required value="${esc(state.nama || '')}" placeholder="mis. Akhmad Janni"></label>
       <p class="muted small">Tampil di pojok kiri bawah dan di daftar Tim & Akses.</p><button class="btn primary block">Simpan</button></form>`);
@@ -358,6 +361,7 @@ function renderSA() {
       <header class="top">
         <button class="icon-btn only-m" id="menuBtn" aria-label="Menu">${icon('menu')}</button>
         <div class="top-title"><h1 id="pageTitle"></h1><small>Panel Super Admin · semua pengguna Aventra Leads</small></div>
+        <div class="top-right"><div class="bell-box" id="bellBox"></div></div>
       </header>
       <main id="page" class="page"></main>
     </div>
@@ -368,6 +372,7 @@ function renderSA() {
   scrim.onclick = () => toggle(false);
   $$('.side-nav a').forEach((a) => a.addEventListener('click', () => toggle(false)));
   $('#logout').onclick = async () => { await api.signOut(); location.hash = ''; boot(); };
+  pasangLonceng($('#bellBox'), 'sa');
 }
 async function routeSA() {
   const id = location.hash.replace(/^#\/sa\/?/, '').split('?')[0];

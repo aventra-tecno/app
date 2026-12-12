@@ -23,6 +23,7 @@ export function mulaiTelegram({ db, token: tokenEnv, say }) {
   }
 
   async function kirim(chatId, html) {
+    if (!token) return false;
     try {
       await tg('sendMessage', { chat_id: chatId, text: html, parse_mode: 'HTML', disable_web_page_preview: true });
       return true;
@@ -94,20 +95,44 @@ export function mulaiTelegram({ db, token: tokenEnv, say }) {
   const pro = (t) => t?.plan === 'pro' && (!t.plan_until || new Date(t.plan_until) > new Date());
   let jalan = false;
 
+  // ---------------------------------------------------- notifikasi super admin (dari tabel notifikasi)
+  const SA_JENIS = { gateway: 'gateway', putus: 'putus', tersambung: 'putus', order: 'order', bayar: 'bayar', daftar: 'daftar' };
+  const SA_IKON = { gateway: '🖥️', putus: '⚠️', tersambung: '✅', order: '🛒', bayar: '💰', daftar: '🆕' };
+  async function periksaSA() {
+    const { data: list } = await db.from('notifikasi').select('id, jenis, judul, isi, created_at')
+      .eq('untuk_sa', true).is('tg_at', null).gte('created_at', new Date(Date.now() - 2 * 3600e3).toISOString()).order('id').limit(30);
+    if (!list?.length) return;
+    const [{ data: tujuan }, { data: set }] = await Promise.all([
+      db.from('sa_telegram').select('chat_id').eq('aktif', true),
+      db.from('app_setting').select('nilai').eq('kunci', 'sa_notif').maybeSingle(),
+    ]);
+    const on = { gateway: true, putus: true, order: true, bayar: true, daftar: true, ...(set?.nilai || {}) };
+    const kirimIni = list.filter((n) => on[SA_JENIS[n.jenis]] !== false);
+    if (token && tujuan?.length && kirimIni.length) {
+      const teks = `🛡️ <b>Super Admin · Aventra Leads</b>\n\n` + kirimIni.slice(0, 15).map((n) =>
+        `${SA_IKON[n.jenis] || '•'} <b>${h(n.judul)}</b>${n.isi ? `\n   ${h(potong(n.isi, 160))}` : ''}\n   <i>${jam(n.created_at)}</i>`).join('\n\n')
+        + (kirimIni.length > 15 ? `\n\n…dan ${kirimIni.length - 15} lainnya (lihat lonceng di aplikasi).` : '');
+      for (const t of tujuan) await kirim(t.chat_id, teks);
+    }
+    await db.from('notifikasi').update({ tg_at: new Date().toISOString() }).in('id', list.map((n) => n.id));
+  }
+
   async function periksa() {
-    if (jalan || !token) return;
+    if (jalan) return;
     jalan = true;
     try {
-      const { data: tujuan } = await db.from('telegram_tujuan').select('tenant_id').eq('aktif', true);
-      const ids = [...new Set((tujuan || []).map((x) => x.tenant_id))];
-      if (!ids.length) return;
-      const [{ data: tenants }, { data: nomor }] = await Promise.all([
-        db.from('tenants').select('id, nama, plan, plan_until, notif_cfg').in('id', ids),
-        db.from('wa_numbers').select('id, label').in('tenant_id', ids),
+      try { await periksaSA(); } catch (e) { /* tabel notifikasi belum ada (update-1.27 belum dijalankan) */ }
+      const [{ data: tujuan }, { data: tenants }, { data: nomor }] = await Promise.all([
+        db.from('telegram_tujuan').select('tenant_id').eq('aktif', true),
+        db.from('tenants').select('id, nama, plan, plan_until, notif_cfg'),
+        db.from('wa_numbers').select('id, label'),
       ]);
+      const ids = token ? [...new Set((tujuan || []).map((x) => x.tenant_id))] : [];
+      const punyaTg = new Set(ids);
       const T = new Map((tenants || []).map((t) => [t.id, t]));
       const label = new Map((nomor || []).map((n) => [n.id, n.label]));
 
+      if (ids.length) {
       // 1) temuan Pantau (hanya yang baru, maks 2 jam ke belakang)
       const { data: temuan } = await db.from('pantau_temuan')
         .select('id, tenant_id, aturan_nama, wa_number_id, phone, nama, from_me, teks, cocok, at')
@@ -143,7 +168,9 @@ export function mulaiTelegram({ db, token: tokenEnv, say }) {
         }
       }
 
-      // 3) chat belum dibalas lebih dari X menit (24 jam terakhir)
+      }
+
+      // 3) chat belum dibalas lebih dari X menit (24 jam terakhir) → lonceng aplikasi + Telegram bisnis
       for (const t of tenants || []) {
         const menit = Number(cfgOf(t).lambat_menit) || 0;
         if (menit < 5 || !pro(t)) continue;
@@ -157,7 +184,13 @@ export function mulaiTelegram({ db, token: tokenEnv, say }) {
         const baris = baru.slice(0, 10).map((c) =>
           `• ${h(c.nama || c.phone || 'tanpa nama')} · ${h(label.get(c.wa_number_id) || '-')} · sejak ${jam(c.last_at)}\n  “${h(potong(c.last_text, 80))}”`);
         const lebih = baru.length > 10 ? `\n…dan ${baru.length - 10} chat lain.` : '';
-        await kirimBisnis(t.id, `⏰ <b>${baru.length} chat belum dibalas &gt; ${menit} menit</b> · ${h(t.nama)}\n\n${baris.join('\n')}${lebih}`);
+        if (punyaTg.has(t.id)) await kirimBisnis(t.id, `⏰ <b>${baru.length} chat belum dibalas &gt; ${menit} menit</b> · ${h(t.nama)}\n\n${baris.join('\n')}${lebih}`);
+        const perWa = new Map();
+        for (const c of baru) perWa.set(c.wa_number_id, (perWa.get(c.wa_number_id) || 0) + 1);
+        for (const [w, n] of perWa) {
+          await db.from('notifikasi').insert({ tenant_id: t.id, jenis: 'lambat', wa_number_id: w, link: '#/inbox',
+            judul: `${n} chat belum dibalas > ${menit} menit`, isi: `${label.get(w) || 'Nomor WA'} · ${baru.filter((c) => c.wa_number_id === w).slice(0, 3).map((c) => c.nama || c.phone || 'tanpa nama').join(', ')}` }).then(() => {}, () => {});
+        }
         await db.from('wa_chats').update({ notif_lambat_at: new Date().toISOString() }).in('id', baru.map((c) => c.id));
       }
     } catch (e) {
@@ -166,7 +199,6 @@ export function mulaiTelegram({ db, token: tokenEnv, say }) {
   }
 
   // ambil token (Super Admin → .env), mulai / ganti bot bila berubah
-  let berjalan = false;
   async function cekToken() {
     let baru = '';
     try {
@@ -184,7 +216,6 @@ export function mulaiTelegram({ db, token: tokenEnv, say }) {
       await db.from('gateway_status').upsert({ id: 1, bot: botName });
       await tg('deleteWebhook', {}).catch(() => {});
       if (!menerima) { menerima = true; terima(); }
-      if (!berjalan) { berjalan = true; setTimeout(periksa, 10000); setInterval(periksa, 60000); }
     } catch (e) {
       say('Telegram: token tidak bisa dipakai:', e.message);
       await db.from('gateway_status').upsert({ id: 1, bot: null });
@@ -192,4 +223,7 @@ export function mulaiTelegram({ db, token: tokenEnv, say }) {
   }
   cekToken();
   setInterval(cekToken, 60000);
+  // pemeriksa notifikasi selalu jalan (lonceng aplikasi tetap terisi walau bot Telegram belum diisi)
+  setTimeout(periksa, 10000);
+  setInterval(periksa, 60000);
 }

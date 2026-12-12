@@ -138,6 +138,16 @@ const real = {
   async isSuperadmin() { const c = await client(); try { return !!must(await c.rpc('is_superadmin')); } catch { return false; } },
   async appSetting() { const c = await client(); try { return Object.fromEntries(must(await c.from('app_setting').select('kunci, nilai')).map((x) => [x.kunci, x.nilai])); } catch { return {}; } },
   async sa(fn, args = {}) { const c = await client(); return must(await c.rpc(fn, args)); },
+  // ----- lonceng notifikasi (v1.27.0) -----
+  async notif(lingkup) {
+    const c = await client();
+    let q = c.from('notifikasi').select('id, jenis, judul, isi, link, created_at').order('id', { ascending: false }).limit(30);
+    q = lingkup === 'sa' ? q.eq('untuk_sa', true) : q.eq('tenant_id', lingkup).eq('untuk_sa', false);
+    const [{ data, error }, { data: d }] = await Promise.all([q, c.from('notif_dibaca').select('dibaca_at').eq('lingkup', lingkup).maybeSingle()]);
+    if (error) throw new Error(error.message);
+    return { rows: data || [], dibaca_at: d?.dibaca_at || null };
+  },
+  async notifBaca(lingkup) { const c = await client(); await c.rpc('notif_tandai_dibaca', { p_lingkup: lingkup }); },
   async klaimUndangan() { const c = await client(); try { return must(await c.rpc('klaim_undangan')); } catch { return 0; } },
   async members(tid) { const c = await client(); return must(await c.rpc('daftar_anggota', { p_tenant: tid })); },
   async addMember(tid, email, nama, role, jabatan, menus) { const c = await client(); return must(await c.rpc('tambah_anggota', { p_tenant: tid, p_email: email, p_nama: nama, p_role: role, p_jabatan: jabatan, p_menus: menus })); },
@@ -368,10 +378,27 @@ const D = (() => {
     paket: [{ kode: 'pro_1', nama: 'Pro 1 bulan', harga: 199000, hari: 30, catatan: 'Semua fitur Pro untuk 1 bisnis', urut: 1, aktif: true }, { kode: 'pro_3', nama: 'Pro 3 bulan', harga: 549000, hari: 90, catatan: 'Hemat ±8%', urut: 2, aktif: true }, { kode: 'pro_12', nama: 'Pro 12 bulan', harga: 1990000, hari: 365, catatan: 'Hemat ±17%', urut: 3, aktif: true }],
     tagihan: [{ id: 't1', bisnis: 'KlinKlin', paket: 'Pro 12 bulan', harga: 1990000, hari: 365, status: 'lunas', created_at: hari(-12), lunas_at: hari(-12), mayar_id: 'df65d192' }, { id: 't2', bisnis: 'Cuci Sofa Malang', paket: 'Pro 1 bulan', harga: 199000, hari: 30, status: 'menunggu', created_at: hari(-1), lunas_at: null, mayar_id: 'a8c1e0b2' }],
     admin: ['akhmad.janni13@gmail.com'],
+    tg: [{ chat_id: '7781', nama: 'Akhmad Janni', aktif: true, created_at: hari(-1) }],
+    tgKode: 'SA4F19C0B2E7',
   };
+  const mn = (m) => new Date(now - m * 60e3).toISOString();
+  const notifSA = [
+    { id: 9, jenis: 'bayar', judul: 'Pembayaran masuk Rp199.000', isi: 'Cuci Sofa Malang · Pro 1 bulan', link: '#/sa/tagihan', created_at: mn(4) },
+    { id: 8, jenis: 'order', judul: 'Order baru · Pro 1 bulan Rp199.000', isi: 'Cuci Sofa Malang · menunggu pembayaran', link: '#/sa/tagihan', created_at: mn(9) },
+    { id: 7, jenis: 'putus', judul: 'KlinKlin · TBN terputus', isi: 'Perangkat dikeluarkan dari WhatsApp', link: '#/sa/bisnis', created_at: mn(50) },
+    { id: 6, jenis: 'gateway', judul: 'Gateway WhatsApp menyala lagi', isi: 'Mati sekitar 6 menit. Versi 1.7.0.', link: '#/sa/ringkasan', created_at: mn(190) },
+    { id: 5, jenis: 'daftar', judul: 'Bisnis baru: Laundry Bersih', isi: 'laundry.bersih@gmail.com · uji coba Pro', link: '#/sa/bisnis', created_at: mn(60 * 26) },
+  ];
+  const notifBisnis = [
+    { id: 4, jenis: 'lambat', judul: '3 chat belum dibalas > 15 menit', isi: 'SBY · Mario, Nina, Erwin', link: '#/inbox', created_at: mn(6) },
+    { id: 3, jenis: 'pantau', judul: 'Pantau: Transfer ke rekening pribadi', isi: 'Rina (CS) · "transfer ke saya aja kak 0812…"', link: '#/pantau', created_at: mn(35) },
+    { id: 2, jenis: 'putus', judul: 'MLG terputus', isi: 'Perangkat dikeluarkan dari WhatsApp. Klik Scan ulang.', link: '#/pengaturan?tab=wa', created_at: mn(140) },
+    { id: 1, jenis: 'bayar', judul: 'Pembayaran berhasil', isi: 'Pro 1 bulan aktif · Pro bertambah 30 hari', link: '#/pengaturan?tab=langganan', created_at: mn(60 * 30) },
+  ];
+  const dibaca = { sa: mn(20), [tid]: mn(60) };
   const tg = [{ id: 'tg1', chat_id: '-100123', nama: 'Grup Owner Mahyra', aktif: true, created_at: new Date(now - 2 * 864e5).toISOString() }];
   const tagihan = [{ id: 'g1', paket: 'pro_1', nama_paket: 'Pro 1 bulan', harga: 199000, hari: 30, status: 'lunas', created_at: new Date(now - 20 * 864e5).toISOString(), lunas_at: new Date(now - 20 * 864e5).toISOString() }];
-  return { tenant, wa, clicks, leads, events, keys, insights, team, wa_sessions, tg, tagihan, setting, sa, adsToken: new Date(now - 3 * 864e5).toISOString(), token: new Date(now - 5 * 864e5).toISOString(), session: { user: { email: 'akhmad@contoh.id' } } };
+  return { tenant, wa, clicks, leads, events, keys, insights, team, wa_sessions, tg, tagihan, setting, sa, notifSA, notifBisnis, dibaca, adsToken: new Date(now - 3 * 864e5).toISOString(), token: new Date(now - 5 * 864e5).toISOString(), session: { user: { email: 'akhmad@contoh.id' } } };
 })();
 const inRange = (iso, f, t) => iso >= f && iso < t;
 const sortDesc = (a) => a.slice().sort((x, y) => (x.created_at < y.created_at ? 1 : -1));
@@ -492,6 +519,8 @@ const demo = {
     return { ok: true, status: 'menunggu' };
   },
   async isSuperadmin() { return true; },
+  async notif(lingkup) { return wait({ rows: (lingkup === 'sa' ? D.notifSA : D.notifBisnis).slice(), dibaca_at: D.dibaca[lingkup] || null }); },
+  async notifBaca(lingkup) { D.dibaca[lingkup] = new Date().toISOString(); },
   async appSetting() { return { ...D.setting }; },
   async sa(fn, a = {}) {
     await wait();
@@ -511,6 +540,9 @@ const demo = {
       case 'sa_tagihan': return S.tagihan.slice();
       case 'sa_daftar_superadmin': return S.admin.slice();
       case 'sa_minta_update_gateway': return null;
+      case 'sa_kode_telegram': if (!S.tgKode || a.p_baru) S.tgKode = 'SA' + Math.random().toString(16).slice(2, 12).toUpperCase(); return S.tgKode;
+      case 'sa_telegram_daftar': return S.tg.map((x) => ({ ...x }));
+      case 'sa_telegram_atur': if (a.p_hapus) S.tg = S.tg.filter((x) => x.chat_id !== a.p_chat); else S.tg.find((x) => x.chat_id === a.p_chat).aktif = a.p_aktif; return null;
       case 'sa_atur_superadmin': if (a.p_tambah) S.admin.push(a.p_email); else S.admin = S.admin.filter((e) => e !== a.p_email); return null;
       default: throw new Error('demo: ' + fn);
     }

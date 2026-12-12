@@ -1,6 +1,6 @@
 {
   "name": "aventra-wa-gateway",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "Aventra Leads WhatsApp Gateway: membaca chat masuk (scan QR) dan mencatat kode promo / chat iklan CTWA ke Aventra Leads. Hanya membaca, tidak mengirim pesan.",
   "type": "module",
   "main": "index.js",

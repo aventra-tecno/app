@@ -980,3 +980,33 @@ tr:hover .pel-edit svg, .pel-edit:focus svg { opacity: 1; }
 .side-nav a.nav-sa .nav-ic { background: rgba(242, 176, 30, .2); color: #F2B01E; }
 .side-nav a.nav-sa .nav-go { opacity: .6; }
 #tf label .badge { display: inline-block; justify-self: start; width: auto; }
+/* v1.27.0 — lonceng notifikasi */
+.top-title { flex: 1; min-width: 0; }
+.bell-box { position: relative; }
+.bell { position: relative; width: 42px; height: 42px; border-radius: 12px; border: 1px solid var(--line, #E3EAE7); background: #fff; color: var(--navy-2, #13233F); display: grid; place-items: center; cursor: pointer; transition: .15s; }
+.bell .ic { width: 20px; height: 20px; }
+.bell:hover, .bell.on { background: #F2F6F4; }
+.bell.ada .ic { animation: goyang 3s infinite; transform-origin: 50% 10%; }
+@keyframes goyang { 0%, 86%, 100% { transform: none; } 89% { transform: rotate(14deg); } 92% { transform: rotate(-12deg); } 95% { transform: rotate(8deg); } 98% { transform: rotate(-4deg); } }
+.bell-n { position: absolute; top: -5px; right: -5px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px; background: #E5484D; color: #fff; font: 800 11px/19px inherit; font-style: normal; text-align: center; box-shadow: 0 0 0 2px #fff; }
+.bell-panel { position: absolute; right: 0; top: calc(100% + 8px); width: 380px; max-height: min(520px, 75vh); display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line, #E3EAE7); border-radius: 16px; box-shadow: 0 18px 50px rgba(15, 30, 40, .22); z-index: 60; overflow: hidden; color: var(--text, #1B2A26); }
+.bell-head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 12px 16px; border-bottom: 1px solid var(--line, #E3EAE7); }
+.bell-head b { font-size: 15px; } .bell-head small { color: var(--muted); flex: 1; }
+.bell-head .icon-btn { color: var(--muted) !important; }
+.bell-list { overflow-y: auto; }
+.bell-row { display: flex; gap: 11px; padding: 11px 14px; border-bottom: 1px solid #F0F3F2; color: inherit; text-decoration: none; position: relative; }
+.bell-row:hover { background: #F7FAF9; }
+.bell-row.baru { background: #F1FBF5; } .bell-row.baru::after { content: ""; position: absolute; right: 12px; top: 16px; width: 8px; height: 8px; border-radius: 50%; background: #25D366; }
+.bell-ic { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; } .bell-ic .ic { width: 17px; height: 17px; }
+.bell-ic.merah { background: #FDE2E4; color: #B42318; } .bell-ic.hijau { background: #E3F7EA; color: #0E7C3A; } .bell-ic.kuning { background: #FFF4D6; color: #8A5A00; } .bell-ic.biru { background: #E3EEFF; color: #1D4ED8; }
+.bell-txt { display: grid; gap: 2px; min-width: 0; padding-right: 12px; } .bell-txt b { font-size: 13.5px; } .bell-txt small { color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; } .bell-txt em { font-style: normal; font-size: 11.5px; color: #8A9A94; }
+.bell-kosong { display: grid; justify-items: center; gap: 6px; padding: 34px 20px; text-align: center; color: var(--muted); } .bell-kosong .ic { width: 28px; height: 28px; opacity: .5; } .bell-kosong span { font-size: 12.5px; }
+@media (max-width: 900px) {
+  .bell-box { position: absolute; top: 10px; right: 12px; }
+  .top { position: relative; } .top-title { padding-right: 52px; }
+  .bell { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .2); color: #fff; }
+  .bell:hover, .bell.on { background: rgba(255, 255, 255, .2); }
+  .bell-n { box-shadow: 0 0 0 2px var(--navy, #0F3D2E); }
+  .bell-panel { position: fixed; left: 10px; right: 10px; top: 62px; width: auto; max-height: calc(100vh - 80px); }
+}
+.top { position: relative; z-index: 40; }

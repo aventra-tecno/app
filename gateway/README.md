@@ -11,6 +11,7 @@ Setiap chat masuk dibaca otomatis:
 - **(v1.2.0)** Nomor HP dan nama pelanggan diisi otomatis. Urutan nama: yang diubah CS di aplikasi, lalu nama kontak yang disimpan CS di HP, lalu nama profil WhatsApp pelanggan. Selama gateway aktif, ekstensi Chrome hanya menjadi cadangan dan tidak membuat lead baru.
 - **(v1.3.0, Premium)** Pesan yang dihapus atau diedit CS tetap tersimpan dengan tandanya. Data ini dipakai fitur Pantau Teks dan Closing rate.
 - **(v1.4.0, Premium)** Panggilan WhatsApp masuk ikut dicatat untuk kolom Telepon di menu Data Chat.
+- **(v1.7.0)** Notifikasi super admin ke Telegram (order, pembayaran, bisnis baru, nomor terputus) dan isi lonceng notifikasi di aplikasi.
 - **(v1.6.0)** Update otomatis: gateway mengunduh versi terbaru sendiri lalu menyala ulang. Tidak perlu lagi buka VPS untuk update.
 - **(v1.5.1)** Token bot Telegram bisa diatur dari menu Super Admin.
 - **(v1.5.0)** Notifikasi Telegram: temuan Pantau, nomor WA terputus/tersambung, chat belum dibalas lebih dari X menit.
@@ -36,7 +37,7 @@ Butuh **Node.js 20 atau lebih baru**. Unduh dari <https://nodejs.org> (pilih ver
 3. Jalankan:
    - **Windows:** klik dua kali `start-windows.bat`. Pemasangan pertama butuh beberapa menit. Biarkan jendelanya terbuka.
    - **Linux:** `bash start-linux.sh`. Gateway berjalan di PM2 dan otomatis menyala lagi setelah VPS reboot (jalankan `npx pm2 startup` sekali).
-4. Kalau berhasil, muncul tulisan `Aventra WA Gateway v1.6.0 berjalan`.
+4. Kalau berhasil, muncul tulisan `Aventra WA Gateway v1.7.0 berjalan`.
 
 Opsional di Windows, supaya gateway menyala otomatis setelah VPS restart: buat **Task Scheduler** dengan pemicu "At startup" yang menjalankan `start-windows.bat`.
 

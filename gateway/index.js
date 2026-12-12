@@ -14,7 +14,7 @@ import { mulaiTelegram } from './telegram.js';
 import { mulaiUpdater } from './updater.js';
 import { teksPesan, iklanCtwa, nomorPengirim, bukanChatPribadi, jenisPesan, cariKode, nomorSaya, kontakDariBaileys, perubahanPesan } from './proses.js';
 
-const VERSI = '1.6.0';
+const VERSI = '1.7.0';
 
 // ---------------------------------------------------------------- pengaturan (.env)
 try {
