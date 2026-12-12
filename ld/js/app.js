@@ -181,8 +181,18 @@ function renderShell() {
   drawSync();
   pasangLonceng($('#bellBox'), state.tenant.id);
   $('#meBtn').onclick = () => {
-    const m = modal('Nama saya', `<form class="form" id="nf"><label>Nama<input name="nama" required value="${esc(state.nama || '')}" placeholder="mis. Akhmad Janni"></label>
-      <p class="muted small">Tampil di pojok kiri bawah dan di daftar Tim & Akses.</p><button class="btn primary block">Simpan</button></form>`);
+    const m = modal('Akun saya', `<form class="form" id="nf"><label>Nama<input name="nama" required value="${esc(state.nama || '')}" placeholder="mis. Akhmad Janni"></label>
+      <p class="muted small">Tampil di pojok kiri bawah dan di daftar Tim & Akses.</p><button class="btn primary block">Simpan nama</button></form>
+      <form class="form mt" id="pwf"><div class="field-lbl">Ubah password</div>
+        <input name="p1" type="password" required minlength="6" autocomplete="new-password" placeholder="Password baru (min. 6 karakter)">
+        <input name="p2" type="password" required minlength="6" autocomplete="new-password" placeholder="Ulangi password baru">
+        <button class="btn block">Simpan password baru</button></form>`);
+    const pw = m.el.querySelector('#pwf');
+    pw.onsubmit = async (e) => {
+      e.preventDefault(); if (!pw.reportValidity()) return;
+      if (pw.p1.value !== pw.p2.value) return toast('Password tidak sama', 'err');
+      try { await api.updatePassword(pw.p1.value); pw.reset(); toast('Password diperbarui'); } catch (err) { toast(err.message, 'err'); }
+    };
     const f = m.el.querySelector('#nf');
     f.onsubmit = async (e) => {
       e.preventDefault();
