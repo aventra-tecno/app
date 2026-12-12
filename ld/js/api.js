@@ -138,6 +138,7 @@ const real = {
   async isSuperadmin() { const c = await client(); try { return !!must(await c.rpc('is_superadmin')); } catch { return false; } },
   async appSetting() { const c = await client(); try { return Object.fromEntries(must(await c.from('app_setting').select('kunci, nilai')).map((x) => [x.kunci, x.nilai])); } catch { return {}; } },
   async sa(fn, args = {}) { const c = await client(); return must(await c.rpc(fn, args)); },
+  async batasWa(tid) { const c = await client(); try { return Number(must(await c.rpc('batas_wa_bisnis', { p_tenant: tid }))) || 0; } catch { return 0; } },
   // ----- lonceng notifikasi (v1.27.0) -----
   async notif(lingkup) {
     const c = await client();
@@ -359,12 +360,13 @@ const D = (() => {
     { user_id: null, undangan_id: 'i1', email: 'cs.malang@contoh.id', nama: 'Sari', role: 'cs', jabatan: 'CS Malang', menus: ['leads'], wa_ids: ['w2'], status: 'diundang' },
   ];
   const hari = (n) => new Date(now + n * 864e5).toISOString();
-  const setting = { trial_hari: 14, mayar_mode: 'production', app_url: 'https://app.aventra.id/app/ld/', notif_default: { pantau: true, putus: true, lambat_menit: 0 }, pengumuman: '', bot_ok: true };
+  const setting = { aturan_bisnis: { tambahan_wajib_bayar: true, biaya_tambahan: 100000, batas_wa_free: 1, batas_wa_pro: 3 }, trial_hari: 14, mayar_mode: 'production', app_url: 'https://app.aventra.id/app/ld/', notif_default: { pantau: true, putus: true, lambat_menit: 0 }, pengumuman: '', bot_ok: true };
   const sa = {
     bisnis: [
       { id: 'b1', nama: 'Mahyra Relaksia', prefix: 'MR', plan: 'pro', plan_until: null, trial_mulai: null, aktif: 'pro', owner_email: 'akhmad.janni13@gmail.com', anggota: 4, nomor_wa: 2, wa_terhubung: 2, klik_30: 612, chat_30: 388, dibayar: 0, created_at: hari(-60) },
       { id: 'b2', nama: 'KlinKlin', prefix: 'KK', plan: 'pro', plan_until: hari(48), trial_mulai: hari(-30), aktif: 'pro', owner_email: 'divisioperasional@klinklin.co.id', anggota: 12, nomor_wa: 11, wa_terhubung: 6, klik_30: 0, chat_30: 1890, dibayar: 1990000, created_at: hari(-30) },
-      { id: 'b3', nama: 'Cuci Sofa Malang', prefix: 'CS', plan: 'pro', plan_until: hari(9), trial_mulai: hari(-5), aktif: 'pro', owner_email: 'budi.sofa@gmail.com', anggota: 2, nomor_wa: 1, wa_terhubung: 1, klik_30: 140, chat_30: 61, dibayar: 0, created_at: hari(-5) },
+      { id: 'b3', nama: 'Cuci Sofa Malang', prefix: 'CS', plan: 'pro', plan_until: hari(9), trial_mulai: hari(-5), aktif: 'pro', owner_email: 'budi.sofa@gmail.com', anggota: 2, nomor_wa: 1, wa_terhubung: 1, klik_30: 140, chat_30: 61, dibayar: 0, created_at: hari(-5), batas_efektif: 3 },
+      { id: 'b5', nama: 'Cuci Sofa Surabaya', prefix: 'CSS', plan: 'free', plan_until: null, trial_mulai: null, aktif: 'free', owner_email: 'budi.sofa@gmail.com', anggota: 1, nomor_wa: 0, wa_terhubung: 0, klik_30: 0, chat_30: 0, dibayar: 0, created_at: hari(-1), perlu_aktivasi: true, biaya_tambahan: 100000, batas_efektif: 1 },
       { id: 'b4', nama: 'Laundry Bersih', prefix: 'LB', plan: 'pro', plan_until: hari(-3), trial_mulai: hari(-17), aktif: 'free', owner_email: 'laundry.bersih@gmail.com', anggota: 1, nomor_wa: 1, wa_terhubung: 0, klik_30: 12, chat_30: 0, dibayar: 0, created_at: hari(-17) },
     ],
     pengguna: [
@@ -519,6 +521,7 @@ const demo = {
     return { ok: true, status: 'menunggu' };
   },
   async isSuperadmin() { return true; },
+  async batasWa() { return 3; },
   async notif(lingkup) { return wait({ rows: (lingkup === 'sa' ? D.notifSA : D.notifBisnis).slice(), dibaca_at: D.dibaca[lingkup] || null }); },
   async notifBaca(lingkup) { D.dibaca[lingkup] = new Date().toISOString(); },
   async appSetting() { return { ...D.setting }; },
@@ -529,6 +532,7 @@ const demo = {
       case 'sa_ringkasan': return { bisnis: S.bisnis.length, pengguna: S.pengguna.length, pro: 2, uji_coba: 2, gratis: 1, nomor_wa: 9, pendapatan_bulan: 747000, pendapatan_total: 2390000, chat_7hari: 412, gateway: { versi: '1.5.1', bot: D.setting.bot_ok ? 'aventra_notif_bot' : null, last_seen: new Date(Date.now() - 9e3).toISOString() } };
       case 'sa_bisnis': return S.bisnis.map((b) => ({ ...b }));
       case 'sa_pengguna': return S.pengguna.map((u) => ({ ...u }));
+      case 'sa_atur_bisnis': Object.assign(S.bisnis.find((b) => b.id === a.p_tenant), { batas_wa: a.p_batas_wa, perlu_aktivasi: a.p_perlu_aktivasi, biaya_tambahan: a.p_biaya, batas_efektif: a.p_batas_wa ?? 3 }); return null;
       case 'sa_atur_paket': Object.assign(S.bisnis.find((b) => b.id === a.p_tenant), { plan: a.p_plan, plan_until: a.p_plan === 'pro' ? a.p_sampai : null, aktif: a.p_plan }); return null;
       case 'sa_konfirmasi_email': S.pengguna.find((u) => u.id === a.p_user).terkonfirmasi = true; return null;
       case 'sa_simpan_setting': D.setting[a.p_kunci] = a.p_nilai; return null;

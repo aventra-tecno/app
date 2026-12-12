@@ -256,10 +256,17 @@ async function gantiBisnis(id) {
   try { localStorage.setItem('ld_tenant', id); } catch { /* abaikan */ }
   await loadTenantData(); renderShell(); route();
 }
+function infoBisnisTambahan() {
+  const a = { tambahan_wajib_bayar: true, biaya_tambahan: 0, ...(state.setting?.aturan_bisnis || {}) };
+  if (!state.tenants?.length || !a.tambahan_wajib_bayar || state.superadmin) return '';
+  const b = Number(a.biaya_tambahan) || 0;
+  return `<div class="note warn"><div><b>Bisnis tambahan perlu berlangganan.</b> Bisnis baru langsung terkunci sampai paket Pro dibayar${b ? `, ditambah biaya aktivasi <b>Rp${b.toLocaleString('id-ID')}</b> sekali bayar` : ''}. Tidak ada uji coba gratis untuk bisnis kedua dan seterusnya.</div></div>`;
+}
 function tambahBisnis() {
   {
     const m = modal('Tambah bisnis baru', `<form class="form" id="bf">
       <p class="muted small">Setiap bisnis punya Pixel, nomor WA, tim, dan laporannya sendiri. Anda otomatis menjadi Owner bisnis baru ini.</p>
+      ${infoBisnisTambahan()}
       <label>Nama bisnis<input name="nama" required maxlength="60" placeholder="KlinKlin"></label>
       <label>Awalan kode promo (2–4 huruf)<input name="prefix" required pattern="[A-Za-z]{2,4}" maxlength="4" placeholder="KK" style="text-transform:uppercase"></label>
       <button class="btn primary block">Buat bisnis</button></form>`);
@@ -271,7 +278,7 @@ function tambahBisnis() {
       try {
         const id = await api.createTenant(f.nama.value.trim(), prefix);
         try { localStorage.setItem('ld_tenant', id); } catch { /* abaikan */ }
-        m.close(); toast('Bisnis dibuat'); boot();
+        m.close(); toast('Bisnis dibuat'); location.hash = '#/pengaturan?tab=langganan'; boot();
       } catch (err) { toast(err.message, 'err'); }
     };
   }
@@ -414,6 +421,15 @@ async function route() {
   pullTenant();
   const el = $('#page');
   const my = ++seq;
+  // bisnis tambahan yang belum dibayar: semua menu terkunci kecuali Pengaturan › Langganan
+  if (state.tenant.perlu_aktivasi && page.id !== 'pengaturan') {
+    const biaya = Number(state.tenant.biaya_tambahan) || 0;
+    el.innerHTML = `<div class="kunci-bisnis card">${icon('lock')}<h2>Bisnis "${esc(state.tenant.nama)}" belum aktif</h2>
+      <p>Bisnis kedua dan seterusnya perlu berlangganan Pro dulu sebelum bisa dipakai${biaya ? `, ditambah biaya aktivasi <b>Rp${biaya.toLocaleString('id-ID')}</b> (sekali bayar)` : ''}.</p>
+      <a class="btn primary" href="#/pengaturan?tab=langganan">${icon('card')}Aktifkan sekarang</a>
+      ${state.tenants.length > 1 ? '<small class="muted">Bisnis lain Anda tetap bisa dipakai. Ganti bisnis lewat pilihan bisnis di menu.</small>' : ''}</div>`;
+    return;
+  }
   el.innerHTML = '<div class="loading">Memuat…</div>';
   try {
     const mod = await page.load();

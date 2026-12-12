@@ -11,7 +11,9 @@ export async function render(el, ctx) {
   try { const lompat = sessionStorage.getItem('ld_set_tab'); if (lompat && TABS[lompat]) { tab = lompat; sessionStorage.removeItem('ld_set_tab'); } } catch { /* abaikan */ }
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
   if (TABS[q.get('tab')]) tab = q.get('tab');
-  el.innerHTML = `<div class="tabs">${Object.entries(TABS).map(([k, v]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${v}</button>`).join('')}</div><div id="tabBody"></div>`;
+  if (ctx.state.tenant.perlu_aktivasi) tab = 'langganan';   // bisnis belum aktif: hanya Langganan
+  const tabs = ctx.state.tenant.perlu_aktivasi ? { langganan: TABS.langganan } : TABS;
+  el.innerHTML = `<div class="tabs">${Object.entries(tabs).map(([k, v]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${v}</button>`).join('')}</div><div id="tabBody"></div>`;
   $('.tabs', el).onclick = (e) => {
     const b = e.target.closest('[data-t]'); if (!b) return;
     tab = b.dataset.t; clearInterval(tesTimer); clearInterval(gwTimer); $$('.tabs button', el).forEach((x) => x.classList.toggle('on', x === b)); draw();
@@ -444,8 +446,8 @@ async function wa(el, ctx) {
 
   const draw = async (paksa = false) => {
     if (!el.isConnected) return clearInterval(gwTimer);
-    let sesi = [], gw = null;
-    try { [sesi, gw] = await Promise.all([api.waSessions(t.id), api.gatewayStatus().catch(() => null)]); }
+    let sesi = [], gw = null, batas = 0;
+    try { [sesi, gw, batas] = await Promise.all([api.waSessions(t.id), api.gatewayStatus().catch(() => null), api.batasWa(t.id)]); }
     catch { gwSiap = false; }
     if (!paksa && document.activeElement?.closest?.('#waBox select')) return;
     const online = gw?.last_seen && Date.now() - Date.parse(gw.last_seen) < 90e3;
@@ -489,7 +491,8 @@ async function wa(el, ctx) {
           <small>${!gwSiap ? 'Jalankan update-1.14.sql & update-1.16.sql untuk fitur scan QR' : gw?.last_seen ? `detak terakhir ${waktu(gw.last_seen)}${gw.versi ? ` · v${esc(gw.versi)}` : ''}` : 'program gateway belum pernah berjalan di VPS'}</small></div></div>
         <div class="wa-top-r">
           <label class="wa-simpan">Simpan isi chat Inbox<select id="simpan">${[30, 60, 90, 180].map((d) => `<option value="${d}" ${(t.wa_simpan_hari || 60) === d ? 'selected' : ''}>${d} hari</option>`).join('')}</select></label>
-          <button class="btn primary" id="add">${icon('plus')}Tambah nomor</button>
+          ${batas ? `<span class="badge ${state.wa.length >= batas ? 'bad' : 'ok'}" title="Batas nomor WA paket bisnis ini">${state.wa.length}/${batas} nomor</span>` : ''}
+          <button class="btn primary" id="add" ${batas && state.wa.length >= batas ? 'data-penuh="1"' : ''}>${icon('plus')}Tambah nomor</button>
         </div>
       </div>
       <div class="wa-grid">${state.wa.map(kartu).join('') || '<div class="card empty muted">Belum ada nomor. Klik <b>Tambah nomor</b>.</div>'}</div>
@@ -502,7 +505,10 @@ async function wa(el, ctx) {
         <div class="note warn"><div>Gateway memakai API WhatsApp tidak resmi. Nomor yang memakainya bisa diblokir WhatsApp. Uji 1 nomor dulu selama 1–2 minggu.</div></div></div>
     </div>`;
 
-    $('#add', el).onclick = () => ubah();
+    $('#add', el).onclick = (e) => {
+      if (e.currentTarget.dataset.penuh) return toast(`Batas paket ini ${batas} nomor WA. ${isPro(t) ? 'Hubungi admin Aventra untuk menambah.' : 'Upgrade ke Pro di tab Langganan untuk menambah.'}`, 'err');
+      ubah();
+    };
     $('#simpan', el).onchange = async (e) => {
       try { await api.updateTenant(t.id, { wa_simpan_hari: Number(e.target.value) }); t.wa_simpan_hari = Number(e.target.value); toast('Tersimpan'); } catch (err) { toast(err.message, 'err'); }
     };
@@ -832,6 +838,7 @@ async function langgananTab(el, ctx) {
   const rp = (n) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
   const STATUS = { menunggu: ['warn', 'Menunggu bayar'], lunas: ['ok', 'Lunas'], batal: ['', 'Batal'] };
   el.innerHTML = `<div class="stack narrow-l">
+    ${t.perlu_aktivasi ? `<div class="kunci-bisnis card">${icon('lock')}<h2>Aktifkan bisnis ini</h2><p>Pilih paket di bawah. Setelah pembayaran diterima, semua menu langsung terbuka.</p></div>` : ''}
     <div class="status-paket ${pro ? '' : 'free'}">${icon(pro ? 'award' : 'lock')}<div class="grow">
       <b>${pro ? (uji ? 'Uji coba Pro' : 'Paket Pro') : 'Paket Gratis'}</b>
       <small>${pro ? (sisa != null ? `Aktif sampai ${new Date(t.plan_until).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })} · sisa ${sisa} hari` : 'Aktif tanpa batas waktu') : 'Fitur Pro (Pantau Chat, Data Chat, Closing rate, notifikasi Pantau) terkunci'}</small></div></div>
@@ -839,6 +846,7 @@ async function langgananTab(el, ctx) {
       <h3>${icon('card')}${pro ? 'Perpanjang' : 'Aktifkan'} Pro untuk ${esc(t.nama)}</h3>
       <div class="paket-grid">${paket.map((p, i) => `<label class="paket-card"><input type="radio" name="paket" value="${esc(p.kode)}" ${i === 0 ? 'checked' : ''}>
         <b>${esc(p.nama)}</b><span class="harga">${rp(p.harga)}</span><small>${esc(p.catatan || `${p.hari} hari`)}</small></label>`).join('')}</div>
+      ${Number(t.biaya_tambahan) ? `<div class="note warn"><div>Bisnis tambahan: tagihan pertama ditambah <b>biaya aktivasi ${rp(t.biaya_tambahan)}</b> (sekali bayar).</div></div>` : ''}
       <label>Nomor HP untuk tagihan<input name="hp" required inputmode="tel" placeholder="08xxxxxxxxxx"></label>
       <p class="muted small">Pembayaran lewat Mayar (QRIS, transfer bank, e-wallet). Masa aktif ditambahkan dari tanggal berakhir sekarang, jadi sisa hari tidak hilang.</p>
       <button class="btn primary">${icon('card')}Bayar sekarang</button>
