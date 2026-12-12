@@ -167,12 +167,14 @@ function renderShell() {
         <div class="top-right">
           <div class="sync-box" id="syncBox"></div>
           <div class="seg" id="periodSeg">${Object.entries(RANGE_LABEL).map(([k, v]) => `<button data-p="${k}" class="${k === state.period ? 'on' : ''}">${v}</button>`).join('')}<button data-p="custom" class="pickdate ${state.period.startsWith('custom:') ? 'on' : ''}">${icon('calendar')}<span>${esc(customLabel(state.period))}</span></button></div>
+          <button class="tgl-m" id="tglBtn" aria-label="Pilih periode">${icon('calendar')}<span>${esc(labelPeriode(state.period))}</span></button>
           <div class="bell-box" id="bellBox"></div>
         </div>
       </header>
       ${state.setting?.pengumuman ? `<div class="pengumuman">${icon('bell')}<span>${esc(state.setting.pengumuman)}</span></div>` : ''}
       <main id="page" class="page"></main>
     </div>
+    ${botnavHtml(pages.filter((p) => BAWAH.includes(p.id)).sort((a, b) => BAWAH.indexOf(a.id) - BAWAH.indexOf(b.id)).slice(0, 4))}
   </div>`;
 
   drawSync();
@@ -202,8 +204,20 @@ function renderShell() {
     state.period = p; localStorage.setItem('ld_period', p);
     $$('#periodSeg button').forEach((x) => x.classList.toggle('on', x.dataset.p === p || (x.dataset.p === 'custom' && p.startsWith('custom:'))));
     $('#periodSeg .pickdate span').textContent = customLabel(p);
+    $('#tglBtn span').textContent = labelPeriode(p);
     route();
   };
+  // HP: periode lewat lembar bawah (pilihan di header disembunyikan)
+  $('#tglBtn').onclick = () => {
+    const sh = lembar('Periode', `<div class="sheet-opsi">${Object.entries(RANGE_LABEL).map(([k, v]) => `<button data-p="${k}" class="${k === state.period ? 'on' : ''}">${v}${k === state.period ? icon('check') : ''}</button>`).join('')}
+      <button data-p="custom" class="${state.period.startsWith('custom:') ? 'on' : ''}">${icon('calendar')}Pilih tanggal${state.period.startsWith('custom:') ? ` · ${esc(customLabel(state.period))}` : ''}</button></div>`);
+    sh.el.querySelectorAll('[data-p]').forEach((b) => (b.onclick = () => {
+      sh.tutup();
+      if (b.dataset.p === 'custom') $('#periodSeg .pickdate').click(); else setPeriod(b.dataset.p);
+    }));
+  };
+  // HP: menu bawah "Lainnya"
+  $('#botLain').onclick = () => lainnyaBisnis(pages);
   $('#periodSeg').onclick = (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.p !== 'custom') return setPeriod(b.dataset.p);
@@ -223,12 +237,16 @@ function renderShell() {
     };
   };
   const ts = $('#tenantSel');
-  if (ts) ts.onchange = async () => {
-    state.tenant = state.tenants.find((t) => t.id === ts.value);
-    try { localStorage.setItem('ld_tenant', ts.value); } catch { /* abaikan */ }
-    await loadTenantData(); renderShell(); route();
-  };
-  $('#bizAdd').onclick = () => {
+  if (ts) ts.onchange = () => gantiBisnis(ts.value);
+  $('#bizAdd').onclick = () => tambahBisnis();
+}
+async function gantiBisnis(id) {
+  state.tenant = state.tenants.find((t) => t.id === id);
+  try { localStorage.setItem('ld_tenant', id); } catch { /* abaikan */ }
+  await loadTenantData(); renderShell(); route();
+}
+function tambahBisnis() {
+  {
     const m = modal('Tambah bisnis baru', `<form class="form" id="bf">
       <p class="muted small">Setiap bisnis punya Pixel, nomor WA, tim, dan laporannya sendiri. Anda otomatis menjadi Owner bisnis baru ini.</p>
       <label>Nama bisnis<input name="nama" required maxlength="60" placeholder="KlinKlin"></label>
@@ -245,7 +263,72 @@ function renderShell() {
         m.close(); toast('Bisnis dibuat'); boot();
       } catch (err) { toast(err.message, 'err'); }
     };
-  };
+  }
+}
+
+
+// ------------------------------------------------------------------ TAMPILAN HP: menu bawah + lembar bawah
+const BAWAH = ['ringkasan', 'leads', 'inbox', 'datachat', 'kinerja', 'klik', 'funnel', 'pantau', 'log'];
+const PENDEK = { ringkasan: 'Ringkasan', leads: 'Leads', inbox: 'Inbox', datachat: 'Data Chat', kinerja: 'Kinerja', klik: 'Klik WA', funnel: 'Funnel', pantau: 'Pantau', log: 'Log' };
+const labelPeriode = (p) => (String(p).startsWith('custom:') ? customLabel(p) : RANGE_LABEL[p] || p);
+function botnavHtml(items, sa = false) {
+  return `<nav class="botnav" id="botnav">${items.map((p) => `<a href="#/${sa ? 'sa/' : ''}${p.id}" data-page="${p.id}"><i>${icon(p.icon)}</i><span>${esc(p.pendek || PENDEK[p.id] || p.label)}</span></a>`).join('')}
+    <button type="button" id="botLain"><i>${icon('menu')}</i><span>Lainnya</span></button></nav>`;
+}
+// lembar dari bawah (HP) / jendela kecil (desktop); tutup: ketuk luar, tombol X, atau geser kembali
+export function lembar(judul, html) {
+  const w = document.createElement('div');
+  w.className = 'sheet-wrap';
+  w.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="sheet-grip"></div>
+    <div class="sheet-head"><b>${esc(judul)}</b><button class="icon-btn" data-x aria-label="Tutup">${icon('x')}</button></div>
+    <div class="sheet-body">${html}</div></div>`;
+  document.body.appendChild(w);
+  document.documentElement.classList.add('no-scroll');
+  requestAnimationFrame(() => w.classList.add('show'));
+  const tutup = () => { w.classList.remove('show'); document.documentElement.classList.remove('no-scroll'); setTimeout(() => w.remove(), 220); window.removeEventListener('hashchange', tutup); };
+  w.addEventListener('click', (e) => { if (e.target === w || e.target.closest('[data-x]')) tutup(); });
+  window.addEventListener('hashchange', tutup);
+  return { el: w, tutup };
+}
+function lainnyaBisnis(pages) {
+  const id = (location.hash.replace(/^#\/?/, '').split('?')[0]) || 'ringkasan';
+  const roleLbl = { owner: 'Owner', admin: 'Admin', cs: 'CS' }[state.role] || state.role;
+  const item = (p) => `<a class="sheet-item ${p.id === id ? 'on' : ''}" href="#/${p.id}"><i>${icon(p.icon)}</i><span>${p.label}</span>${icon('chev')}</a>`;
+  const lepas = pages.filter((p) => !p.grup);
+  const html = `
+    <div class="sheet-akun"><span class="avatar">${esc((state.nama || state.user?.email || '?').trim()[0].toUpperCase())}</span>
+      <div class="grow"><b>${esc(state.nama || 'Tanpa nama')}</b><small>${esc(state.jabatan || roleLbl)} · ${esc(state.user?.email || '')}</small></div>
+      <button class="btn sm" data-a="nama">${icon('edit')}</button></div>
+    ${paketHtml()}
+    <div class="sheet-lbl">Bisnis</div>
+    <div class="sheet-biz">${state.tenants.map((t) => `<button data-biz="${t.id}" class="${t.id === state.tenant.id ? 'on' : ''}">${icon('store')}<span>${esc(t.nama)}</span>${t.id === state.tenant.id ? icon('check') : ''}</button>`).join('')}
+      <button data-a="tambah" class="tambah">${icon('plus')}<span>Tambah bisnis</span></button></div>
+    ${lepas.length ? `<div class="sheet-grup">${lepas.map(item).join('')}</div>` : ''}
+    ${GRUP.map((g) => { const isi = pages.filter((p) => p.grup === g.id); return isi.length ? `<div class="sheet-lbl">${g.label}</div><div class="sheet-grup">${isi.map(item).join('')}</div>` : ''; }).join('')}
+    ${state.superadmin ? `<div class="sheet-grup"><a class="sheet-item sa" href="#/sa/ringkasan"><i>${icon('shield')}</i><span>Panel Super Admin</span>${icon('chev')}</a></div>` : ''}
+    <button class="btn out-red block mt" data-a="keluar">${icon('out')}Keluar</button>
+    <p class="sheet-ver">Aventra Leads v${APP_VERSION}${DEMO ? ' · DEMO' : ''}</p>`;
+  const sh = lembar('Menu lainnya', html);
+  sh.el.querySelectorAll('[data-biz]').forEach((b) => (b.onclick = () => { sh.tutup(); if (b.dataset.biz !== state.tenant.id) gantiBisnis(b.dataset.biz); }));
+  sh.el.querySelector('[data-a=tambah]').onclick = () => { sh.tutup(); tambahBisnis(); };
+  sh.el.querySelector('[data-a=nama]').onclick = () => { sh.tutup(); $('#meBtn').click(); };
+  sh.el.querySelector('[data-a=keluar]').onclick = async () => { sh.tutup(); await api.signOut(); location.hash = ''; boot(); };
+}
+function lainnyaSA() {
+  const id = location.hash.replace(/^#\/sa\/?/, '').split('?')[0] || 'ringkasan';
+  const item = (m) => `<a class="sheet-item ${m.id === id ? 'on' : ''}" href="#/sa/${m.id}"><i>${icon(m.icon)}</i><span>${m.label}</span>${icon('chev')}</a>`;
+  const sh = lembar('Menu lainnya', `
+    <div class="sheet-akun"><span class="avatar">${esc((state.user?.email || '?')[0].toUpperCase())}</span><div class="grow"><b>Super Admin</b><small>${esc(state.user?.email || '')}</small></div></div>
+    <div class="sheet-grup">${SA_MENU.map(item).join('')}</div>
+    ${state.tenants?.length ? `<div class="sheet-grup"><a class="sheet-item" href="#/ringkasan"><i>${icon('store')}</i><span>Buka aplikasi bisnis</span>${icon('chev')}</a></div>` : ''}
+    <button class="btn out-red block mt" data-a="keluar">${icon('out')}Keluar</button>
+    <p class="sheet-ver">Aventra Leads v${APP_VERSION}${DEMO ? ' · DEMO' : ''}</p>`);
+  sh.el.querySelector('[data-a=keluar]').onclick = async () => { sh.tutup(); await api.signOut(); location.hash = ''; boot(); };
+}
+function tandaiBawah(id) {
+  let kena = false;
+  $$('#botnav a').forEach((a) => { const on = a.dataset.page === id; a.classList.toggle('on', on); kena ||= on; });
+  $('#botLain')?.classList.toggle('on', !kena);
 }
 
 // ---------------------------------------------------------------- sinkron Meta (pojok kanan atas)
@@ -314,6 +397,8 @@ async function route() {
   });
   $('#pageTitle').textContent = page.label;
   // menu tanpa filter tanggal: sembunyikan pilihan tanggal, kotak sinkron Meta bergeser ke kanan
+  tandaiBawah(page.id);
+  $('#tglBtn').hidden = !['ringkasan', 'leads', 'klik', 'funnel', 'kinerja', 'log', 'pantau'].includes(page.id);
   $('#periodSeg').style.display = ['ringkasan', 'leads', 'klik', 'funnel', 'kinerja', 'log', 'pantau'].includes(page.id) ? '' : 'none';
   pullTenant();
   const el = $('#page');
@@ -333,7 +418,7 @@ async function route() {
 function modeSA() { return /^#\/sa(\/|$)/.test(location.hash); }
 const SA_MENU = [
   { id: 'ringkasan', label: 'Ringkasan', icon: 'home' },
-  { id: 'bisnis', label: 'Daftar Bisnis', icon: 'store' },
+  { id: 'bisnis', label: 'Daftar Bisnis', pendek: 'Bisnis', icon: 'store' },
   { id: 'pengguna', label: 'Pengguna', icon: 'users' },
   { id: 'tagihan', label: 'Tagihan', icon: 'file' },
   { id: 'harga', label: 'Harga Pro', icon: 'tag' },
@@ -365,6 +450,7 @@ function renderSA() {
       </header>
       <main id="page" class="page"></main>
     </div>
+    ${botnavHtml(SA_MENU.slice(0, 4), true)}
   </div>`;
   const side = $('#side'), scrim = $('#scrim');
   const toggle = (open) => { side.classList.toggle('open', open); scrim.classList.toggle('show', open); };
@@ -372,12 +458,14 @@ function renderSA() {
   scrim.onclick = () => toggle(false);
   $$('.side-nav a').forEach((a) => a.addEventListener('click', () => toggle(false)));
   $('#logout').onclick = async () => { await api.signOut(); location.hash = ''; boot(); };
+  $('#botLain').onclick = () => lainnyaSA();
   pasangLonceng($('#bellBox'), 'sa');
 }
 async function routeSA() {
   const id = location.hash.replace(/^#\/sa\/?/, '').split('?')[0];
   const m = SA_MENU.find((x) => x.id === id) || SA_MENU[0];
   $$('.side-nav a').forEach((a) => a.classList.toggle('active', a.dataset.page === m.id));
+  tandaiBawah(m.id);
   $('#pageTitle').textContent = m.label;
   const el = $('#page'); const my = ++seq;
   el.innerHTML = '<div class="loading">Memuat…</div>';

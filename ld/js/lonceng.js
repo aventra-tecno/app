@@ -33,14 +33,26 @@ export function pasangLonceng(box, lingkup) {
     panel.querySelectorAll('.bell-row').forEach((a) => a.addEventListener('click', () => tutup()));
   };
   const muat = async () => { try { const lama = data.lama; data = await api.notif(lingkup); data.lama = lama; gambar(); } catch { /* tabel belum ada: lonceng diam */ } };
-  const tutup = () => { buka = false; panel.hidden = true; btn.classList.remove('on'); document.removeEventListener('click', luar, true); };
-  const luar = (e) => { if (!box.contains(e.target)) tutup(); };
-  btn.onclick = async () => {
+  // tutup: ketuk lonceng lagi, ketuk di luar panel (lapisan transparan), tombol X, Esc, atau pindah halaman
+  let lapis = null;
+  const tutup = () => {
+    if (!buka) return;
+    buka = false; panel.hidden = true; btn.classList.remove('on');
+    lapis?.remove(); lapis = null;
+    document.removeEventListener('pointerdown', luar, true); document.removeEventListener('keydown', tekanEsc); window.removeEventListener('hashchange', tutup);
+  };
+  // ketukan di lapisan ditutup lewat 'click' lapisan itu sendiri (agar tidak tembus ke tombol di bawahnya)
+  const luar = (e) => { if (!panel.contains(e.target) && !btn.contains(e.target) && e.target !== lapis) tutup(); };
+  const tekanEsc = (e) => { if (e.key === 'Escape') tutup(); };
+  btn.onclick = (e) => {
+    e.stopPropagation();
     if (buka) return tutup();
     buka = true; panel.hidden = false; btn.classList.add('on');
     data.lama = data.dibaca_at;            // yang lebih baru dari ini tetap disorot selama panel terbuka
     gambar();
-    document.addEventListener('click', luar, true);
+    lapis = document.createElement('div'); lapis.className = 'bell-lapis'; box.insertBefore(lapis, panel);
+    lapis.addEventListener('click', (ev) => { ev.stopPropagation(); tutup(); });
+    document.addEventListener('pointerdown', luar, true); document.addEventListener('keydown', tekanEsc); window.addEventListener('hashchange', tutup);
     if (belum()) { data.dibaca_at = new Date().toISOString(); api.notifBaca(lingkup).catch(() => {}); badge.hidden = true; btn.classList.remove('ada'); }
   };
   muat();
