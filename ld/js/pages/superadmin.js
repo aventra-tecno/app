@@ -5,8 +5,6 @@ import { api } from '../api.js';
 import { FUNCTIONS_URL } from '../config.js';
 import { esc, num, rp, waktu, modal, toast, icon, copyText, $, $$ } from '../ui.js';
 
-let tab = 'ringkasan';
-const TABS = { ringkasan: 'Ringkasan', bisnis: 'Bisnis', pengguna: 'Pengguna', harga: 'Harga Pro', bayar: 'Pembayaran Mayar', bot: 'Bot Telegram', umum: 'Umum', tagihan: 'Tagihan' };
 const tglPendek = (iso) => (iso ? new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-');
 const sisaHari = (iso) => (iso ? Math.ceil((Date.parse(iso) - Date.now()) / 864e5) : null);
 const lalu = (iso) => {
@@ -15,20 +13,13 @@ const lalu = (iso) => {
   return m < 60 ? `${Math.max(m, 0)} mnt lalu` : m < 1440 ? `${Math.round(m / 60)} jam lalu` : `${Math.round(m / 1440)} hari lalu`;
 };
 
+// dipanggil dari panel super admin (app.js · routeSA) dengan sub = bagian yang dibuka
 export async function render(el, ctx) {
   if (!ctx.state.superadmin) { el.innerHTML = '<div class="card"><b>Khusus super admin</b></div>'; return; }
-  el.innerHTML = `<div class="tabs">${Object.entries(TABS).map(([k, v]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${v}</button>`).join('')}</div><div id="saBody"></div>`;
-  $('.tabs', el).onclick = (e) => {
-    const b = e.target.closest('[data-t]'); if (!b) return;
-    tab = b.dataset.t; $$('.tabs button', el).forEach((x) => x.classList.toggle('on', x === b)); draw();
-  };
-  const body = $('#saBody', el);
-  const draw = async () => {
-    body.innerHTML = '<div class="loading">Memuat…</div>';
-    try { await ({ ringkasan, bisnis, pengguna, harga, bayar, bot, umum, tagihan })[tab](body, ctx); }
-    catch (e) { body.innerHTML = `<div class="note bad"><div>${esc(e.message)}${/function|does not exist|relation/i.test(e.message) ? '. Jalankan update-1.24.sql dulu.' : ''}</div></div>`; }
-  };
-  draw();
+  const fn = { ringkasan, bisnis, pengguna, harga, bayar, bot, umum, tagihan }[ctx.sub] || ringkasan;
+  el.innerHTML = '<div class="loading">Memuat…</div>';
+  try { await fn(el, ctx); }
+  catch (e) { el.innerHTML = `<div class="note bad"><div>${esc(e.message)}${/function|does not exist|relation/i.test(e.message) ? '. Jalankan update SQL terbaru dulu.' : ''}</div></div>`; }
 }
 
 // ---------------------------------------------------------------- Ringkasan
@@ -49,7 +40,7 @@ async function ringkasan(el) {
       <div><span class="sync-dot ${hidup ? '' : 'err'}"></span><b>${hidup ? 'Online' : 'Offline'}</b><small>versi ${esc(g.versi || '-')} · detak ${lalu(g.last_seen)}</small></div>
       <div><span class="sync-dot ${!rilis || !g.versi || g.versi === rilis.versi ? '' : 'off'}"></span><b>${!rilis ? 'Versi terbaru tidak terbaca' : g.versi === rilis.versi ? 'Sudah versi terbaru' : `Versi baru v${esc(rilis.versi)} tersedia`}</b>
         <small>${rilis && g.versi !== rilis.versi ? 'gateway mengupdate sendiri dalam ≤ 30 menit, atau klik tombol di bawah' : 'gateway memeriksa update tiap 30 menit'}</small></div>
-      <div><span class="sync-dot ${g.bot ? '' : 'off'}"></span><b>${g.bot ? '@' + esc(g.bot) : 'Bot Telegram belum aktif'}</b><small>${g.bot ? 'notifikasi Telegram berjalan' : 'isi token di tab Bot Telegram'}</small></div>
+      <div><span class="sync-dot ${g.bot ? '' : 'off'}"></span><b>${g.bot ? '@' + esc(g.bot) : 'Bot Telegram belum aktif'}</b><small>${g.bot ? 'notifikasi Telegram berjalan' : 'isi token di menu Bot Telegram'}</small></div>
     </div>
     <div class="btn-row mt"><button class="btn" id="gwUp">${icon('download')}Update gateway sekarang</button>
       <small class="muted">Gateway mengunduh versi terbaru dari app.aventra.id, lalu menyala ulang sendiri (±10 detik, chat yang masuk selama itu tetap terbaca setelah menyala).</small></div>

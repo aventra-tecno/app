@@ -971,3 +971,11 @@ tr:hover .pel-edit svg, .pel-edit:focus svg { opacity: 1; }
 .paket-card.off { opacity: .55; }
 .paket-card .btn { justify-self: start; margin-top: 4px; }
 .sa-search { max-width: 520px; } select.mini#saF { width: 170px; height: 38px; }
+/* v1.25.2 — panel Super Admin terpisah */
+.brand-app.sa { background: #F2B01E; color: #1E2120; }
+.shell.sa .side { background: linear-gradient(180deg, #13233F, #0B1628); }
+.shell.sa .side-nav a.active .nav-ic { background: linear-gradient(135deg, #F2B01E, #D9961A); box-shadow: 0 4px 10px rgba(242, 176, 30, .35); }
+.shell.sa .side-nav a.active::before { background: #F2B01E; }
+.shell.sa .me { cursor: default; }
+.side-nav a.nav-sa .nav-ic { background: rgba(242, 176, 30, .2); color: #F2B01E; }
+.side-nav a.nav-sa .nav-go { opacity: .6; }

@@ -21,7 +21,6 @@ const PAGES = [
   { id: 'kinerja', label: 'Kinerja CS', icon: 'award', grup: 'wa', load: () => import('./pages/kinerja.js'), admin: true },
   { id: 'tim', label: 'Tim & Akses', icon: 'team', grup: 'atur', load: () => import('./pages/tim.js'), admin: true },
   { id: 'pengaturan', label: 'Pengaturan', icon: 'gear', grup: 'atur', load: () => import('./pages/pengaturan.js'), admin: true },
-  { id: 'superadmin', label: 'Super Admin', icon: 'shield', load: () => import('./pages/superadmin.js'), sa: true },
 ];
 // kelompok menu samping (bisa dibuka-tutup)
 const GRUP = [
@@ -32,7 +31,7 @@ const GRUP = [
 // default: hanya kelompok berisi menu aktif yang terbuka; kelompok yang dibuka manual diingat
 const grupBuka = () => { try { return new Set(JSON.parse(localStorage.getItem('ld_nav_buka') || '[]')); } catch { return new Set(); } };
 const simpanBuka = (s) => { try { localStorage.setItem('ld_nav_buka', JSON.stringify([...s])); } catch { /* abaikan */ } };
-export const MENU_LIST = PAGES.filter((p) => !p.sa).map(({ id, label, admin, grup }) => ({ id, label, admin: !!admin, grup }));
+export const MENU_LIST = PAGES.map(({ id, label, admin, grup }) => ({ id, label, admin: !!admin, grup }));
 const LOGO_LIGHT = 'img/logo-full-light.png';   // logo putih (untuk sidebar hijau gelap)
 const LOGO_COLOR = 'img/logo-lockup.png';        // logo berwarna (untuk halaman login)
 // logo resmi; bila gagal dimuat, tampilkan teks
@@ -40,7 +39,6 @@ const logo = (src, cls) => `<img class="${cls}" src="${src}" alt="Aventra" onerr
 
 // menu yang boleh dibuka orang ini
 export function allowed(p) {
-  if (p.sa) return !!state.superadmin;
   if (p.admin && state.role === 'cs') return false;
   if (state.role === 'owner' || !Array.isArray(state.menus)) return true;
   return state.menus.includes(p.id);
@@ -66,6 +64,9 @@ async function boot() {
     await api.klaimUndangan();
     [state.superadmin, state.setting] = await Promise.all([api.isSuperadmin(), api.appSetting()]);
     state.tenants = await api.tenants();
+    // super admin: panel sendiri, tidak butuh bisnis
+    if (state.superadmin && (modeSA() || !state.tenants.length)) { if (!modeSA()) location.hash = '#/sa/ringkasan'; renderSA(); return routeSA(); }
+    if (modeSA()) history.replaceState(null, '', location.pathname + location.search + '#/ringkasan');
     if (!state.tenants.length) return showOnboarding();
     const saved = localStorage.getItem('ld_tenant');
     state.tenant = state.tenants.find((t) => t.id === saved) || state.tenants[0];
@@ -108,8 +109,8 @@ function showOnboarding() {
 const link = (p) => `<a href="#/${p.id}" data-page="${p.id}"><i class="nav-ic">${icon(p.icon)}</i><span>${p.label}</span><em class="nav-go">${icon('chev')}</em></a>`;
 function navHtml(pages) {
   const bukaSet = grupBuka();
-  const lepas = pages.filter((p) => !p.grup && !p.sa).map(link).join('');
-  const sa = pages.filter((p) => p.sa).map(link).join('');
+  const lepas = pages.filter((p) => !p.grup).map(link).join('');
+  const sa = state.superadmin ? `<a href="#/sa/ringkasan" class="nav-sa"><i class="nav-ic">${icon('shield')}</i><span>Panel Super Admin</span><em class="nav-go">${icon('out2')}</em></a>` : '';
   return lepas + GRUP.map((g) => {
     const isi = pages.filter((p) => p.grup === g.id);
     if (!isi.length) return '';
@@ -289,6 +290,13 @@ async function pullTenant() {
 
 let seq = 0;
 async function route() {
+  // pindah antara aplikasi bisnis dan panel super admin
+  if (modeSA() !== !!document.querySelector('.shell.sa')) {
+    if (modeSA()) { if (!state.superadmin) { location.hash = '#/ringkasan'; return; } renderSA(); return routeSA(); }
+    if (!state.tenant) { if (state.tenants?.length) return boot(); location.hash = '#/sa/ringkasan'; return; }
+    renderShell();
+  }
+  if (modeSA()) return routeSA();
   if (!$('#page')) return;
   const id = (location.hash.replace(/^#\/?/, '').split('?')[0]) || 'ringkasan';
   const ok = PAGES.filter(allowed);
@@ -303,7 +311,7 @@ async function route() {
   });
   $('#pageTitle').textContent = page.label;
   // menu tanpa filter tanggal: sembunyikan pilihan tanggal, kotak sinkron Meta bergeser ke kanan
-  $('#periodSeg').style.display = page.sa ? 'none' : ['ringkasan', 'leads', 'klik', 'funnel', 'kinerja', 'log', 'pantau'].includes(page.id) ? '' : 'none';
+  $('#periodSeg').style.display = ['ringkasan', 'leads', 'klik', 'funnel', 'kinerja', 'log', 'pantau'].includes(page.id) ? '' : 'none';
   pullTenant();
   const el = $('#page');
   const my = ++seq;
@@ -316,6 +324,64 @@ async function route() {
   } catch (e) {
     el.innerHTML = `<div class="card"><b>Gagal memuat halaman</b><p class="muted">${esc(e.message)}</p></div>`;
   }
+}
+
+// ------------------------------------------------------------------ PANEL SUPER ADMIN (tanpa menu bisnis)
+function modeSA() { return /^#\/sa(\/|$)/.test(location.hash); }
+const SA_MENU = [
+  { id: 'ringkasan', label: 'Ringkasan', icon: 'home' },
+  { id: 'bisnis', label: 'Daftar Bisnis', icon: 'store' },
+  { id: 'pengguna', label: 'Pengguna', icon: 'users' },
+  { id: 'tagihan', label: 'Tagihan', icon: 'file' },
+  { id: 'harga', label: 'Harga Pro', icon: 'tag' },
+  { id: 'bayar', label: 'Pembayaran Mayar', icon: 'card' },
+  { id: 'bot', label: 'Bot Telegram', icon: 'send' },
+  { id: 'umum', label: 'Pengaturan Umum', icon: 'gear' },
+];
+function renderSA() {
+  const initial = (state.user?.email || '?').trim()[0].toUpperCase();
+  root.innerHTML = `<div class="shell sa">
+    <aside class="side" id="side">
+      <div class="side-brand">
+        <div class="brand-frame">${logo(LOGO_LIGHT, 'brand-logo')}<span class="brand-app sa">Super Admin</span></div>
+      </div>
+      <nav class="side-nav">${SA_MENU.map((m) => `<a href="#/sa/${m.id}" data-page="${m.id}"><i class="nav-ic">${icon(m.icon)}</i><span>${m.label}</span><em class="nav-go">${icon('chev')}</em></a>`).join('')}</nav>
+      <div class="side-foot">
+        <div class="me"><span class="avatar">${esc(initial)}</span><div><b>Super Admin</b><small>${esc(state.user?.email ?? '')}</small>
+          <small class="me-role">v${APP_VERSION}${DEMO ? ' · DEMO' : ''}</small></div></div>
+        ${state.tenants?.length ? `<a class="btn out block" href="#/ringkasan">${icon('store')}Buka aplikasi bisnis</a>` : ''}
+        <button class="btn out block" id="logout">${icon('out')}Keluar</button>
+      </div>
+    </aside>
+    <div class="scrim" id="scrim"></div>
+    <div class="main">
+      <header class="top">
+        <button class="icon-btn only-m" id="menuBtn" aria-label="Menu">${icon('menu')}</button>
+        <div class="top-title"><h1 id="pageTitle"></h1><small>Panel Super Admin · semua pengguna Aventra Leads</small></div>
+      </header>
+      <main id="page" class="page"></main>
+    </div>
+  </div>`;
+  const side = $('#side'), scrim = $('#scrim');
+  const toggle = (open) => { side.classList.toggle('open', open); scrim.classList.toggle('show', open); };
+  $('#menuBtn').onclick = () => toggle(true);
+  scrim.onclick = () => toggle(false);
+  $$('.side-nav a').forEach((a) => a.addEventListener('click', () => toggle(false)));
+  $('#logout').onclick = async () => { await api.signOut(); location.hash = ''; boot(); };
+}
+async function routeSA() {
+  const id = location.hash.replace(/^#\/sa\/?/, '').split('?')[0];
+  const m = SA_MENU.find((x) => x.id === id) || SA_MENU[0];
+  $$('.side-nav a').forEach((a) => a.classList.toggle('active', a.dataset.page === m.id));
+  $('#pageTitle').textContent = m.label;
+  const el = $('#page'); const my = ++seq;
+  el.innerHTML = '<div class="loading">Memuat…</div>';
+  try {
+    const mod = await import('./pages/superadmin.js');
+    if (my !== seq) return;
+    el.innerHTML = '';
+    await mod.render(el, { state, sub: m.id });
+  } catch (e) { el.innerHTML = `<div class="card"><b>Gagal memuat halaman</b><p class="muted">${esc(e.message)}</p></div>`; }
 }
 
 window.addEventListener('hashchange', route);
