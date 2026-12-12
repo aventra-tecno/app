@@ -21,6 +21,7 @@ const PAGES = [
   { id: 'kinerja', label: 'Kinerja CS', icon: 'award', grup: 'wa', load: () => import('./pages/kinerja.js'), admin: true },
   { id: 'tim', label: 'Tim & Akses', icon: 'team', grup: 'atur', load: () => import('./pages/tim.js'), admin: true },
   { id: 'pengaturan', label: 'Pengaturan', icon: 'gear', grup: 'atur', load: () => import('./pages/pengaturan.js'), admin: true },
+  { id: 'superadmin', label: 'Super Admin', icon: 'shield', load: () => import('./pages/superadmin.js'), sa: true },
 ];
 // kelompok menu samping (bisa dibuka-tutup)
 const GRUP = [
@@ -31,7 +32,7 @@ const GRUP = [
 // default: hanya kelompok berisi menu aktif yang terbuka; kelompok yang dibuka manual diingat
 const grupBuka = () => { try { return new Set(JSON.parse(localStorage.getItem('ld_nav_buka') || '[]')); } catch { return new Set(); } };
 const simpanBuka = (s) => { try { localStorage.setItem('ld_nav_buka', JSON.stringify([...s])); } catch { /* abaikan */ } };
-export const MENU_LIST = PAGES.map(({ id, label, admin, grup }) => ({ id, label, admin: !!admin, grup }));
+export const MENU_LIST = PAGES.filter((p) => !p.sa).map(({ id, label, admin, grup }) => ({ id, label, admin: !!admin, grup }));
 const LOGO_LIGHT = 'img/logo-full-light.png';   // logo putih (untuk sidebar hijau gelap)
 const LOGO_COLOR = 'img/logo-lockup.png';        // logo berwarna (untuk halaman login)
 // logo resmi; bila gagal dimuat, tampilkan teks
@@ -39,6 +40,7 @@ const logo = (src, cls) => `<img class="${cls}" src="${src}" alt="Aventra" onerr
 
 // menu yang boleh dibuka orang ini
 export function allowed(p) {
+  if (p.sa) return !!state.superadmin;
   if (p.admin && state.role === 'cs') return false;
   if (state.role === 'owner' || !Array.isArray(state.menus)) return true;
   return state.menus.includes(p.id);
@@ -62,6 +64,7 @@ async function boot() {
     stopLogin();
     state.user = s.user;
     await api.klaimUndangan();
+    [state.superadmin, state.setting] = await Promise.all([api.isSuperadmin(), api.appSetting()]);
     state.tenants = await api.tenants();
     if (!state.tenants.length) return showOnboarding();
     const saved = localStorage.getItem('ld_tenant');
@@ -105,7 +108,8 @@ function showOnboarding() {
 const link = (p) => `<a href="#/${p.id}" data-page="${p.id}"><i class="nav-ic">${icon(p.icon)}</i><span>${p.label}</span><em class="nav-go">${icon('chev')}</em></a>`;
 function navHtml(pages) {
   const bukaSet = grupBuka();
-  const lepas = pages.filter((p) => !p.grup).map(link).join('');
+  const lepas = pages.filter((p) => !p.grup && !p.sa).map(link).join('');
+  const sa = pages.filter((p) => p.sa).map(link).join('');
   return lepas + GRUP.map((g) => {
     const isi = pages.filter((p) => p.grup === g.id);
     if (!isi.length) return '';
@@ -114,7 +118,7 @@ function navHtml(pages) {
       <button type="button" class="nav-head" aria-expanded="${bukaSet.has(g.id)}"><i class="nav-ic">${icon(g.icon)}</i><span>${g.label}</span><em class="nav-car">${icon('chev')}</em></button>
       <div class="nav-isi"><div>${isi.map(link).join('')}</div></div>
     </div>`;
-  }).join('');
+  }).join('') + (sa ? `<div class="nav-sep"></div>${sa}` : '');
 }
 // status paket di bawah nama (owner/admin)
 function paketHtml() {
@@ -163,6 +167,7 @@ function renderShell() {
           <div class="seg" id="periodSeg">${Object.entries(RANGE_LABEL).map(([k, v]) => `<button data-p="${k}" class="${k === state.period ? 'on' : ''}">${v}</button>`).join('')}<button data-p="custom" class="pickdate ${state.period.startsWith('custom:') ? 'on' : ''}">${icon('calendar')}<span>${esc(customLabel(state.period))}</span></button></div>
         </div>
       </header>
+      ${state.setting?.pengumuman ? `<div class="pengumuman">${icon('bell')}<span>${esc(state.setting.pengumuman)}</span></div>` : ''}
       <main id="page" class="page"></main>
     </div>
   </div>`;
@@ -298,7 +303,7 @@ async function route() {
   });
   $('#pageTitle').textContent = page.label;
   // menu tanpa filter tanggal: sembunyikan pilihan tanggal, kotak sinkron Meta bergeser ke kanan
-  $('#periodSeg').style.display = ['ringkasan', 'leads', 'klik', 'funnel', 'kinerja', 'log', 'pantau'].includes(page.id) ? '' : 'none';
+  $('#periodSeg').style.display = page.sa ? 'none' : ['ringkasan', 'leads', 'klik', 'funnel', 'kinerja', 'log', 'pantau'].includes(page.id) ? '' : 'none';
   pullTenant();
   const el = $('#page');
   const my = ++seq;

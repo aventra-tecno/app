@@ -61,6 +61,7 @@ export const icon = (name) => {
     card: 'M3 6h18v12H3zM3 10h18M7 15h3',
     clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
     tag: 'M3 12V4h8l10 10-8 8zM7.5 7.5h.01',
+    shield: 'M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6zM9 12l2 2 4-4',
   }[name];
   return `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="${p}"/></svg>`;
 };

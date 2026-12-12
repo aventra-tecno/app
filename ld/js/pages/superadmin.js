@@ -1,0 +1,323 @@
+// Aventra Leads · Super Admin (v1.25.0)
+// Pengaturan untuk SEMUA pengguna: pembayaran Mayar, harga Pro, bot Telegram, masa uji coba, pengumuman,
+// plus daftar bisnis, pengguna, dan tagihan. Semua aksi lewat RPC sa_* yang dicek is_superadmin() di database.
+import { api } from '../api.js';
+import { FUNCTIONS_URL } from '../config.js';
+import { esc, num, rp, waktu, modal, toast, icon, copyText, $, $$ } from '../ui.js';
+
+let tab = 'ringkasan';
+const TABS = { ringkasan: 'Ringkasan', bisnis: 'Bisnis', pengguna: 'Pengguna', harga: 'Harga Pro', bayar: 'Pembayaran Mayar', bot: 'Bot Telegram', umum: 'Umum', tagihan: 'Tagihan' };
+const tglPendek = (iso) => (iso ? new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-');
+const sisaHari = (iso) => (iso ? Math.ceil((Date.parse(iso) - Date.now()) / 864e5) : null);
+const lalu = (iso) => {
+  if (!iso) return 'belum pernah';
+  const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  return m < 60 ? `${Math.max(m, 0)} mnt lalu` : m < 1440 ? `${Math.round(m / 60)} jam lalu` : `${Math.round(m / 1440)} hari lalu`;
+};
+
+export async function render(el, ctx) {
+  if (!ctx.state.superadmin) { el.innerHTML = '<div class="card"><b>Khusus super admin</b></div>'; return; }
+  el.innerHTML = `<div class="tabs">${Object.entries(TABS).map(([k, v]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${v}</button>`).join('')}</div><div id="saBody"></div>`;
+  $('.tabs', el).onclick = (e) => {
+    const b = e.target.closest('[data-t]'); if (!b) return;
+    tab = b.dataset.t; $$('.tabs button', el).forEach((x) => x.classList.toggle('on', x === b)); draw();
+  };
+  const body = $('#saBody', el);
+  const draw = async () => {
+    body.innerHTML = '<div class="loading">Memuat…</div>';
+    try { await ({ ringkasan, bisnis, pengguna, harga, bayar, bot, umum, tagihan })[tab](body, ctx); }
+    catch (e) { body.innerHTML = `<div class="note bad"><div>${esc(e.message)}${/function|does not exist|relation/i.test(e.message) ? '. Jalankan update-1.24.sql dulu.' : ''}</div></div>`; }
+  };
+  draw();
+}
+
+// ---------------------------------------------------------------- Ringkasan
+async function ringkasan(el) {
+  const r = await api.sa('sa_ringkasan');
+  const g = r.gateway || {};
+  const hidup = g.last_seen && Date.now() - Date.parse(g.last_seen) < 120000;
+  el.innerHTML = `
+  <div class="kpis">
+    <div class="kpi"><small>Bisnis terdaftar</small><b>${num(r.bisnis)}</b><span>${num(r.pengguna)} akun pengguna</span></div>
+    <div class="kpi"><small>Pro berbayar</small><b>${num(r.pro)}</b><span>${num(r.uji_coba)} uji coba · ${num(r.gratis)} gratis</span></div>
+    <div class="kpi"><small>Pendapatan bulan ini</small><b>${rp(r.pendapatan_bulan)}</b><span>total ${rp(r.pendapatan_total)}</span></div>
+    <div class="kpi"><small>Chat masuk 7 hari</small><b>${num(r.chat_7hari)}</b><span>${num(r.nomor_wa)} nomor WA terhubung</span></div>
+  </div>
+  <div class="card mt">
+    <h3>${icon('pulse')}Gateway WhatsApp</h3>
+    <div class="sa-status">
+      <div><span class="sync-dot ${hidup ? '' : 'err'}"></span><b>${hidup ? 'Online' : 'Offline'}</b><small>versi ${esc(g.versi || '-')} · detak ${lalu(g.last_seen)}</small></div>
+      <div><span class="sync-dot ${g.bot ? '' : 'off'}"></span><b>${g.bot ? '@' + esc(g.bot) : 'Bot Telegram belum aktif'}</b><small>${g.bot ? 'notifikasi Telegram berjalan' : 'isi token di tab Bot Telegram'}</small></div>
+    </div>
+  </div>`;
+}
+
+// ---------------------------------------------------------------- Bisnis
+async function bisnis(el) {
+  const list = await api.sa('sa_bisnis');
+  let q = '', f = '';
+  const status = (b) => {
+    const s = sisaHari(b.plan_until);
+    if (b.aktif !== 'pro') return ['bad', b.plan === 'pro' ? 'Habis' : 'Gratis'];
+    if (b.trial_mulai && !b.dibayar) return ['warn', `Uji coba · ${s} hr`];
+    return ['ok', s == null ? 'Pro ∞' : `Pro · ${s} hr`];
+  };
+  const draw = () => {
+    const rows = list.filter((b) => (!q || `${b.nama} ${b.prefix} ${b.owner_email}`.toLowerCase().includes(q))
+      && (!f || (f === 'pro' && b.aktif === 'pro' && !(b.trial_mulai && !b.dibayar)) || (f === 'uji' && b.aktif === 'pro' && b.trial_mulai && !b.dibayar) || (f === 'free' && b.aktif !== 'pro')));
+    el.innerHTML = `<div class="toolbar">
+      <label class="search grow sa-search">${icon('search')}<input id="saQ" placeholder="Cari nama bisnis, awalan, atau email owner" value="${esc(q)}"></label>
+      <select id="saF" class="mini"><option value="">Semua paket</option><option value="pro" ${f === 'pro' ? 'selected' : ''}>Pro berbayar</option><option value="uji" ${f === 'uji' ? 'selected' : ''}>Uji coba</option><option value="free" ${f === 'free' ? 'selected' : ''}>Gratis / habis</option></select>
+    </div>
+    <div class="card flush"><div class="tbl-wrap"><table class="tbl sa-tbl"><thead><tr><th>Bisnis</th><th>Owner</th><th>Paket</th><th class="r">Tim</th><th class="r">Nomor WA</th><th class="r">Klik 30h</th><th class="r">Chat 30h</th><th class="r">Dibayar</th><th>Daftar</th><th></th></tr></thead>
+      <tbody>${rows.map((b) => { const [c, t] = status(b); return `<tr>
+        <td data-l="Bisnis"><b>${esc(b.nama)}</b><small class="muted block">${esc(b.prefix)}</small></td>
+        <td data-l="Owner">${esc(b.owner_email || '-')}</td>
+        <td data-l="Paket"><span class="badge ${c}">${t}</span>${b.plan_until ? `<small class="muted block">s/d ${tglPendek(b.plan_until)}</small>` : ''}</td>
+        <td class="r" data-l="Tim">${num(b.anggota)}</td>
+        <td class="r" data-l="Nomor WA">${num(b.wa_terhubung)}/${num(b.nomor_wa)}</td>
+        <td class="r" data-l="Klik 30h">${num(b.klik_30)}</td>
+        <td class="r" data-l="Chat 30h">${num(b.chat_30)}</td>
+        <td class="r" data-l="Dibayar">${b.dibayar ? rp(b.dibayar) : '<span class="muted">–</span>'}</td>
+        <td data-l="Daftar">${tglPendek(b.created_at)}</td>
+        <td><button class="btn sm" data-paket="${b.id}">${icon('edit')}Paket</button></td></tr>`; }).join('') || '<tr><td colspan="10" class="empty">Tidak ada bisnis yang cocok.</td></tr>'}</tbody></table></div></div>`;
+    const qi = $('#saQ', el); qi.oninput = () => { q = qi.value.trim().toLowerCase(); const pos = qi.selectionStart; draw(); const n = $('#saQ', el); n.focus(); n.setSelectionRange(pos, pos); };
+    $('#saF', el).onchange = (e) => { f = e.target.value; draw(); };
+    $$('[data-paket]', el).forEach((btn) => (btn.onclick = () => ubahPaket(list.find((b) => b.id === btn.dataset.paket))));
+  };
+  const ubahPaket = (b) => {
+    const dasar = b.plan_until && Date.parse(b.plan_until) > Date.now() ? new Date(b.plan_until) : new Date();
+    const plus = (n) => { const d = new Date(dasar); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+    const m = modal(`Paket · ${b.nama}`, `<form class="form" id="pf">
+      <p class="muted small">Sekarang: <b>${status(b)[1]}</b>${b.plan_until ? ` (sampai ${tglPendek(b.plan_until)})` : ''}. Owner: ${esc(b.owner_email || '-')}</p>
+      <div class="role-pick">
+        <label class="role-opt"><input type="radio" name="plan" value="pro" ${b.plan === 'pro' ? 'checked' : ''}><span><b>Pro</b><small>Semua fitur</small></span></label>
+        <label class="role-opt"><input type="radio" name="plan" value="free" ${b.plan !== 'pro' ? 'checked' : ''}><span><b>Gratis</b><small>Fitur Pro terkunci</small></span></label>
+      </div>
+      <div id="proBox">
+        <div class="field-lbl">Tambah masa aktif dari ${b.plan_until && Date.parse(b.plan_until) > Date.now() ? 'tanggal berakhir' : 'hari ini'}</div>
+        <div class="btn-row">${[[7, '+7 hari'], [30, '+1 bulan'], [90, '+3 bulan'], [365, '+1 tahun']].map(([n, l]) => `<button type="button" class="btn sm" data-plus="${plus(n)}">${l}</button>`).join('')}</div>
+        <label>Aktif sampai<input type="date" name="sampai" value="${b.plan_until ? b.plan_until.slice(0, 10) : plus(30)}"></label>
+        <label class="check"><input type="checkbox" name="selamanya" ${b.plan === 'pro' && !b.plan_until ? 'checked' : ''}><span>Tanpa batas waktu (mis. bisnis sendiri)</span></label>
+      </div>
+      <button class="btn primary block">Simpan</button></form>`);
+    const fm = m.el.querySelector('#pf');
+    const sync = () => { m.el.querySelector('#proBox').hidden = fm.plan.value !== 'pro'; fm.sampai.disabled = fm.selamanya.checked; };
+    fm.onchange = sync; sync();
+    m.el.querySelectorAll('[data-plus]').forEach((x) => (x.onclick = () => { fm.sampai.value = x.dataset.plus; fm.selamanya.checked = false; sync(); }));
+    fm.onsubmit = async (e) => {
+      e.preventDefault();
+      const pro = fm.plan.value === 'pro';
+      const sampai = pro && !fm.selamanya.checked ? new Date(fm.sampai.value + 'T23:59:59+07:00').toISOString() : null;
+      if (pro && !fm.selamanya.checked && !fm.sampai.value) return toast('Isi tanggal aktif sampai', 'err');
+      try {
+        await api.sa('sa_atur_paket', { p_tenant: b.id, p_plan: fm.plan.value, p_sampai: sampai });
+        Object.assign(b, { plan: fm.plan.value, plan_until: sampai, aktif: pro && (!sampai || Date.parse(sampai) > Date.now()) ? 'pro' : 'free' });
+        m.close(); toast('Paket diperbarui'); draw();
+      } catch (err) { toast(err.message, 'err'); }
+    };
+  };
+  draw();
+}
+
+// ---------------------------------------------------------------- Pengguna
+async function pengguna(el) {
+  const list = await api.sa('sa_pengguna');
+  let q = '';
+  const draw = () => {
+    const rows = list.filter((u) => !q || `${u.email} ${u.bisnis.map((b) => b.nama).join(' ')}`.toLowerCase().includes(q));
+    el.innerHTML = `<div class="toolbar"><label class="search grow sa-search">${icon('search')}<input id="saQ" placeholder="Cari email atau nama bisnis" value="${esc(q)}"></label><span class="muted">${num(rows.length)} akun</span></div>
+    <div class="card flush"><div class="tbl-wrap"><table class="tbl sa-tbl"><thead><tr><th>Email</th><th>Bisnis & peran</th><th>Daftar</th><th>Login terakhir</th><th>Status</th></tr></thead>
+      <tbody>${rows.map((u) => `<tr>
+        <td data-l="Email"><b>${esc(u.email)}</b>${u.superadmin ? ' <span class="badge info">super admin</span>' : ''}</td>
+        <td data-l="Bisnis">${u.bisnis.map((b) => `<span class="mchip">${esc(b.nama)} · ${esc(b.role)}</span>`).join(' ') || '<span class="muted">belum punya bisnis</span>'}</td>
+        <td data-l="Daftar">${tglPendek(u.dibuat)}</td>
+        <td data-l="Login terakhir">${lalu(u.login_terakhir)}</td>
+        <td data-l="Status">${u.terkonfirmasi ? '<span class="badge ok">Terkonfirmasi</span>' : `<button class="btn sm" data-konf="${u.id}">${icon('check')}Konfirmasi email</button>`}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Tidak ada akun yang cocok.</td></tr>'}</tbody></table></div></div>`;
+    const qi = $('#saQ', el); qi.oninput = () => { q = qi.value.trim().toLowerCase(); const pos = qi.selectionStart; draw(); const n = $('#saQ', el); n.focus(); n.setSelectionRange(pos, pos); };
+    $$('[data-konf]', el).forEach((b) => (b.onclick = async () => {
+      try { await api.sa('sa_konfirmasi_email', { p_user: b.dataset.konf }); list.find((u) => u.id === b.dataset.konf).terkonfirmasi = true; toast('Email dikonfirmasi, pengguna sudah bisa login'); draw(); } catch (e) { toast(e.message, 'err'); }
+    }));
+  };
+  draw();
+}
+
+// ---------------------------------------------------------------- Harga Pro
+async function harga(el) {
+  const list = await api.sa('sa_paket');
+  el.innerHTML = `<div class="toolbar"><div class="grow muted">Harga yang tampil di tab <b>Langganan</b> semua bisnis.</div><button class="btn primary" id="hAdd">${icon('plus')}Paket baru</button></div>
+  <div class="paket-grid">${list.map((p) => `<div class="paket-card ${p.aktif ? '' : 'off'}" data-k="${esc(p.kode)}">
+    <b>${esc(p.nama)} ${p.aktif ? '' : '<span class="badge">nonaktif</span>'}</b><span class="harga">${rp(p.harga)}</span>
+    <small>${num(p.hari)} hari · ${rp(Math.round(p.harga / Math.max(1, p.hari / 30)))}/bulan</small><small>${esc(p.catatan || '')}</small>
+    <button class="btn sm" data-ubah="${esc(p.kode)}">${icon('edit')}Ubah</button></div>`).join('')}</div>`;
+  const form = (p) => {
+    const baru = !p; p = p || { kode: '', nama: '', harga: 0, hari: 30, catatan: '', urut: list.length + 1, aktif: true };
+    const m = modal(baru ? 'Paket baru' : `Ubah ${p.nama}`, `<form class="form" id="hf">
+      <div class="row2"><label>Kode<input name="kode" required pattern="[a-z0-9_]{2,30}" value="${esc(p.kode)}" ${baru ? '' : 'disabled'} placeholder="pro_6"></label>
+        <label>Nama<input name="nama" required value="${esc(p.nama)}" placeholder="Pro 6 bulan"></label></div>
+      <div class="row2"><label>Harga (Rp)<input name="harga" required inputmode="numeric" value="${p.harga}"></label>
+        <label>Masa aktif (hari)<input name="hari" type="number" min="1" required value="${p.hari}"></label></div>
+      <label>Keterangan singkat<input name="catatan" value="${esc(p.catatan || '')}" placeholder="Hemat ±10%"></label>
+      <div class="row2"><label>Urutan<input name="urut" type="number" value="${p.urut ?? 0}"></label>
+        <label class="check" style="align-self:end"><input type="checkbox" name="aktif" ${p.aktif ? 'checked' : ''}><span>Tampilkan ke pengguna</span></label></div>
+      <p class="muted small">Mengubah harga tidak memengaruhi tagihan yang sudah dibuat.</p>
+      <button class="btn primary block">Simpan</button></form>`);
+    const f = m.el.querySelector('#hf');
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const h = Number(String(f.harga.value).replace(/\D/g, ''));
+      if (h < 1000) return toast('Harga minimal Rp1.000', 'err');
+      try {
+        await api.sa('sa_simpan_paket', { p_kode: (f.kode.value || p.kode).trim(), p_nama: f.nama.value.trim(), p_harga: h, p_hari: Number(f.hari.value), p_catatan: f.catatan.value, p_urut: Number(f.urut.value) || 0, p_aktif: f.aktif.checked });
+        m.close(); toast('Paket disimpan'); harga(el);
+      } catch (err) { toast(err.message, 'err'); }
+    };
+  };
+  $('#hAdd', el).onclick = () => form(null);
+  $$('[data-ubah]', el).forEach((b) => (b.onclick = () => form(list.find((p) => p.kode === b.dataset.ubah))));
+}
+
+// ---------------------------------------------------------------- Pembayaran Mayar
+async function bayar(el) {
+  const [rah, set] = await Promise.all([api.sa('sa_status_rahasia'), api.appSetting()]);
+  const R = Object.fromEntries(rah.map((r) => [r.kunci, r]));
+  const mode = set.mayar_mode || 'production';
+  const urlDasar = `${FUNCTIONS_URL}/langganan?token=`;
+  const st = (r) => (r?.terisi ? `<span class="badge ok">Terisi ${esc(r.akhir || '')}</span> <small class="muted">${lalu(r.updated_at)}</small>` : '<span class="badge bad">Belum diisi</span>');
+  el.innerHTML = `<div class="grid2 g-top">
+    <form class="card form" id="mk">
+      <h3>${icon('card')}Kunci API Mayar</h3>
+      <p class="muted small">Dari dashboard Mayar › <b>Integration › API Key</b>. Kunci disimpan di database dan tidak pernah tampil lagi di aplikasi (hanya 4 huruf terakhir).</p>
+      <div>${st(R.mayar_api_key)}</div>
+      <label>Mode
+        <select name="mode"><option value="production" ${mode === 'production' ? 'selected' : ''}>Production (web.mayar.id · uang asli)</option><option value="sandbox" ${mode === 'sandbox' ? 'selected' : ''}>Sandbox (web.mayar.io · uji coba)</option></select></label>
+      <label>Kunci API baru<input name="key" type="password" autocomplete="off" placeholder="${R.mayar_api_key?.terisi ? 'kosongkan bila tidak diganti' : 'tempel kunci API Mayar'}"></label>
+      <small class="muted">Kunci sandbox hanya berlaku di mode Sandbox, dan sebaliknya. Kalau tidak cocok, pembayaran gagal dengan pesan "401".</small>
+      <button class="btn primary">Simpan</button>
+    </form>
+    <div class="card form">
+      <h3>${icon('send')}Webhook Mayar</h3>
+      <p class="muted small">Supaya Pro aktif otomatis setelah pelanggan bayar. Status pembayaran tetap dicek ulang ke Mayar, jadi webhook palsu tidak bisa mengaktifkan Pro.</p>
+      <div>${st(R.mayar_webhook_token)}</div>
+      <div id="whBox">${R.mayar_webhook_token?.terisi ? `<p class="muted small">Alamat webhook sudah dibuat. Alamat lengkap hanya tampil sekali saat dibuat. Lupa atau mau ganti? Buat ulang, lalu tempel alamat barunya di Mayar.</p>` : ''}</div>
+      <button class="btn ${R.mayar_webhook_token?.terisi ? '' : 'primary'}" id="whBuat">${icon('sync')}${R.mayar_webhook_token?.terisi ? 'Buat ulang alamat webhook' : 'Buat alamat webhook'}</button>
+      <ol class="small sa-ol">
+        <li>Buka dashboard Mayar (${mode === 'sandbox' ? 'web.mayar.io' : 'web.mayar.id'}) › <b>Integration › Webhook</b>.</li>
+        <li>Tempel alamat webhook dari tombol di atas, pilih event <b>payment.received</b>, simpan.</li>
+        <li>Pastikan Edge Function <b>langganan</b> sudah di-deploy dengan <b>Verify JWT OFF</b>.</li>
+      </ol>
+    </div>
+  </div>`;
+  $('#mk', el).onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await api.sa('sa_simpan_setting', { p_kunci: 'mayar_mode', p_nilai: f.mode.value });
+      if (f.key.value.trim()) await api.sa('sa_simpan_rahasia', { p_kunci: 'mayar_api_key', p_nilai: f.key.value.trim() });
+      toast('Pengaturan Mayar disimpan'); bayar(el);
+    } catch (err) { toast(err.message, 'err'); }
+  };
+  $('#whBuat', el).onclick = async () => {
+    if (R.mayar_webhook_token?.terisi && !confirm('Buat alamat baru? Alamat lama di Mayar langsung tidak berlaku, jadi harus diganti di Mayar juga.')) return;
+    try {
+      const t = await api.sa('sa_buat_token_webhook');
+      const url = urlDasar + t;
+      $('#whBox', el).innerHTML = `<div class="note warn"><div><b>Salin sekarang.</b> Alamat ini hanya tampil sekali.</div></div>
+        <div class="codebox"><pre>${esc(url)}</pre><button class="btn sm" id="whSalin">${icon('copy')}Salin</button></div>`;
+      $('#whSalin', el).onclick = () => copyText(url);
+      $('#whBuat', el).remove();
+    } catch (err) { toast(err.message, 'err'); }
+  };
+}
+
+// ---------------------------------------------------------------- Bot Telegram
+async function bot(el) {
+  const [rah, ring] = await Promise.all([api.sa('sa_status_rahasia'), api.sa('sa_ringkasan')]);
+  const R = rah.find((r) => r.kunci === 'telegram_bot_token');
+  const g = ring.gateway || {};
+  el.innerHTML = `<div class="grid2 g-top">
+    <form class="card form" id="bf">
+      <h3>${icon('send')}Bot Telegram untuk notifikasi</h3>
+      <p class="muted small">Satu bot dipakai semua bisnis. Gateway membaca token ini tiap 1 menit, jadi tidak perlu restart.</p>
+      <div>${R?.terisi ? `<span class="badge ok">Token terisi ${esc(R.akhir || '')}</span>` : '<span class="badge bad">Token belum diisi</span>'}
+        ${g.bot ? ` · aktif sebagai <a href="https://t.me/${esc(g.bot)}" target="_blank" rel="noopener"><b>@${esc(g.bot)}</b></a>` : R?.terisi ? ' · <span class="muted">menunggu gateway (maks. 1 menit; pastikan gateway v1.5.1)</span>' : ''}</div>
+      <label>Token bot baru<input name="token" type="password" autocomplete="off" placeholder="123456789:AA…"></label>
+      <div class="btn-row"><button class="btn primary">Simpan token</button>${R?.terisi ? '<button type="button" class="btn danger-ghost" id="bHapus">Hapus token</button>' : ''}</div>
+    </form>
+    <div class="card help">
+      <h3>Cara membuat bot</h3>
+      <ol>
+        <li>Di Telegram, buka <b>@BotFather</b> → kirim <code>/newbot</code>.</li>
+        <li>Beri nama (mis. <i>Aventra Notifikasi</i>) dan username berakhiran <code>bot</code>.</li>
+        <li>Salin token yang diberikan, tempel di kiri, lalu simpan.</li>
+        <li>Opsional: <code>/setuserpic</code> untuk logo dan <code>/setdescription</code> untuk keterangan bot.</li>
+      </ol>
+      <p class="muted small">Setelah aktif, setiap owner menghubungkan Telegram-nya sendiri dari Pengaturan › Notifikasi.</p>
+    </div>
+  </div>`;
+  $('#bf', el).onsubmit = async (e) => {
+    e.preventDefault();
+    const v = e.target.token.value.trim();
+    if (!/^\d{5,}:[\w-]{20,}$/.test(v)) return toast('Format token tidak sesuai (contoh 123456789:AAE…)', 'err');
+    try { await api.sa('sa_simpan_rahasia', { p_kunci: 'telegram_bot_token', p_nilai: v }); toast('Token disimpan. Bot aktif dalam ±1 menit.'); bot(el); } catch (err) { toast(err.message, 'err'); }
+  };
+  const h = $('#bHapus', el);
+  if (h) h.onclick = async () => { if (!confirm('Hapus token? Notifikasi Telegram semua bisnis berhenti.')) return; try { await api.sa('sa_simpan_rahasia', { p_kunci: 'telegram_bot_token', p_nilai: '' }); bot(el); } catch (err) { toast(err.message, 'err'); } };
+}
+
+// ---------------------------------------------------------------- Umum
+async function umum(el, ctx) {
+  const [set, admin] = await Promise.all([api.appSetting(), api.sa('sa_daftar_superadmin')]);
+  const nd = { pantau: true, putus: true, lambat_menit: 0, ...(set.notif_default || {}) };
+  el.innerHTML = `<div class="grid2 g-top">
+    <form class="card form" id="uf">
+      <h3>${icon('gear')}Pengaturan semua bisnis</h3>
+      <label>Masa uji coba Pro untuk bisnis baru<span class="inline-num"><input name="trial" type="number" min="0" max="90" value="${esc(set.trial_hari ?? 14)}"> hari</span></label>
+      <small class="muted">0 = tanpa uji coba. Satu pemilik hanya dapat uji coba sekali.</small>
+      <label>Alamat aplikasi (kembali setelah bayar)<input name="app" value="${esc(set.app_url || 'https://app.aventra.id/app/ld/')}"></label>
+      <div class="field-lbl">Notifikasi bawaan bisnis baru</div>
+      <label class="check"><input type="checkbox" name="putus" ${nd.putus ? 'checked' : ''}><span>Nomor WA terputus</span></label>
+      <label class="check"><input type="checkbox" name="pantau" ${nd.pantau ? 'checked' : ''}><span>Temuan Pantau Chat</span></label>
+      <label>Chat belum dibalas<select name="lambat">${[[0, 'Mati'], [15, '15 menit'], [30, '30 menit'], [60, '1 jam']].map(([v, l]) => `<option value="${v}" ${Number(nd.lambat_menit) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label>Pengumuman untuk semua pengguna<textarea name="umum" rows="3" placeholder="mis. Pemeliharaan server Minggu 02.00–03.00 WIB">${esc(set.pengumuman || '')}</textarea></label>
+      <small class="muted">Tampil sebagai bilah kuning di atas setiap halaman. Kosongkan untuk menyembunyikan.</small>
+      <button class="btn primary">Simpan</button>
+    </form>
+    <div class="card form">
+      <h3>${icon('lock')}Super admin</h3>
+      <div class="tg-list">${admin.map((e) => `<div class="tg-row"><div class="grow"><b>${esc(e)}</b>${e === ctx.state.user?.email ? '<small>Anda</small>' : ''}</div>
+        ${e === ctx.state.user?.email ? '' : `<button class="btn sm danger-ghost" data-del="${esc(e)}">${icon('trash')}</button>`}</div>`).join('')}</div>
+      <form class="row2" id="af"><input name="email" type="email" required placeholder="email@contoh.com"><button class="btn">${icon('plus')}Tambah</button></form>
+      <small class="muted">Super admin bisa melihat semua bisnis dan mengubah pengaturan ini. Tambahkan hanya orang yang dipercaya.</small>
+    </div>
+  </div>`;
+  $('#uf', el).onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try {
+      await api.sa('sa_simpan_setting', { p_kunci: 'trial_hari', p_nilai: Math.max(0, Math.min(90, Number(f.trial.value) || 0)) });
+      await api.sa('sa_simpan_setting', { p_kunci: 'app_url', p_nilai: f.app.value.trim() });
+      await api.sa('sa_simpan_setting', { p_kunci: 'notif_default', p_nilai: { putus: f.putus.checked, pantau: f.pantau.checked, lambat_menit: Number(f.lambat.value) } });
+      await api.sa('sa_simpan_setting', { p_kunci: 'pengumuman', p_nilai: f.umum.value.trim() });
+      toast('Tersimpan');
+    } catch (err) { toast(err.message, 'err'); }
+  };
+  $('#af', el).onsubmit = async (e) => {
+    e.preventDefault();
+    try { await api.sa('sa_atur_superadmin', { p_email: e.target.email.value.trim(), p_tambah: true }); umum(el, ctx); } catch (err) { toast(err.message, 'err'); }
+  };
+  $$('[data-del]', el).forEach((b) => (b.onclick = async () => {
+    if (!confirm(`Hapus ${b.dataset.del} dari super admin?`)) return;
+    try { await api.sa('sa_atur_superadmin', { p_email: b.dataset.del, p_tambah: false }); umum(el, ctx); } catch (err) { toast(err.message, 'err'); }
+  }));
+}
+
+// ---------------------------------------------------------------- Tagihan
+async function tagihan(el) {
+  const list = await api.sa('sa_tagihan', { p_limit: 200 });
+  const S = { menunggu: ['warn', 'Menunggu'], lunas: ['ok', 'Lunas'], batal: ['', 'Batal'] };
+  el.innerHTML = `<div class="card flush"><div class="tbl-wrap"><table class="tbl sa-tbl"><thead><tr><th>Tanggal</th><th>Bisnis</th><th>Paket</th><th class="r">Jumlah</th><th>Status</th><th>Lunas</th><th>ID Mayar</th></tr></thead>
+    <tbody>${list.map((g) => `<tr><td data-l="Tanggal">${waktu(g.created_at)}</td><td data-l="Bisnis"><b>${esc(g.bisnis)}</b></td><td data-l="Paket">${esc(g.paket)}</td>
+      <td class="r" data-l="Jumlah">${rp(g.harga)}</td><td data-l="Status"><span class="badge ${S[g.status]?.[0] || ''}">${S[g.status]?.[1] || g.status}</span></td>
+      <td data-l="Lunas">${g.lunas_at ? waktu(g.lunas_at) : '-'}</td><td data-l="ID Mayar"><code class="small">${esc((g.mayar_id || '-').slice(0, 8))}</code></td></tr>`).join('') || '<tr><td colspan="7" class="empty">Belum ada tagihan.</td></tr>'}</tbody></table></div></div>`;
+}

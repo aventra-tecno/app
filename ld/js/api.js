@@ -134,6 +134,10 @@ const real = {
     if (j.error) throw new Error(j.error);
     return j;
   },
+  // ----- super admin (v1.25.0) -----
+  async isSuperadmin() { const c = await client(); try { return !!must(await c.rpc('is_superadmin')); } catch { return false; } },
+  async appSetting() { const c = await client(); try { return Object.fromEntries(must(await c.from('app_setting').select('kunci, nilai')).map((x) => [x.kunci, x.nilai])); } catch { return {}; } },
+  async sa(fn, args = {}) { const c = await client(); return must(await c.rpc(fn, args)); },
   async klaimUndangan() { const c = await client(); try { return must(await c.rpc('klaim_undangan')); } catch { return 0; } },
   async members(tid) { const c = await client(); return must(await c.rpc('daftar_anggota', { p_tenant: tid })); },
   async addMember(tid, email, nama, role, jabatan, menus) { const c = await client(); return must(await c.rpc('tambah_anggota', { p_tenant: tid, p_email: email, p_nama: nama, p_role: role, p_jabatan: jabatan, p_menus: menus })); },
@@ -344,9 +348,30 @@ const D = (() => {
     { user_id: 'u3', email: 'marketing@contoh.id', nama: 'Dimas', role: 'admin', jabatan: 'Marketing', menus: ['ringkasan', 'funnel', 'klik', 'log'], status: 'aktif' },
     { user_id: null, undangan_id: 'i1', email: 'cs.malang@contoh.id', nama: 'Sari', role: 'cs', jabatan: 'CS Malang', menus: ['leads'], wa_ids: ['w2'], status: 'diundang' },
   ];
+  const hari = (n) => new Date(now + n * 864e5).toISOString();
+  const setting = { trial_hari: 14, mayar_mode: 'production', app_url: 'https://app.aventra.id/app/ld/', notif_default: { pantau: true, putus: true, lambat_menit: 0 }, pengumuman: '', bot_ok: true };
+  const sa = {
+    bisnis: [
+      { id: 'b1', nama: 'Mahyra Relaksia', prefix: 'MR', plan: 'pro', plan_until: null, trial_mulai: null, aktif: 'pro', owner_email: 'akhmad.janni13@gmail.com', anggota: 4, nomor_wa: 2, wa_terhubung: 2, klik_30: 612, chat_30: 388, dibayar: 0, created_at: hari(-60) },
+      { id: 'b2', nama: 'KlinKlin', prefix: 'KK', plan: 'pro', plan_until: hari(48), trial_mulai: hari(-30), aktif: 'pro', owner_email: 'divisioperasional@klinklin.co.id', anggota: 12, nomor_wa: 11, wa_terhubung: 6, klik_30: 0, chat_30: 1890, dibayar: 1990000, created_at: hari(-30) },
+      { id: 'b3', nama: 'Cuci Sofa Malang', prefix: 'CS', plan: 'pro', plan_until: hari(9), trial_mulai: hari(-5), aktif: 'pro', owner_email: 'budi.sofa@gmail.com', anggota: 2, nomor_wa: 1, wa_terhubung: 1, klik_30: 140, chat_30: 61, dibayar: 0, created_at: hari(-5) },
+      { id: 'b4', nama: 'Laundry Bersih', prefix: 'LB', plan: 'pro', plan_until: hari(-3), trial_mulai: hari(-17), aktif: 'free', owner_email: 'laundry.bersih@gmail.com', anggota: 1, nomor_wa: 1, wa_terhubung: 0, klik_30: 12, chat_30: 0, dibayar: 0, created_at: hari(-17) },
+    ],
+    pengguna: [
+      { id: 'u1', email: 'akhmad.janni13@gmail.com', dibuat: hari(-60), login_terakhir: hari(0), terkonfirmasi: true, superadmin: true, bisnis: [{ nama: 'Mahyra Relaksia', role: 'owner' }] },
+      { id: 'u2', email: 'divisioperasional@klinklin.co.id', dibuat: hari(-30), login_terakhir: hari(-1), terkonfirmasi: true, superadmin: false, bisnis: [{ nama: 'KlinKlin', role: 'owner' }] },
+      { id: 'u3', email: 'cs.tabanan@klinklin.co.id', dibuat: hari(-20), login_terakhir: hari(-0.2), terkonfirmasi: true, superadmin: false, bisnis: [{ nama: 'KlinKlin', role: 'cs' }] },
+      { id: 'u4', email: 'budi.sofa@gmail.com', dibuat: hari(-5), login_terakhir: hari(-2), terkonfirmasi: true, superadmin: false, bisnis: [{ nama: 'Cuci Sofa Malang', role: 'owner' }] },
+      { id: 'u5', email: 'calon.user@gmail.com', dibuat: hari(-0.3), login_terakhir: null, terkonfirmasi: false, superadmin: false, bisnis: [] },
+    ],
+    rahasia: [{ kunci: 'mayar_api_key', terisi: true, akhir: '…9f2c', updated_at: hari(-2) }, { kunci: 'mayar_webhook_token', terisi: true, akhir: '…a81d', updated_at: hari(-2) }, { kunci: 'telegram_bot_token', terisi: true, akhir: '…kQ0s', updated_at: hari(-1) }],
+    paket: [{ kode: 'pro_1', nama: 'Pro 1 bulan', harga: 199000, hari: 30, catatan: 'Semua fitur Pro untuk 1 bisnis', urut: 1, aktif: true }, { kode: 'pro_3', nama: 'Pro 3 bulan', harga: 549000, hari: 90, catatan: 'Hemat ±8%', urut: 2, aktif: true }, { kode: 'pro_12', nama: 'Pro 12 bulan', harga: 1990000, hari: 365, catatan: 'Hemat ±17%', urut: 3, aktif: true }],
+    tagihan: [{ id: 't1', bisnis: 'KlinKlin', paket: 'Pro 12 bulan', harga: 1990000, hari: 365, status: 'lunas', created_at: hari(-12), lunas_at: hari(-12), mayar_id: 'df65d192' }, { id: 't2', bisnis: 'Cuci Sofa Malang', paket: 'Pro 1 bulan', harga: 199000, hari: 30, status: 'menunggu', created_at: hari(-1), lunas_at: null, mayar_id: 'a8c1e0b2' }],
+    admin: ['akhmad.janni13@gmail.com'],
+  };
   const tg = [{ id: 'tg1', chat_id: '-100123', nama: 'Grup Owner Mahyra', aktif: true, created_at: new Date(now - 2 * 864e5).toISOString() }];
   const tagihan = [{ id: 'g1', paket: 'pro_1', nama_paket: 'Pro 1 bulan', harga: 199000, hari: 30, status: 'lunas', created_at: new Date(now - 20 * 864e5).toISOString(), lunas_at: new Date(now - 20 * 864e5).toISOString() }];
-  return { tenant, wa, clicks, leads, events, keys, insights, team, wa_sessions, tg, tagihan, adsToken: new Date(now - 3 * 864e5).toISOString(), token: new Date(now - 5 * 864e5).toISOString(), session: { user: { email: 'akhmad@contoh.id' } } };
+  return { tenant, wa, clicks, leads, events, keys, insights, team, wa_sessions, tg, tagihan, setting, sa, adsToken: new Date(now - 3 * 864e5).toISOString(), token: new Date(now - 5 * 864e5).toISOString(), session: { user: { email: 'akhmad@contoh.id' } } };
 })();
 const inRange = (iso, f, t) => iso >= f && iso < t;
 const sortDesc = (a) => a.slice().sort((x, y) => (x.created_at < y.created_at ? 1 : -1));
@@ -465,6 +490,29 @@ const demo = {
     await wait();
     if (b.aksi === 'buat') { const g = { id: 'g' + Date.now(), paket: b.paket, nama_paket: b.paket, harga: 199000, hari: 30, status: 'menunggu', link: '#', created_at: new Date().toISOString() }; D.tagihan.unshift(g); return { ok: true, link: null, tagihan_id: g.id }; }
     return { ok: true, status: 'menunggu' };
+  },
+  async isSuperadmin() { return true; },
+  async appSetting() { return { ...D.setting }; },
+  async sa(fn, a = {}) {
+    await wait();
+    const S = D.sa;
+    switch (fn) {
+      case 'sa_ringkasan': return { bisnis: S.bisnis.length, pengguna: S.pengguna.length, pro: 2, uji_coba: 2, gratis: 1, nomor_wa: 9, pendapatan_bulan: 747000, pendapatan_total: 2390000, chat_7hari: 412, gateway: { versi: '1.5.1', bot: D.setting.bot_ok ? 'aventra_notif_bot' : null, last_seen: new Date(Date.now() - 9e3).toISOString() } };
+      case 'sa_bisnis': return S.bisnis.map((b) => ({ ...b }));
+      case 'sa_pengguna': return S.pengguna.map((u) => ({ ...u }));
+      case 'sa_atur_paket': Object.assign(S.bisnis.find((b) => b.id === a.p_tenant), { plan: a.p_plan, plan_until: a.p_plan === 'pro' ? a.p_sampai : null, aktif: a.p_plan }); return null;
+      case 'sa_konfirmasi_email': S.pengguna.find((u) => u.id === a.p_user).terkonfirmasi = true; return null;
+      case 'sa_simpan_setting': D.setting[a.p_kunci] = a.p_nilai; return null;
+      case 'sa_simpan_rahasia': { const r = S.rahasia.find((x) => x.kunci === a.p_kunci); Object.assign(r, a.p_nilai ? { terisi: true, akhir: '…' + a.p_nilai.slice(-4), updated_at: new Date().toISOString() } : { terisi: false, akhir: null }); if (a.p_kunci === 'telegram_bot_token') D.setting.bot_ok = !!a.p_nilai; return null; }
+      case 'sa_status_rahasia': return S.rahasia.map((r) => ({ ...r }));
+      case 'sa_buat_token_webhook': { const t = 'demo' + Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2); Object.assign(S.rahasia[1], { terisi: true, akhir: '…' + t.slice(-4), updated_at: new Date().toISOString() }); return t; }
+      case 'sa_paket': return S.paket.map((p) => ({ ...p }));
+      case 'sa_simpan_paket': { const p = { kode: a.p_kode, nama: a.p_nama, harga: a.p_harga, hari: a.p_hari, catatan: a.p_catatan, urut: a.p_urut, aktif: a.p_aktif }; const i = S.paket.findIndex((x) => x.kode === a.p_kode); if (i >= 0) S.paket[i] = p; else S.paket.push(p); return null; }
+      case 'sa_tagihan': return S.tagihan.slice();
+      case 'sa_daftar_superadmin': return S.admin.slice();
+      case 'sa_atur_superadmin': if (a.p_tambah) S.admin.push(a.p_email); else S.admin = S.admin.filter((e) => e !== a.p_email); return null;
+      default: throw new Error('demo: ' + fn);
+    }
   },
   async klaimUndangan() { return 0; },
   async waSessions() { return D.wa_sessions.map((s) => { if (s.status === 'qr' && Date.now() - s._t > 7000) Object.assign(s, { status: 'terhubung', qr: null, phone: D.wa.find((w) => w.id === s.wa_number_id)?.phone || '6285778082138' }); return { ...s }; }); },

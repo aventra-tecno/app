@@ -957,3 +957,17 @@ tr:hover .pel-edit svg, .pel-edit:focus svg { opacity: 1; }
 .tg.tunggu { background: #FFF4D6; color: #8A5A00; display: inline-flex; align-items: center; gap: 3px; } .tg.tunggu .ic { width: 11px; height: 11px; }
 .tg.tunggu.lama { background: #FDE2E4; color: #B42318; }
 .tg.cab { background: #EEF2F6; color: #334155; }
+/* v1.25.0 — Super Admin */
+.nav-sep { height: 1px; background: rgba(255, 255, 255, .14); margin: 6px 8px; }
+.side-nav a[data-page="superadmin"] .nav-ic { background: rgba(242, 176, 30, .2); color: #F2B01E; }
+.pengumuman { display: flex; align-items: center; gap: 10px; margin: 12px 28px 0; padding: 10px 14px; border-radius: 12px; background: #FFF4D6; color: #7A4F00; font-weight: 600; font-size: 13.5px; border: 1px solid #F7DE9B; }
+.pengumuman .ic { width: 17px; height: 17px; flex: none; }
+@media (max-width: 900px) { .pengumuman { margin: 10px 14px 0; } }
+.sa-status { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.sa-status > div { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: center; padding: 12px; border: 1px solid var(--line, #E3EAE7); border-radius: 12px; }
+.sa-status small { grid-column: 2; color: var(--muted); }
+.sa-tbl td small.block { display: block; }
+.sa-ol { margin: 4px 0 0; padding-left: 18px; color: var(--muted); display: grid; gap: 4px; }
+.paket-card.off { opacity: .55; }
+.paket-card .btn { justify-self: start; margin-top: 4px; }
+.sa-search { max-width: 520px; } select.mini#saF { width: 170px; height: 38px; }
