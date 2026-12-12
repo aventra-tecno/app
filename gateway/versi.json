@@ -1,0 +1,12 @@
+{
+ "versi": "1.6.0",
+ "files": {
+  "index.js": "29c8a1a499cf559ddb98080c8d747e704938f7dc6d8ea4564126527dcf1c117a",
+  "proses.js": "53fa9249b01b1e33d7355cb577c46b53e120c65a5adf407cfaa05ad1f75b1a85",
+  "telegram.js": "77d6a92412da93458117165784d79532ce6ce6996d048d9c6a52bc36b324bcb6",
+  "updater.js": "f2b009e7fec06bc72d327a357928efd2a0c7c2b03685ebf62ce4cb8a9fbb2e89",
+  "package.json": "a714f743cf0eca14b33f58db6c8d63a1d13b8844b42983d050a089449b9fa4b5",
+  "start-linux.sh": "a9b3789a84acaea838df37a00e48d49561020934ce27f60571f37beb7a3487fd",
+  "test-proses.js": "e1b83456f2723c68d2c95bf68ffe263158342fb64d075722b7687ec377f8ceb5"
+ }
+}

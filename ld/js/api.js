@@ -510,6 +510,7 @@ const demo = {
       case 'sa_simpan_paket': { const p = { kode: a.p_kode, nama: a.p_nama, harga: a.p_harga, hari: a.p_hari, catatan: a.p_catatan, urut: a.p_urut, aktif: a.p_aktif }; const i = S.paket.findIndex((x) => x.kode === a.p_kode); if (i >= 0) S.paket[i] = p; else S.paket.push(p); return null; }
       case 'sa_tagihan': return S.tagihan.slice();
       case 'sa_daftar_superadmin': return S.admin.slice();
+      case 'sa_minta_update_gateway': return null;
       case 'sa_atur_superadmin': if (a.p_tambah) S.admin.push(a.p_email); else S.admin = S.admin.filter((e) => e !== a.p_email); return null;
       default: throw new Error('demo: ' + fn);
     }

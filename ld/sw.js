@@ -1,5 +1,5 @@
 // Aventra Leads · service worker (network-first, cadangan cache saat offline)
-const VERSION = 'ld-1.25.0';
+const VERSION = 'ld-1.25.1';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/api.js', 'js/ui.js', 'js/config.js',
   'js/pages/ringkasan.js', 'js/pages/funnel.js', 'js/pages/leads.js', 'js/pages/klik.js', 'js/pages/log.js', 'js/pages/pengaturan.js', 'js/pages/tim.js', 'js/pages/kinerja.js', 'js/pages/inbox.js', 'js/pages/pantau.js', 'js/pages/datachat.js', 'js/pages/superadmin.js', 'js/login.js'];
 

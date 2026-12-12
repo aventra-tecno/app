@@ -33,7 +33,7 @@ export async function render(el, ctx) {
 
 // ---------------------------------------------------------------- Ringkasan
 async function ringkasan(el) {
-  const r = await api.sa('sa_ringkasan');
+  const [r, rilis] = await Promise.all([api.sa('sa_ringkasan'), fetch('../gateway/versi.json?t=' + Date.now()).then((x) => (x.ok ? x.json() : null)).catch(() => null)]);
   const g = r.gateway || {};
   const hidup = g.last_seen && Date.now() - Date.parse(g.last_seen) < 120000;
   el.innerHTML = `
@@ -47,9 +47,18 @@ async function ringkasan(el) {
     <h3>${icon('pulse')}Gateway WhatsApp</h3>
     <div class="sa-status">
       <div><span class="sync-dot ${hidup ? '' : 'err'}"></span><b>${hidup ? 'Online' : 'Offline'}</b><small>versi ${esc(g.versi || '-')} · detak ${lalu(g.last_seen)}</small></div>
+      <div><span class="sync-dot ${!rilis || !g.versi || g.versi === rilis.versi ? '' : 'off'}"></span><b>${!rilis ? 'Versi terbaru tidak terbaca' : g.versi === rilis.versi ? 'Sudah versi terbaru' : `Versi baru v${esc(rilis.versi)} tersedia`}</b>
+        <small>${rilis && g.versi !== rilis.versi ? 'gateway mengupdate sendiri dalam ≤ 30 menit, atau klik tombol di bawah' : 'gateway memeriksa update tiap 30 menit'}</small></div>
       <div><span class="sync-dot ${g.bot ? '' : 'off'}"></span><b>${g.bot ? '@' + esc(g.bot) : 'Bot Telegram belum aktif'}</b><small>${g.bot ? 'notifikasi Telegram berjalan' : 'isi token di tab Bot Telegram'}</small></div>
     </div>
+    <div class="btn-row mt"><button class="btn" id="gwUp">${icon('download')}Update gateway sekarang</button>
+      <small class="muted">Gateway mengunduh versi terbaru dari app.aventra.id, lalu menyala ulang sendiri (±10 detik, chat yang masuk selama itu tetap terbaca setelah menyala).</small></div>
+    ${g.minta_update ? `<small class="muted">Permintaan update terakhir: ${lalu(g.minta_update)}</small>` : ''}
   </div>`;
+  $('#gwUp', el).onclick = async () => {
+    try { await api.sa('sa_minta_update_gateway'); toast('Permintaan dikirim. Gateway memeriksa dalam ±30 detik.'); }
+    catch (e) { toast(/function|does not exist/i.test(e.message) ? 'Jalankan update-1.25.sql dulu' : e.message, 'err'); }
+  };
 }
 
 // ---------------------------------------------------------------- Bisnis
