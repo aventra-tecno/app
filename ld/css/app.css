@@ -1086,3 +1086,7 @@ html.no-scroll, html.no-scroll body { overflow: hidden; }
 @media (min-width: 901px) { .sheet-wrap { align-items: center; } .sheet { border-radius: 20px; transform: translateY(20px); opacity: 0; transition: .2s; } .sheet-wrap.show .sheet { opacity: 1; } .sheet-grip { display: none; } }
 .bell-panel[hidden], .bell-n[hidden] { display: none !important; }
 @media (max-width: 900px) { .inbox { height: calc(100dvh - 172px - env(safe-area-inset-bottom)); min-height: 420px; } }
+.sa-copies { display: grid; gap: 6px; margin: 8px 0; }
+.sa-copy { display: grid; grid-template-columns: 150px 1fr auto; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line, #E3EAE7); border-radius: 10px; background: #F8FAF9; }
+.sa-copy small { color: var(--muted); } .sa-copy code { overflow-wrap: anywhere; font-size: 13px; }
+@media (max-width: 600px) { .sa-copy { grid-template-columns: 1fr auto; } .sa-copy small { grid-column: 1 / -1; } }

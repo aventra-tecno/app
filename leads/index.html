@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aventra Leads — Tahu iklan mana yang benar-benar closing di WhatsApp</title>
+<meta name="description" content="Aventra Leads membaca chat WhatsApp CS, menandai chat dari iklan, menghitung closing, dan mengirim Lead & Purchase ke Meta otomatis. Coba gratis.">
+<meta name="theme-color" content="#075E54">
+<meta property="og:title" content="Aventra Leads — iklan Meta yang benar-benar closing">
+<meta property="og:description" content="Lacak chat WhatsApp dari iklan sampai closing, kirim Purchase ke Meta otomatis. Coba gratis.">
+<meta property="og:type" content="website">
+<link rel="icon" href="../ld/img/favicon.ico">
+<style>
+:root { --hijau: #25D366; --tua: #075E54; --teal: #128C7E; --navy: #0E1B2C; --teks: #1B2A26; --abu: #5F6F6A; --garis: #E3EAE7; --latar: #F4F8F6; }
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; color: var(--teks); background: #fff; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+a { color: inherit; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 15px 24px; border-radius: 14px; font-weight: 700; font-size: 16px; text-decoration: none; border: 0; cursor: pointer; transition: transform .15s, box-shadow .15s; }
+.btn:active { transform: scale(.98); }
+.btn-utama { background: var(--hijau); color: #053A2B; box-shadow: 0 10px 26px rgba(37, 211, 102, .35); }
+.btn-utama:hover { box-shadow: 0 14px 32px rgba(37, 211, 102, .45); }
+.btn-garis { background: rgba(255, 255, 255, .08); color: #fff; border: 1px solid rgba(255, 255, 255, .28); }
+.btn svg { width: 18px; height: 18px; }
+
+/* header */
+.nav { position: sticky; top: 0; z-index: 20; background: rgba(7, 46, 40, .92); backdrop-filter: blur(10px); }
+.nav .wrap { display: flex; align-items: center; height: 62px; gap: 14px; }
+.logo { display: flex; align-items: center; gap: 8px; color: #fff; text-decoration: none; font-weight: 800; letter-spacing: -.01em; font-size: 19px; }
+.logo b { font-size: 11px; letter-spacing: .1em; background: var(--hijau); color: #053A2B; padding: 3px 8px; border-radius: 999px; }
+.nav nav { margin-left: auto; display: flex; gap: 22px; }
+.nav nav a { color: rgba(255, 255, 255, .8); text-decoration: none; font-size: 14.5px; font-weight: 600; }
+.nav .btn { padding: 10px 16px; font-size: 14px; margin-left: 14px; }
+.nav .masuk { color: #fff; text-decoration: none; font-size: 14.5px; font-weight: 600; margin-left: 6px; }
+
+/* hero */
+.hero { position: relative; overflow: hidden; background: radial-gradient(1200px 500px at 80% -10%, rgba(37, 211, 102, .25), transparent 60%), linear-gradient(160deg, #0B3D35 0%, #072A25 55%, #061F1C 100%); color: #fff; padding: 56px 0 72px; }
+.hero::after { content: ""; position: absolute; right: -160px; bottom: -200px; width: 520px; height: 520px; border-radius: 50%; background: rgba(255, 255, 255, .035); }
+.hero .wrap { display: grid; grid-template-columns: 1.08fr .92fr; gap: 48px; align-items: center; position: relative; z-index: 1; }
+.chip { display: inline-flex; align-items: center; gap: 8px; padding: 7px 13px; border-radius: 999px; background: rgba(37, 211, 102, .14); border: 1px solid rgba(37, 211, 102, .35); color: #9CF5C0; font-size: 13px; font-weight: 700; }
+.chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--hijau); box-shadow: 0 0 0 4px rgba(37, 211, 102, .25); }
+h1 { font-size: 46px; line-height: 1.12; letter-spacing: -.025em; margin: 18px 0 16px; }
+h1 em { font-style: normal; color: var(--hijau); }
+.lead { font-size: 18px; color: rgba(255, 255, 255, .82); max-width: 560px; margin: 0 0 26px; }
+.aksi { display: flex; flex-wrap: wrap; gap: 12px; }
+.jaminan { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 20px; font-size: 14px; color: rgba(255, 255, 255, .78); }
+.jaminan span { display: inline-flex; align-items: center; gap: 6px; } .jaminan svg { width: 16px; height: 16px; color: var(--hijau); }
+
+/* mockup HP */
+.hp { justify-self: center; width: 320px; border-radius: 38px; padding: 12px; background: linear-gradient(145deg, #1D2B28, #0A1412); box-shadow: 0 40px 80px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .08); position: relative; }
+.layar { border-radius: 28px; overflow: hidden; background: #F4F8F6; color: var(--teks); }
+.layar-top { background: linear-gradient(120deg, #128C7E, #075E54); color: #fff; padding: 16px 16px 14px; }
+.layar-top small { opacity: .8; font-size: 11px; } .layar-top b { display: block; font-size: 15px; }
+.kpi-mini { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-top: 12px; }
+.kpi-mini div { background: rgba(255, 255, 255, .14); border-radius: 10px; padding: 7px 8px; } .kpi-mini small { display: block; font-size: 9.5px; opacity: .85; } .kpi-mini b { font-size: 15px; }
+.chat { display: flex; gap: 10px; padding: 11px 14px; background: #fff; border-bottom: 1px solid #EEF2F0; align-items: flex-start; }
+.av { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #fff; flex: none; }
+.chat .isi { flex: 1; min-width: 0; } .chat b { font-size: 13px; } .chat p { margin: 1px 0 5px; font-size: 12px; color: var(--abu); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tg { display: inline-block; font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 6px; margin-right: 4px; }
+.tg.iklan { background: #E3EEFF; color: #1D4ED8; } .tg.closing { background: #0E7C3A; color: #fff; } .tg.lama { background: #EFE9FF; color: #5B3BB5; } .tg.org { background: #E7F6EC; color: #1E6B3A; } .tg.kode { background: #FFF4D6; color: #8A5A00; }
+.meta-toast { position: absolute; left: -46px; bottom: 74px; background: #fff; color: var(--teks); border-radius: 14px; padding: 10px 12px; display: flex; gap: 10px; align-items: center; box-shadow: 0 18px 40px rgba(0, 0, 0, .3); font-size: 12px; animation: naik 3.2s ease-in-out infinite; }
+.meta-toast i { width: 30px; height: 30px; border-radius: 9px; background: #E7F0FF; color: #1877F2; display: grid; place-items: center; font-style: normal; font-weight: 900; }
+.meta-toast small { display: block; color: var(--abu); }
+@keyframes naik { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+
+/* section umum */
+section { padding: 80px 0; }
+.judul { text-align: center; max-width: 720px; margin: 0 auto 44px; }
+.judul small { color: var(--teal); font-weight: 800; letter-spacing: .1em; font-size: 12.5px; text-transform: uppercase; }
+.judul h2 { font-size: 34px; line-height: 1.2; letter-spacing: -.02em; margin: 10px 0 12px; }
+.judul p { color: var(--abu); font-size: 17px; margin: 0; }
+.abu { background: var(--latar); }
+
+/* masalah */
+.tiga { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.kartu { background: #fff; border: 1px solid var(--garis); border-radius: 20px; padding: 24px; }
+.kartu .ik { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; margin-bottom: 14px; }
+.kartu .ik svg { width: 23px; height: 23px; }
+.kartu h3 { font-size: 18px; margin: 0 0 8px; letter-spacing: -.01em; }
+.kartu p { margin: 0; color: var(--abu); font-size: 15px; }
+.merah { background: #FDE8E8; color: #C62828; } .kuning { background: #FFF4D6; color: #A86A00; } .biru { background: #E3EEFF; color: #1D4ED8; } .hijau { background: #E3F7EA; color: #0E7C3A; } .ungu { background: #EFE9FF; color: #5B3BB5; } .teal { background: #DDF3EF; color: #0B6B5E; }
+
+/* langkah */
+.langkah { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; counter-reset: l; }
+.langkah .kartu { position: relative; padding-top: 30px; }
+.langkah .kartu::before { counter-increment: l; content: counter(l); position: absolute; top: -18px; left: 24px; width: 38px; height: 38px; border-radius: 12px; background: var(--tua); color: #fff; font-weight: 800; display: grid; place-items: center; box-shadow: 0 8px 18px rgba(7, 94, 84, .3); }
+.alur { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 30px; font-size: 14px; font-weight: 700; }
+.alur span { padding: 9px 14px; border-radius: 12px; background: #fff; border: 1px solid var(--garis); }
+.alur em { font-style: normal; color: var(--teal); align-self: center; }
+
+/* fitur */
+.fitur { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.fitur .kartu { padding: 20px; display: flex; gap: 14px; align-items: flex-start; }
+.fitur .kartu .ik { margin: 0; flex: none; width: 42px; height: 42px; }
+.fitur h3 { font-size: 16px; margin: 0 0 4px; } .fitur p { font-size: 14px; }
+
+/* bukti angka */
+.pita { background: var(--navy); color: #fff; padding: 46px 0; }
+.pita .wrap { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; text-align: center; }
+.pita b { display: block; font-size: 30px; color: var(--hijau); letter-spacing: -.02em; }
+.pita span { font-size: 14px; color: rgba(255, 255, 255, .75); }
+
+/* harga */
+.harga { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; max-width: 980px; margin: 0 auto; }
+.paket { background: #fff; border: 1px solid var(--garis); border-radius: 22px; padding: 26px; display: flex; flex-direction: column; gap: 10px; position: relative; }
+.paket.unggul { border: 2px solid var(--hijau); box-shadow: 0 20px 50px rgba(37, 211, 102, .18); }
+.paket .pita-kecil { position: absolute; top: -13px; right: 20px; background: var(--hijau); color: #053A2B; font-size: 12px; font-weight: 800; padding: 5px 11px; border-radius: 999px; }
+.paket h3 { margin: 0; font-size: 18px; }
+.paket .rp { font-size: 34px; font-weight: 800; letter-spacing: -.02em; } .paket .rp small { font-size: 14px; color: var(--abu); font-weight: 600; }
+.paket .ket { color: var(--abu); font-size: 14px; min-height: 21px; }
+.paket .btn { margin-top: 6px; }
+.termasuk { max-width: 980px; margin: 26px auto 0; background: #fff; border: 1px solid var(--garis); border-radius: 22px; padding: 24px; }
+.termasuk h3 { margin: 0 0 12px; font-size: 16px; }
+.cek { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 18px; padding: 0; margin: 0; list-style: none; font-size: 14.5px; }
+.cek li { display: flex; gap: 8px; } .cek li::before { content: "✓"; color: var(--teal); font-weight: 900; }
+
+/* faq */
+.faq { max-width: 780px; margin: 0 auto; display: grid; gap: 10px; }
+details { background: #fff; border: 1px solid var(--garis); border-radius: 16px; padding: 4px 20px; }
+summary { cursor: pointer; font-weight: 700; font-size: 16px; padding: 14px 0; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; font-size: 22px; line-height: 1; color: var(--teal); transition: transform .2s; }
+details[open] summary::after { transform: rotate(45deg); }
+details p { margin: 0 0 16px; color: var(--abu); font-size: 15px; }
+
+/* penutup */
+.penutup { background: linear-gradient(140deg, #0B3D35, #061F1C); color: #fff; text-align: center; padding: 76px 0; }
+.penutup h2 { font-size: 34px; letter-spacing: -.02em; margin: 0 0 12px; }
+.penutup p { color: rgba(255, 255, 255, .8); font-size: 17px; margin: 0 auto 26px; max-width: 560px; }
+footer { background: #04100E; color: rgba(255, 255, 255, .6); font-size: 13.5px; padding: 26px 0 calc(26px + env(safe-area-inset-bottom)); }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 22px; justify-content: space-between; }
+footer a { color: rgba(255, 255, 255, .75); text-decoration: none; }
+
+/* tombol tetap di HP */
+.cta-hp { display: none; }
+.wa-mengambang { position: fixed; right: 18px; bottom: 18px; z-index: 30; width: 56px; height: 56px; border-radius: 50%; background: var(--hijau); display: grid; place-items: center; box-shadow: 0 12px 28px rgba(37, 211, 102, .45); }
+.wa-mengambang svg { width: 28px; height: 28px; fill: #fff; }
+
+.muncul { opacity: 0; transform: translateY(18px); transition: opacity .6s, transform .6s; }
+.muncul.on { opacity: 1; transform: none; }
+
+@media (max-width: 960px) {
+  .hero .wrap { grid-template-columns: 1fr; gap: 40px; }
+  .hp { width: 290px; } .meta-toast { left: -18px; }
+  .tiga, .langkah, .fitur { grid-template-columns: 1fr 1fr; }
+  .cek { grid-template-columns: 1fr 1fr; }
+  .pita .wrap { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 640px) {
+  .nav nav, .nav .masuk { display: none; } .nav .btn { margin-left: auto; }
+  .hero { padding: 36px 0 56px; }
+  h1 { font-size: 33px; } .lead { font-size: 16.5px; }
+  .aksi .btn { width: 100%; }
+  section { padding: 58px 0; }
+  .judul h2 { font-size: 27px; } .judul p { font-size: 15.5px; }
+  .tiga, .langkah, .fitur, .cek { grid-template-columns: 1fr; }
+  .langkah { gap: 30px; }
+  .penutup h2 { font-size: 27px; }
+  .cta-hp { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: rgba(255, 255, 255, .96); backdrop-filter: blur(8px); border-top: 1px solid var(--garis); transform: translateY(110%); transition: transform .25s; }
+  .cta-hp.on { transform: none; } .cta-hp .btn { width: 100%; padding: 14px; }
+  .wa-mengambang { bottom: 84px; }
+  footer { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) { .meta-toast { animation: none; } .muncul { opacity: 1; transform: none; transition: none; } html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="#">aventra <b>LEADS</b></a>
+    <nav><a href="#cara">Cara kerja</a><a href="#fitur">Fitur</a><a href="#harga">Harga</a><a href="#faq">FAQ</a></nav>
+    <a class="masuk" href="../ld/">Masuk</a>
+    <a class="btn btn-utama" href="../ld/?daftar=1" data-daftar>Coba gratis</a>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <span class="chip"><i></i>Untuk bisnis yang closing lewat WhatsApp</span>
+      <h1>Iklan ramai chat, tapi <em>yang mana yang benar-benar closing?</em></h1>
+      <p class="lead">Aventra Leads membaca chat WhatsApp CS Anda, menandai chat dari iklan mana, menghitung closing, lalu mengirim <b>Lead</b> & <b>Purchase</b> ke Meta otomatis. Iklan belajar mencari pembeli, bukan sekadar orang yang chat.</p>
+      <div class="aksi">
+        <a class="btn btn-utama" href="../ld/?daftar=1" data-daftar>Coba gratis <span class="hari-uji">14</span> hari
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a class="btn btn-garis" href="#cara">Lihat cara kerja</a>
+      </div>
+      <div class="jaminan">
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Tanpa kartu kredit</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Tinggal scan QR WhatsApp</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Hanya membaca, tidak mengirim pesan</span>
+      </div>
+    </div>
+
+    <div class="hp" aria-hidden="true">
+      <div class="layar">
+        <div class="layar-top"><small>Inbox WA · Hari ini</small><b>Toko Anda</b>
+          <div class="kpi-mini"><div><small>Chat iklan</small><b>48</b></div><div><small>Closing</small><b>13</b></div><div><small>Closing rate</small><b>27%</b></div></div>
+        </div>
+        <div class="chat"><span class="av" style="background:#2563EB">R</span><div class="isi"><b>Rina</b><p>Kak masih ada promo cuci sofa?</p><span class="tg iklan">Iklan · Promo Sofa Reels</span><span class="tg kode">AV-7KQ2</span></div></div>
+        <div class="chat"><span class="av" style="background:#0E7C3A">B</span><div class="isi"><b>Budi Gubeng</b><p>Anda: FORMAT ORDER · Nama · Alamat…</p><span class="tg iklan">Iklan · CTWA Diskon</span><span class="tg closing">✓ Closing</span></div></div>
+        <div class="chat"><span class="av" style="background:#7C5CE0">S</span><div class="isi"><b>Sari 9/12</b><p>Mau order lagi kak seperti biasa</p><span class="tg lama">Cust lama</span></div></div>
+        <div class="chat"><span class="av" style="background:#16A34A">D</span><div class="isi"><b>Dewi</b><p>Halo, alamatnya di mana ya?</p><span class="tg org">Organik</span></div></div>
+      </div>
+      <div class="meta-toast"><i>f</i><div><b>Purchase terkirim ke Meta</b><small>Budi · Rp350.000 · CTWA Diskon</small></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="abu">
+  <div class="wrap">
+    <div class="judul muncul"><small>Masalah yang sering terjadi</small><h2>Uang iklan jalan terus, tapi laporannya cuma "banyak yang chat"</h2>
+      <p>Tanpa data closing per iklan, Anda menebak-nebak iklan mana yang harus diperbesar dan mana yang harus dimatikan.</p></div>
+    <div class="tiga">
+      <div class="kartu muncul"><div class="ik merah"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 2.5 20h19zM12 10v4M12 17h.01"/></svg></div>
+        <h3>Tidak tahu iklan mana yang closing</h3><p>Ads Manager hanya tahu ada yang chat. Siapa yang akhirnya beli, dari iklan apa, tidak tercatat.</p></div>
+      <div class="kartu muncul"><div class="ik kuning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/></svg></div>
+        <h3>Algoritma Meta belajar dari data yang salah</h3><p>Meta mengoptimalkan ke orang yang suka chat, bukan yang membayar. Biaya per closing pelan-pelan naik.</p></div>
+      <div class="kartu muncul"><div class="ik biru"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+        <h3>CS lupa mencatat & lambat membalas</h3><p>Rekap manual di Excel bolong, chat penting terlewat, dan Anda baru tahu setelah pelanggan pergi.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="cara">
+  <div class="wrap">
+    <div class="judul muncul"><small>Cara kerja</small><h2>Tiga langkah, setelah itu berjalan sendiri</h2><p>Tidak perlu mengubah cara kerja CS. Mereka tetap membalas dari HP seperti biasa.</p></div>
+    <div class="langkah">
+      <div class="kartu muncul"><h3>Sambungkan WhatsApp CS</h3><p>Scan QR dari menu Perangkat Tertaut, sama seperti WhatsApp Web. Pasang juga 1 baris kode di landing page bila iklan Anda lewat website.</p></div>
+      <div class="kartu muncul"><h3>Setiap chat ditandai otomatis</h3><p>Dari iklan CTWA, kode promo landing page, pelanggan lama, atau organik, lengkap dengan nama iklan dan campaign-nya.</p></div>
+      <div class="kartu muncul"><h3>Closing terkirim ke Meta</h3><p>Saat CS mengirim format order, closing dihitung. Data Lead & Purchase dikirim lewat Conversions API agar iklan mencari calon pembeli.</p></div>
+    </div>
+    <div class="alur muncul"><span>Iklan Meta</span><em>→</em><span>Klik / chat WhatsApp</span><em>→</em><span>Ditandai otomatis</span><em>→</em><span>Closing</span><em>→</em><span>Purchase ke Meta</span></div>
+  </div>
+</section>
+
+<div class="pita">
+  <div class="wrap">
+    <div class="muncul"><b>Per iklan</b><span>closing & omzet dari setiap iklan, adset, dan campaign</span></div>
+    <div class="muncul"><b>Otomatis</b><span>Lead & Purchase ke Meta tanpa input manual</span></div>
+    <div class="muncul"><b>Real-time</b><span>notifikasi Telegram saat ada masalah</span></div>
+    <div class="muncul"><b>Multi cabang</b><span>banyak nomor WA dalam satu dasbor</span></div>
+  </div>
+</div>
+
+<section id="fitur" class="abu">
+  <div class="wrap">
+    <div class="judul muncul"><small>Fitur</small><h2>Semua yang dibutuhkan owner untuk mengawasi iklan & CS</h2></div>
+    <div class="fitur">
+      <div class="kartu muncul"><div class="ik hijau"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></div><div><h3>Inbox WhatsApp</h3><p>Semua chat CS dalam satu layar, dengan tanda iklan, organik, atau pelanggan lama.</p></div></div>
+      <div class="kartu muncul"><div class="ik biru"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/></svg></div><div><h3>Funnel & target</h3><p>Dari impresi, klik, chat, sampai closing. Langsung terlihat tahap mana yang bocor.</p></div></div>
+      <div class="kartu muncul"><div class="ik teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div><div><h3>Data Chat harian</h3><p>Laporan per hari: cust baru iklan, organik, lama, closing, orderan, dan telepon.</p></div></div>
+      <div class="kartu muncul"><div class="ik merah"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div><div><h3>Pantau Chat</h3><p>Tandai rekening di luar rekening resmi, pesan CS yang dihapus, atau kata yang Anda tentukan.</p></div></div>
+      <div class="kartu muncul"><div class="ik kuning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="6"/><path d="M8.2 13.9 7 22l5-3 5 3-1.2-8.1"/></svg></div><div><h3>Kinerja & kecepatan balas</h3><p>Closing rate, waktu balas, dan chat yang masih menunggu, per CS dan per nomor.</p></div></div>
+      <div class="kartu muncul"><div class="ik ungu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16l-1.5-5h-13zM4 9v11h16V9M9 20v-6h6v6"/></svg></div><div><h3>Multi cabang & akses</h3><p>Banyak nomor WA dalam satu akun. CS hanya melihat chat cabangnya sendiri.</p></div></div>
+      <div class="kartu muncul"><div class="ik biru"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></div><div><h3>Notifikasi Telegram</h3><p>Kabar saat nomor WA terputus, ada temuan Pantau, atau chat belum dibalas terlalu lama.</p></div></div>
+      <div class="kartu muncul"><div class="ik hijau"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></div><div><h3>Conversions API Meta</h3><p>Lead & Purchase dikirim dari server, tetap tercatat walau pelanggan memakai pemblokir iklan.</p></div></div>
+      <div class="kartu muncul"><div class="ik teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9l5 12 1.8-5.2L21 14zM7.2 2.2l.8 2.9M2.2 7.2l2.9.8"/></svg></div><div><h3>Kode promo otomatis</h3><p>Klik tombol WA di landing page diberi kode unik, jadi chat cocok dengan iklan asalnya.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="harga">
+  <div class="wrap">
+    <div class="judul muncul"><small>Harga</small><h2>Mulai gratis <span class="hari-uji">14</span> hari, lanjut bila terbukti</h2><p>Semua fitur Pro terbuka selama masa uji coba. Bayar lewat QRIS, transfer bank, atau e-wallet.</p></div>
+    <div class="harga" id="daftarHarga">
+      <div class="paket"><h3>Pro 1 bulan</h3><div class="rp">Rp199.000</div><div class="ket">Semua fitur Pro untuk 1 bisnis</div><a class="btn btn-utama" href="../ld/?daftar=1" data-daftar>Coba gratis dulu</a></div>
+    </div>
+    <div class="termasuk muncul"><h3>Semua paket Pro sudah termasuk</h3>
+      <ul class="cek"><li>Inbox WhatsApp & penanda iklan</li><li>Leads & closing per iklan</li><li>Lead & Purchase ke Meta (CAPI)</li><li>Data Chat harian</li><li>Pantau Chat</li><li>Kinerja & kecepatan balas CS</li><li>Banyak nomor WA / cabang</li><li>Tim & akses per cabang</li><li>Notifikasi Telegram</li></ul></div>
+  </div>
+</section>
+
+<section id="faq" class="abu">
+  <div class="wrap">
+    <div class="judul muncul"><small>Pertanyaan umum</small><h2>Yang sering ditanyakan</h2></div>
+    <div class="faq">
+      <details><summary>Apakah CS harus ganti cara kerja?</summary><p>Tidak. CS tetap membalas dari HP seperti biasa. Aventra Leads membaca chat lewat fitur Perangkat Tertaut WhatsApp, sama seperti WhatsApp Web, dan tidak mengirim pesan apa pun.</p></details>
+      <details><summary>Iklan saya langsung ke WhatsApp (CTWA), bisa dilacak?</summary><p>Bisa. Chat dari iklan Click-to-WhatsApp dikenali beserta nama iklannya, lalu dihitung sampai closing.</p></details>
+      <details><summary>Iklan saya lewat landing page, bagaimana?</summary><p>Pasang 1 baris kode Aventra di landing page. Setiap klik tombol WhatsApp diberi kode promo unik, sehingga chat yang masuk tercocokkan dengan iklan, adset, dan campaign asalnya. Ada fitur pengecek pemasangan di aplikasi.</p></details>
+      <details><summary>Bagaimana closing dihitung?</summary><p>Anda menentukan kata kunci format order (misalnya "FORMAT ORDER", "Alamat"). Saat CS mengirim pesan berisi kata itu, chat dihitung closing. Closing juga bisa ditandai manual di menu Leads.</p></details>
+      <details><summary>Bisa untuk banyak cabang dan banyak CS?</summary><p>Bisa. Satu akun bisa berisi banyak nomor WA. Setiap CS bisa dibatasi hanya melihat chat cabangnya, dan owner melihat semuanya.</p></details>
+      <details><summary>Apa yang terjadi setelah masa uji coba?</summary><p>Fitur Pro terkunci sampai Anda memilih paket. Data Anda tetap tersimpan, dan tidak ada tagihan otomatis.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="penutup">
+  <div class="wrap">
+    <h2>Berhenti menebak. Lihat iklan mana yang menghasilkan uang.</h2>
+    <p>Daftar dalam 1 menit, sambungkan WhatsApp CS, dan lihat data closing per iklan mulai hari ini.</p>
+    <a class="btn btn-utama" href="../ld/?daftar=1" data-daftar>Coba gratis <span class="hari-uji">14</span> hari</a>
+  </div>
+</section>
+</main>
+
+<footer><div class="wrap"><span>© <span id="thn">2026</span> Aventra · PT. Klinhome Indonesia</span><span><a href="../ld/">Masuk</a> · <a href="../ld/privasi-ekstensi.html">Privasi</a></span></div></footer>
+
+<div class="cta-hp" id="ctaHp"><a class="btn btn-utama" href="../ld/?daftar=1" data-daftar>Coba gratis <span class="hari-uji">14</span> hari</a></div>
+<a class="wa-mengambang" id="waBtn" href="#" target="_blank" rel="noopener" aria-label="Tanya lewat WhatsApp" hidden><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.1-4.7-4.1-4.9-4.3-.1-.2-1.2-1.6-1.2-3s.8-2.2 1-2.5c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg></a>
+
+<script>
+// ------------------------------------------------------------- PENGATURAN (ubah di sini)
+const PIXEL_ID = '';                 // isi ID Meta Pixel untuk iklan Aventra Leads, mis. '123456789012345'
+const WA_NOMOR = '';                 // isi nomor WA untuk tanya-tanya, mis. '6281234567890' (kosong = tombol disembunyikan)
+const WA_PESAN = 'Halo, saya mau tanya tentang Aventra Leads';
+const SUPABASE_URL = 'https://ydpyiwrznodxskpcwfcr.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_UYQMNd2FcKM6teFf_3AVfA_NnyZyJbu';   // kunci publik (aman di browser)
+// ------------------------------------------------------------------------------
+
+document.getElementById('thn').textContent = new Date().getFullYear();
+
+// Meta Pixel (hanya bila PIXEL_ID diisi)
+if (PIXEL_ID) {
+  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+  fbq('init', PIXEL_ID); fbq('track', 'PageView');
+  setTimeout(() => fbq('track', 'ViewContent', { content_name: 'Aventra Leads' }), 8000);
+}
+// tombol daftar: bawa parameter iklan (utm, fbclid) ke halaman daftar + catat Lead di Pixel
+const qs = location.search.replace(/^\?/, '');
+document.querySelectorAll('[data-daftar]').forEach((a) => {
+  if (qs) a.href = '../ld/?daftar=1&' + qs;
+  a.addEventListener('click', () => { try { if (PIXEL_ID) fbq('track', 'Lead', { content_name: 'Daftar Aventra Leads' }); } catch (e) {} });
+});
+// tombol WhatsApp
+if (WA_NOMOR) { const w = document.getElementById('waBtn'); w.href = `https://wa.me/${WA_NOMOR}?text=${encodeURIComponent(WA_PESAN)}`; w.hidden = false;
+  w.addEventListener('click', () => { try { if (PIXEL_ID) fbq('track', 'Contact'); } catch (e) {} }); }
+
+// harga & masa uji coba langsung dari pengaturan Super Admin
+const rp = (n) => 'Rp' + Number(n).toLocaleString('id-ID');
+const ambil = (path) => fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+ambil('app_setting?select=nilai&kunci=eq.trial_hari').then((r) => {
+  const h = Number(r?.[0]?.nilai);
+  if (h > 0) document.querySelectorAll('.hari-uji').forEach((x) => (x.textContent = h));
+});
+ambil('harga_paket?select=kode,nama,harga,hari,catatan,urut&aktif=eq.true&order=urut').then((list) => {
+  if (!Array.isArray(list) || !list.length) return;
+  const perBulan = list.map((p) => p.harga / Math.max(1, p.hari / 30));
+  const termurah = perBulan.indexOf(Math.min(...perBulan));
+  const daftar = document.querySelector('[data-daftar]').getAttribute('href');
+  document.getElementById('daftarHarga').innerHTML = list.map((p, i) => `
+    <div class="paket ${list.length > 1 && i === termurah ? 'unggul' : ''}">${list.length > 1 && i === termurah ? '<span class="pita-kecil">Paling hemat</span>' : ''}
+      <h3>${p.nama.replace(/</g, '&lt;')}</h3>
+      <div class="rp">${rp(p.harga)}</div>
+      <div class="ket">${p.hari >= 60 ? `≈ ${rp(Math.round(perBulan[i] / 1000) * 1000)}/bulan · ` : ''}${(p.catatan || '').replace(/</g, '&lt;')}</div>
+      <a class="btn ${list.length > 1 && i === termurah ? 'btn-utama' : 'btn-utama'}" href="${daftar}" data-daftar>Coba gratis dulu</a>
+    </div>`).join('');
+  document.querySelectorAll('#daftarHarga [data-daftar]').forEach((a) => a.addEventListener('click', () => { try { if (PIXEL_ID) fbq('track', 'Lead'); } catch (e) {} }));
+});
+
+// animasi muncul saat digulir
+const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); } }), { threshold: .12 }) : null;
+document.querySelectorAll('.muncul').forEach((el) => (io ? io.observe(el) : el.classList.add('on')));
+// tombol daftar menempel di bawah layar HP setelah lewat hero
+const cta = document.getElementById('ctaHp'), hero = document.querySelector('.hero');
+addEventListener('scroll', () => cta.classList.toggle('on', hero.getBoundingClientRect().bottom < 0), { passive: true });
+</script>
+</body>
+</html>

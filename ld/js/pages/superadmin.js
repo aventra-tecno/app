@@ -16,7 +16,7 @@ const lalu = (iso) => {
 // dipanggil dari panel super admin (app.js · routeSA) dengan sub = bagian yang dibuka
 export async function render(el, ctx) {
   if (!ctx.state.superadmin) { el.innerHTML = '<div class="card"><b>Khusus super admin</b></div>'; return; }
-  const fn = { ringkasan, bisnis, pengguna, harga, bayar, bot, umum, tagihan }[ctx.sub] || ringkasan;
+  const fn = { ringkasan, bisnis, pengguna, harga, bayar, bot, email, umum, tagihan }[ctx.sub] || ringkasan;
   el.innerHTML = '<div class="loading">Memuat…</div>';
   try { await fn(el, ctx); }
   catch (e) { el.innerHTML = `<div class="note bad"><div>${esc(e.message)}${/function|does not exist|relation/i.test(e.message) ? '. Jalankan update SQL terbaru dulu.' : ''}</div></div>`; }
@@ -329,6 +329,82 @@ async function telegramSA(box, botName, daftar, cfg) {
     e.preventDefault();
     const f = e.target; cfg = Object.fromEntries(SA_JENIS.map(([k]) => [k, f[k].checked]));
     try { await api.sa('sa_simpan_setting', { p_kunci: 'sa_notif', p_nilai: cfg }); toast('Tersimpan'); } catch (err) { toast(err.message, 'err'); }
+  };
+}
+
+// ---------------------------------------------------------------- Email (Gmail SMTP)
+const TPL_RESET = `<h2>Buat password baru</h2>
+<p>Halo, ada permintaan membuat password baru untuk akun Aventra Leads Anda.</p>
+<p><a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#25D366;color:#063B2C;font-weight:bold;padding:12px 22px;border-radius:12px;text-decoration:none">Buat password baru</a></p>
+<p>Abaikan email ini kalau Anda tidak memintanya. Link berlaku 1 jam.</p>`;
+const TPL_DAFTAR = `<h2>Konfirmasi email Anda</h2>
+<p>Terima kasih sudah mendaftar di Aventra Leads. Klik tombol di bawah untuk mengaktifkan akun.</p>
+<p><a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#25D366;color:#063B2C;font-weight:bold;padding:12px 22px;border-radius:12px;text-decoration:none">Aktifkan akun</a></p>`;
+async function email(el, ctx) {
+  const [rah, set] = await Promise.all([api.sa('sa_status_rahasia'), api.appSetting()]);
+  const R = Object.fromEntries(rah.map((r) => [r.kunci, r]));
+  if (!('smtp_user' in R)) { el.innerHTML = '<div class="note warn"><div>Jalankan <b>update-1.28.sql</b> dulu.</div></div>'; return; }
+  const cfg = { nama: 'Aventra Leads', tagihan: true, lunas: true, salin_admin: true, ...(set.email_cfg || {}) };
+  const salin = (label, v) => `<div class="sa-copy"><small>${label}</small><code>${esc(v)}</code><button type="button" class="btn sm" data-copy="${esc(v)}">${icon('copy')}</button></div>`;
+  el.innerHTML = `<div class="grid2 g-top">
+    <form class="card form" id="ef">
+      <h3>${icon('mail')}Gmail pengirim</h3>
+      <p class="muted small">Dipakai untuk email <b>tagihan</b> dan <b>bukti bayar</b> ke pemilik bisnis. Batas Gmail biasa ±500 email/hari.</p>
+      <label>Alamat Gmail<input name="user" type="email" value="${esc(R.smtp_user?.akhir || '')}" placeholder="aventra.leads@gmail.com"></label>
+      <label>Sandi aplikasi (App Password) ${R.smtp_pass?.terisi ? `<span class="badge ok">Terisi ${esc(R.smtp_pass.akhir || '')}</span>` : '<span class="badge bad">Belum diisi</span>'}
+        <input name="pass" type="password" autocomplete="off" placeholder="${R.smtp_pass?.terisi ? 'kosongkan bila tidak diganti' : '16 huruf, mis. abcd efgh ijkl mnop'}"></label>
+      <label>Nama pengirim<input name="nama" value="${esc(cfg.nama)}"></label>
+      <div class="field-lbl">Kirim email saat…</div>
+      <label class="check"><input type="checkbox" name="tagihan" ${cfg.tagihan ? 'checked' : ''}><span><b>Tagihan dibuat</b><small class="muted block">berisi tombol Bayar sekarang (link Mayar)</small></span></label>
+      <label class="check"><input type="checkbox" name="lunas" ${cfg.lunas ? 'checked' : ''}><span><b>Pembayaran diterima</b><small class="muted block">bukti bayar + tanggal Pro aktif sampai</small></span></label>
+      <label class="check"><input type="checkbox" name="salin_admin" ${cfg.salin_admin ? 'checked' : ''}><span>Kirim salinan (BCC) ke Gmail pengirim</span></label>
+      <div class="btn-row"><button class="btn primary">Simpan</button><button type="button" class="btn" id="eTes">${icon('send')}Kirim email tes</button></div>
+      <small class="muted">Email tes dikirim ke ${esc(ctx.state.user?.email || 'email Anda')}. Edge Function <b>langganan</b> versi terbaru harus sudah di-deploy.</small>
+    </form>
+    <div class="card help">
+      <h3>Cara membuat App Password Gmail</h3>
+      <ol>
+        <li>Login Gmail pengirim → buka <b>myaccount.google.com/security</b>.</li>
+        <li>Aktifkan <b>Verifikasi 2 Langkah</b> (wajib).</li>
+        <li>Buka <b>myaccount.google.com/apppasswords</b> → beri nama "Aventra" → <b>Buat</b>.</li>
+        <li>Salin 16 huruf yang muncul, tempel di kolom Sandi aplikasi. Jangan pakai password Gmail biasa.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="card mt help">
+    <h3>${icon('lock')}Email lupa password & konfirmasi daftar</h3>
+    <p class="muted small">Email ini dikirim langsung oleh Supabase (bukan dari aplikasi), jadi Gmail yang sama dipasang sekali di dashboard Supabase. Tanpa ini, Supabase hanya mengirim beberapa email per jam dan sering tidak sampai.</p>
+    <ol>
+      <li>Supabase → <b>Authentication → Emails → SMTP Settings</b> → nyalakan <b>Enable custom SMTP</b>, isi:
+        <div class="sa-copies">${salin('Sender email', R.smtp_user?.akhir || 'alamat Gmail di atas')}${salin('Sender name', cfg.nama)}${salin('Host', 'smtp.gmail.com')}${salin('Port', '465')}${salin('Username', R.smtp_user?.akhir || 'alamat Gmail di atas')}</div>
+        Password = App Password yang sama → <b>Save</b>.</li>
+      <li><b>Authentication → URL Configuration</b>: Site URL <code>https://app.aventra.id/app/ld/</code>, dan tambahkan di Redirect URLs:
+        <div class="sa-copies">${salin('Redirect URL', 'https://app.aventra.id/app/ld/**')}</div></li>
+      <li><b>Authentication → Emails → Templates</b> (opsional, agar berbahasa Indonesia):
+        <div class="sa-copies">${salin('Reset Password · Subject', 'Buat password baru Aventra Leads')}${salin('Confirm signup · Subject', 'Aktifkan akun Aventra Leads')}</div>
+        <div class="btn-row mt-s"><button type="button" class="btn sm" data-copy="${esc(TPL_RESET)}">${icon('copy')}Salin isi template Reset Password</button><button type="button" class="btn sm" data-copy="${esc(TPL_DAFTAR)}">${icon('copy')}Salin isi template Confirm signup</button></div></li>
+      <li>Coba: logout → <b>Lupa password?</b> → masukkan email → cek kotak masuk (juga folder Spam).</li>
+    </ol>
+  </div>`;
+  el.querySelectorAll('[data-copy]').forEach((b) => (b.onclick = () => copyText(b.dataset.copy)));
+  $('#ef', el).onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const user = f.user.value.trim().toLowerCase(), pass = f.pass.value.replace(/\s+/g, '');
+    if (user && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(user)) return toast('Alamat Gmail tidak valid', 'err');
+    if (pass && pass.length !== 16) return toast('App Password Gmail berisi 16 huruf', 'err');
+    try {
+      if (user !== (R.smtp_user?.akhir || '')) await api.sa('sa_simpan_rahasia', { p_kunci: 'smtp_user', p_nilai: user });
+      if (pass) await api.sa('sa_simpan_rahasia', { p_kunci: 'smtp_pass', p_nilai: pass });
+      await api.sa('sa_simpan_setting', { p_kunci: 'email_cfg', p_nilai: { nama: f.nama.value.trim() || 'Aventra Leads', tagihan: f.tagihan.checked, lunas: f.lunas.checked, salin_admin: f.salin_admin.checked } });
+      toast('Pengaturan email disimpan'); email(el, ctx);
+    } catch (err) { toast(err.message, 'err'); }
+  };
+  $('#eTes', el).onclick = async (e) => {
+    const b = e.currentTarget; b.disabled = true; b.textContent = 'Mengirim…';
+    try { await api.langganan({ aksi: 'tes_email' }); toast(`Email tes terkirim ke ${ctx.state.user?.email}. Cek kotak masuk / Spam.`); }
+    catch (err) { toast(/Username and Password not accepted|535/i.test(err.message) ? 'Gmail menolak: periksa alamat & App Password (bukan password biasa)' : err.message, 'err'); }
+    finally { b.disabled = false; b.innerHTML = `${icon('send')}Kirim email tes`; }
   };
 }
 

@@ -89,7 +89,8 @@ export async function loadTenantData() {
 }
 
 // ------------------------------------------------------------------ LOGIN (lihat login.js)
-function showLogin(mode) { loginPage(root, boot, mode); }
+// dari landing page: ?daftar=1 langsung buka formulir "Buat akun"
+function showLogin(mode) { loginPage(root, boot, mode || (new URLSearchParams(location.search).has('daftar') ? 'daftar' : undefined)); }
 
 function showOnboarding() {
   root.innerHTML = `<div class="center-screen hero-bg">
@@ -424,6 +425,7 @@ const SA_MENU = [
   { id: 'harga', label: 'Harga Pro', icon: 'tag' },
   { id: 'bayar', label: 'Pembayaran Mayar', icon: 'card' },
   { id: 'bot', label: 'Bot Telegram', icon: 'send' },
+  { id: 'email', label: 'Email (Gmail)', icon: 'mail' },
   { id: 'umum', label: 'Pengaturan Umum', icon: 'gear' },
 ];
 function renderSA() {

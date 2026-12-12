@@ -53,7 +53,11 @@ export function showLogin(root, onDone, mode = 'masuk') {
         if (!f.reportValidity()) return;
         const b = f.querySelector('.lg-btn'); b.disabled = true; b.textContent = daftar ? 'Mendaftar…' : 'Masuk…';
         try {
-          if (daftar) { await api.signUp(f.email.value.trim(), f.password.value); toast('Akun dibuat. Cek email untuk konfirmasi, lalu masuk.'); drawForm('masuk'); }
+          if (daftar) {
+            const r = await api.signUp(f.email.value.trim(), f.password.value);
+            if (r?.session) { stopLogin(); onDone(); return; }      // konfirmasi email dimatikan: langsung masuk
+            toast('Akun dibuat. Cek email (juga folder Spam) untuk konfirmasi, lalu masuk.'); drawForm('masuk');
+          }
           else { await api.signIn(f.email.value.trim(), f.password.value); stopLogin(); onDone(); }
         } catch (err) {
           toast(err.message === 'Invalid login credentials' ? 'Email atau password salah' : err.message, 'err');

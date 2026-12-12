@@ -18,7 +18,7 @@ const must = ({ data, error }) => { if (error) throw new Error(error.message); r
 const real = {
   async session() { const c = await client(); return (await c.auth.getSession()).data.session; },
   async signIn(email, password) { const c = await client(); must(await c.auth.signInWithPassword({ email, password })); },
-  async signUp(email, password) { const c = await client(); must(await c.auth.signUp({ email, password })); },
+  async signUp(email, password) { const c = await client(); return must(await c.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } })); },
   async signOut() { const c = await client(); await c.auth.signOut(); },
   async resetPassword(email) {
     const c = await client();
@@ -374,7 +374,7 @@ const D = (() => {
       { id: 'u4', email: 'budi.sofa@gmail.com', dibuat: hari(-5), login_terakhir: hari(-2), terkonfirmasi: true, superadmin: false, bisnis: [{ nama: 'Cuci Sofa Malang', role: 'owner' }] },
       { id: 'u5', email: 'calon.user@gmail.com', dibuat: hari(-0.3), login_terakhir: null, terkonfirmasi: false, superadmin: false, bisnis: [] },
     ],
-    rahasia: [{ kunci: 'mayar_api_key', terisi: true, akhir: '…9f2c', updated_at: hari(-2) }, { kunci: 'mayar_webhook_token', terisi: true, akhir: '…a81d', updated_at: hari(-2) }, { kunci: 'telegram_bot_token', terisi: true, akhir: '…kQ0s', updated_at: hari(-1) }, { kunci: 'mayar_webhook_teruskan', terisi: false, akhir: null, updated_at: null }],
+    rahasia: [{ kunci: 'mayar_api_key', terisi: true, akhir: '…9f2c', updated_at: hari(-2) }, { kunci: 'mayar_webhook_token', terisi: true, akhir: '…a81d', updated_at: hari(-2) }, { kunci: 'telegram_bot_token', terisi: true, akhir: '…kQ0s', updated_at: hari(-1) }, { kunci: 'mayar_webhook_teruskan', terisi: false, akhir: null, updated_at: null }, { kunci: 'smtp_user', terisi: true, akhir: 'aventra.leads@gmail.com', updated_at: hari(-1) }, { kunci: 'smtp_pass', terisi: false, akhir: null, updated_at: null }],
     paket: [{ kode: 'pro_1', nama: 'Pro 1 bulan', harga: 199000, hari: 30, catatan: 'Semua fitur Pro untuk 1 bisnis', urut: 1, aktif: true }, { kode: 'pro_3', nama: 'Pro 3 bulan', harga: 549000, hari: 90, catatan: 'Hemat ±8%', urut: 2, aktif: true }, { kode: 'pro_12', nama: 'Pro 12 bulan', harga: 1990000, hari: 365, catatan: 'Hemat ±17%', urut: 3, aktif: true }],
     tagihan: [{ id: 't1', bisnis: 'KlinKlin', paket: 'Pro 12 bulan', harga: 1990000, hari: 365, status: 'lunas', created_at: hari(-12), lunas_at: hari(-12), mayar_id: 'df65d192' }, { id: 't2', bisnis: 'Cuci Sofa Malang', paket: 'Pro 1 bulan', harga: 199000, hari: 30, status: 'menunggu', created_at: hari(-1), lunas_at: null, mayar_id: 'a8c1e0b2' }],
     admin: ['akhmad.janni13@gmail.com'],
