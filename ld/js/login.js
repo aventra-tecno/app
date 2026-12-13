@@ -18,7 +18,7 @@ const pesanError = (m) => ({
 }[m] || (/rate limit/i.test(m) ? 'Terlalu sering. Tunggu beberapa menit lalu coba lagi.' : m));
 
 export function showLogin(root, onDone, mode = 'masuk') {
-  root.innerHTML = `<div class="lg"><div class="lg-box"><form class="lg-form" id="lf" novalidate></form>
+  root.innerHTML = `<div class="login-pg"><div class="lg-box"><form class="lg-form" id="lf" novalidate></form>
     <p class="lg-foot">aventra · PT. Klinhome Indonesia</p></div></div>`;
   const f = root.querySelector('#lf');
   const head = (t, s) => `<div class="lg-brand">${logo}<h1>${t}</h1><p>${s}</p></div>`;

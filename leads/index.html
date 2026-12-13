@@ -127,6 +127,23 @@ section { padding: 80px 0; }
 .paket .hemat { align-self: start; background: #E3F7EA; color: #0E7C3A; font-size: 12.5px; font-weight: 800; padding: 4px 10px; border-radius: 8px; }
 .paket .sub { color: var(--abu); font-size: 14px; margin-top: -4px; }
 
+/* tombol contoh tampilan & galeri */
+.lihat { margin-top: 10px; padding: 0; border: 0; background: none; color: var(--teal); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+.lihat:hover { text-decoration: underline; }
+.galeri { position: fixed; inset: 0; z-index: 60; background: rgba(4, 16, 14, .92); display: none; flex-direction: column; align-items: center; justify-content: center; padding: 16px 12px calc(16px + env(safe-area-inset-bottom)); }
+.galeri.on { display: flex; }
+.galeri-atas { width: 100%; max-width: 1180px; display: flex; align-items: center; gap: 12px; color: #fff; margin-bottom: 10px; }
+.galeri-atas b { font-size: 17px; } .galeri-atas span { color: rgba(255, 255, 255, .7); font-size: 14px; flex: 1; }
+.galeri-x { width: 42px; height: 42px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(255, 255, 255, .08); color: #fff; font-size: 22px; cursor: pointer; flex: none; }
+.galeri-bingkai { width: 100%; max-width: 1180px; max-height: calc(100vh - 170px); overflow: auto; border-radius: 14px; background: #0B1F1B; box-shadow: 0 30px 80px rgba(0, 0, 0, .5); -webkit-overflow-scrolling: touch; }
+.galeri-bingkai img { display: block; width: 100%; height: auto; cursor: zoom-in; }
+.galeri-bingkai.zoom img { width: 230%; max-width: none; cursor: zoom-out; }
+.galeri-bawah { display: flex; align-items: center; gap: 10px; margin-top: 12px; color: rgba(255, 255, 255, .75); font-size: 13.5px; }
+.galeri-bawah button { width: 46px; height: 46px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .25); background: rgba(255, 255, 255, .1); color: #fff; font-size: 20px; cursor: pointer; }
+.galeri-bawah .btn { width: auto; height: auto; border-radius: 12px; padding: 11px 18px; font-size: 14.5px; }
+.galeri-ket { max-width: 1180px; width: 100%; color: rgba(255, 255, 255, .85); font-size: 14.5px; margin-top: 10px; }
+@media (max-width: 640px) { .galeri-bingkai { max-height: calc(100vh - 230px); } .galeri-bawah .btn { display: none; } }
+
 /* faq */
 .faq { max-width: 780px; margin: 0 auto; display: grid; gap: 10px; }
 details { background: #fff; border: 1px solid var(--garis); border-radius: 16px; padding: 4px 20px; }
@@ -198,7 +215,7 @@ footer a { color: rgba(255, 255, 255, .75); text-decoration: none; }
       <div class="aksi">
         <a class="btn btn-utama" href="../ld/?daftar=1" data-daftar>Mulai berlangganan
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-        <a class="btn btn-garis" href="#cara">Lihat cara kerja</a>
+        <button class="btn btn-garis" type="button" data-ss="ringkasan">Lihat tampilan aplikasi</button>
       </div>
       <div class="jaminan">
         <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>Bayar QRIS, transfer, e-wallet</span>
@@ -262,15 +279,15 @@ footer a { color: rgba(255, 255, 255, .75); text-decoration: none; }
   <div class="wrap">
     <div class="judul muncul"><small>Fitur</small><h2>Semua yang dibutuhkan owner untuk mengawasi iklan & CS</h2></div>
     <div class="fitur">
-      <div class="kartu muncul"><div class="ik hijau"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></div><div><h3>Inbox WhatsApp</h3><p>Semua chat CS dalam satu layar, dengan tanda iklan, organik, atau pelanggan lama.</p></div></div>
-      <div class="kartu muncul"><div class="ik biru"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/></svg></div><div><h3>Funnel & target</h3><p>Dari impresi, klik, chat, sampai closing. Langsung terlihat tahap mana yang bocor.</p></div></div>
-      <div class="kartu muncul"><div class="ik teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div><div><h3>Data Chat harian</h3><p>Laporan per hari: cust baru iklan, organik, lama, closing, orderan, dan telepon.</p></div></div>
-      <div class="kartu muncul"><div class="ik merah"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div><div><h3>Pantau Chat</h3><p>Tandai rekening di luar rekening resmi, pesan CS yang dihapus, atau kata yang Anda tentukan.</p></div></div>
-      <div class="kartu muncul"><div class="ik kuning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="6"/><path d="M8.2 13.9 7 22l5-3 5 3-1.2-8.1"/></svg></div><div><h3>Kinerja & kecepatan balas</h3><p>Closing rate, waktu balas, dan chat yang masih menunggu, per CS dan per nomor.</p></div></div>
-      <div class="kartu muncul"><div class="ik ungu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16l-1.5-5h-13zM4 9v11h16V9M9 20v-6h6v6"/></svg></div><div><h3>Multi cabang & akses</h3><p>Banyak nomor WA dalam satu akun. CS hanya melihat chat cabangnya sendiri.</p></div></div>
-      <div class="kartu muncul"><div class="ik biru"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></div><div><h3>Notifikasi Telegram</h3><p>Kabar saat nomor WA terputus, ada temuan Pantau, atau chat belum dibalas terlalu lama.</p></div></div>
-      <div class="kartu muncul"><div class="ik hijau"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></div><div><h3>Conversions API Meta</h3><p>Lead & Purchase dikirim dari server, tetap tercatat walau pelanggan memakai pemblokir iklan.</p></div></div>
-      <div class="kartu muncul"><div class="ik teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9l5 12 1.8-5.2L21 14zM7.2 2.2l.8 2.9M2.2 7.2l2.9.8"/></svg></div><div><h3>Kode promo otomatis</h3><p>Klik tombol WA di landing page diberi kode unik, jadi chat cocok dengan iklan asalnya.</p></div></div>
+      <div class="kartu muncul"><div class="ik hijau"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></div><div><h3>Inbox WhatsApp</h3><p>Semua chat CS dalam satu layar, dengan tanda iklan, organik, atau pelanggan lama.</p><button class="lihat" type="button" data-ss="inbox">Lihat contoh tampilan →</button></div></div>
+      <div class="kartu muncul"><div class="ik biru"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/></svg></div><div><h3>Funnel & target</h3><p>Dari impresi, klik, chat, sampai closing. Langsung terlihat tahap mana yang bocor.</p><button class="lihat" type="button" data-ss="funnel">Lihat contoh tampilan →</button></div></div>
+      <div class="kartu muncul"><div class="ik teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div><div><h3>Data Chat harian</h3><p>Laporan per hari: cust baru iklan, organik, lama, closing, orderan, dan telepon.</p><button class="lihat" type="button" data-ss="datachat">Lihat contoh tampilan →</button></div></div>
+      <div class="kartu muncul"><div class="ik merah"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div><div><h3>Pantau Chat</h3><p>Tandai rekening di luar rekening resmi, pesan CS yang dihapus, atau kata yang Anda tentukan.</p><button class="lihat" type="button" data-ss="pantau">Lihat contoh tampilan →</button></div></div>
+      <div class="kartu muncul"><div class="ik kuning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="6"/><path d="M8.2 13.9 7 22l5-3 5 3-1.2-8.1"/></svg></div><div><h3>Kinerja & kecepatan balas</h3><p>Closing rate, waktu balas, dan chat yang masih menunggu, per CS dan per nomor.</p><button class="lihat" type="button" data-ss="kinerja">Lihat contoh tampilan →</button></div></div>
+      <div class="kartu muncul"><div class="ik ungu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h16l-1.5-5h-13zM4 9v11h16V9M9 20v-6h6v6"/></svg></div><div><h3>Multi cabang & akses</h3><p>Banyak nomor WA dalam satu akun. CS hanya melihat chat cabangnya sendiri.</p><button class="lihat" type="button" data-ss="tim">Lihat contoh tampilan →</button></div></div>
+      <div class="kartu muncul"><div class="ik biru"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg></div><div><h3>Notifikasi Telegram</h3><p>Kabar saat nomor WA terputus, ada temuan Pantau, atau chat belum dibalas terlalu lama.</p><button class="lihat" type="button" data-ss="notif">Lihat contoh tampilan →</button></div></div>
+      <div class="kartu muncul"><div class="ik hijau"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></div><div><h3>Conversions API Meta</h3><p>Lead & Purchase dikirim dari server, tetap tercatat walau pelanggan memakai pemblokir iklan.</p><button class="lihat" type="button" data-ss="capi">Lihat contoh tampilan →</button></div></div>
+      <div class="kartu muncul"><div class="ik teal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9l5 12 1.8-5.2L21 14zM7.2 2.2l.8 2.9M2.2 7.2l2.9.8"/></svg></div><div><h3>Kode promo otomatis</h3><p>Klik tombol WA di landing page diberi kode unik, jadi chat cocok dengan iklan asalnya.</p><button class="lihat" type="button" data-ss="kode">Lihat contoh tampilan →</button></div></div>
     </div>
   </div>
 </section>
@@ -312,6 +329,13 @@ footer a { color: rgba(255, 255, 255, .75); text-decoration: none; }
 
 <footer><div class="wrap"><span>© <span id="thn">2026</span> Aventra · PT. Klinhome Indonesia</span><span><a href="../ld/">Masuk</a> · <a href="../ld/privasi-ekstensi.html">Privasi</a></span></div></footer>
 
+<div class="galeri" id="galeri" role="dialog" aria-modal="true" aria-label="Contoh tampilan aplikasi">
+  <div class="galeri-atas"><b id="gJudul"></b><span id="gNo"></span><button class="galeri-x" id="gX" aria-label="Tutup">✕</button></div>
+  <div class="galeri-bingkai" id="gBingkai"><img id="gImg" alt=""></div>
+  <div class="galeri-ket" id="gKet"></div>
+  <div class="galeri-bawah"><button id="gPrev" aria-label="Sebelumnya">‹</button><span id="gHint">Ketuk gambar untuk memperbesar</span><button id="gNext" aria-label="Berikutnya">›</button>
+    <a class="btn btn-utama" href="../ld/?daftar=1" data-daftar>Mulai berlangganan</a></div>
+</div>
 <div class="cta-hp" id="ctaHp"><a class="btn btn-utama" href="../ld/?daftar=1" data-daftar>Mulai berlangganan</a></div>
 <a class="wa-mengambang" id="waBtn" href="#" target="_blank" rel="noopener" aria-label="Tanya lewat WhatsApp" hidden><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.1-4.7-4.1-4.9-4.3-.1-.2-1.2-1.6-1.2-3s.8-2.2 1-2.5c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg></a>
 
@@ -394,6 +418,40 @@ Promise.all([ambil('tingkat_paket?select=kode,nama,slogan,batas_wa,batas_bisnis,
     gambarHarga();
   }
 });
+
+// galeri contoh tampilan (data contoh)
+const SS = [
+  ['ringkasan', 'Ringkasan', 'Omzet dari iklan, chat masuk, closing, dan funnel iklan website dalam satu layar.'],
+  ['inbox', 'Inbox WhatsApp', 'Semua chat CS dalam satu layar. Setiap chat diberi tanda iklan, kode promo, organik, atau pelanggan lama.'],
+  ['leads', 'Leads & Closing', 'Daftar calon pembeli lengkap dengan nama, nomor, iklan asal, tahap, dan nilai closing.'],
+  ['funnel', 'Funnel & target', 'Bandingkan CPA aktual dengan target, lengkap dengan kalkulator laba per order.'],
+  ['datachat', 'Data Chat harian', 'Laporan harian: cust baru dari iklan & organik, cust lama, closing, orderan, dan persentasenya.'],
+  ['pantau', 'Pantau Chat', 'Temuan otomatis: CS menyebut rekening di luar rekening resmi, pesan yang dihapus, atau kata yang Anda tentukan.'],
+  ['kinerja', 'Kinerja CS', 'Closing rate, omzet, waktu ke closing, dan alasan gagal per CS.'],
+  ['tim', 'Tim & akses per cabang', 'Atur siapa melihat menu apa, dan CS hanya melihat chat cabangnya sendiri.'],
+  ['notif', 'Notifikasi', 'Kabar penting langsung muncul di aplikasi dan Telegram: chat belum dibalas, temuan Pantau, nomor terputus.'],
+  ['capi', 'Conversions API Meta', 'Setiap Contact, Lead, dan Purchase terkirim ke Meta dari server dan tercatat statusnya.'],
+  ['kode', 'Kode promo otomatis', 'Setiap klik tombol WhatsApp di landing page diberi kode unik, jadi chat cocok dengan iklan asalnya.'],
+];
+let gIdx = 0;
+const g = (id) => document.getElementById(id);
+function gTampil(i) {
+  gIdx = (i + SS.length) % SS.length; const [k, judul, ket] = SS[gIdx];
+  g('gImg').src = `img/fitur-${k}.jpg`; g('gImg').alt = 'Contoh tampilan ' + judul;
+  g('gJudul').textContent = judul; g('gKet').textContent = ket; g('gNo').textContent = `${gIdx + 1} / ${SS.length} · data contoh`;
+  g('gBingkai').classList.remove('zoom'); g('gBingkai').scrollTo(0, 0);
+  new Image().src = `img/fitur-${SS[(gIdx + 1) % SS.length][0]}.jpg`;   // muat gambar berikutnya lebih dulu
+}
+function gBuka(k) { gTampil(Math.max(0, SS.findIndex((x) => x[0] === k))); g('galeri').classList.add('on'); document.body.style.overflow = 'hidden'; lacak('viewcontent', 'ViewContent', { content_name: 'Contoh ' + SS[gIdx][1] }); }
+function gTutup() { g('galeri').classList.remove('on'); document.body.style.overflow = ''; }
+document.querySelectorAll('[data-ss]').forEach((b) => b.addEventListener('click', () => gBuka(b.dataset.ss)));
+g('gX').onclick = gTutup; g('gPrev').onclick = () => gTampil(gIdx - 1); g('gNext').onclick = () => gTampil(gIdx + 1);
+g('galeri').addEventListener('click', (e) => { if (e.target.id === 'galeri') gTutup(); });
+g('gImg').onclick = () => g('gBingkai').classList.toggle('zoom');
+addEventListener('keydown', (e) => { if (!g('galeri').classList.contains('on')) return; if (e.key === 'Escape') gTutup(); if (e.key === 'ArrowRight') gTampil(gIdx + 1); if (e.key === 'ArrowLeft') gTampil(gIdx - 1); });
+let gx = null;
+g('gBingkai').addEventListener('touchstart', (e) => { gx = g('gBingkai').classList.contains('zoom') ? null : e.touches[0].clientX; }, { passive: true });
+g('gBingkai').addEventListener('touchend', (e) => { if (gx == null) return; const d = e.changedTouches[0].clientX - gx; if (Math.abs(d) > 50) gTampil(gIdx + (d < 0 ? 1 : -1)); gx = null; });
 
 // animasi muncul saat digulir
 const io = 'IntersectionObserver' in window ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('on'); io.unobserve(e.target); } }), { threshold: .12 }) : null;
