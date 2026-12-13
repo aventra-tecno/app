@@ -82,7 +82,8 @@ async function boot() {
 
 export async function loadTenantData() {
   localStorage.setItem('ld_tenant', state.tenant.id);
-  const [me, wa] = await Promise.all([api.myMember(state.tenant.id), api.waNumbers(state.tenant.id)]);
+  const [me, wa, fitur] = await Promise.all([api.myMember(state.tenant.id), api.waNumbers(state.tenant.id), api.fitur(state.tenant.id)]);
+  state.fitur = fitur;
   // CS yang dibatasi cabangnya hanya melihat nomor WA cabangnya
   const batas = me.role === 'cs' && Array.isArray(me.wa_ids) ? me.wa_ids : null;
   Object.assign(state, { role: me.role, nama: me.nama, jabatan: me.jabatan, menus: me.menus, waIds: batas, wa: batas ? wa.filter((w) => batas.includes(w.id)) : wa });
@@ -258,10 +259,9 @@ async function gantiBisnis(id) {
 // bisnis harus berlangganan aktif untuk dipakai (super admin tidak dikunci)
 export function terkunci() { return !state.superadmin && !!state.tenant && (state.tenant.perlu_aktivasi || !isPro(state.tenant)); }
 function infoBisnisTambahan() {
-  const a = { tambahan_wajib_bayar: true, biaya_tambahan: 0, ...(state.setting?.aturan_bisnis || {}) };
-  if (state.superadmin) return '';
-  const b = state.tenants?.length && a.tambahan_wajib_bayar ? Number(a.biaya_tambahan) || 0 : 0;
-  return `<div class="note warn"><div><b>Bisnis baru perlu berlangganan.</b> Setelah dibuat, pilih paket (minimal 1 bulan) di menu Langganan${b ? `, ditambah biaya aktivasi bisnis tambahan <b>Rp${b.toLocaleString('id-ID')}</b> sekali bayar` : ''}.</div></div>`;
+  if (state.superadmin || !state.tenants?.length) return '';
+  if (state.fitur?.multi) return `<div class="note"><div>Termasuk paket <b>${esc(state.fitur.nama || 'Scale')}</b> bisnis Anda: maksimal ${state.fitur.batas_bisnis} bisnis, masa aktif mengikuti bisnis utama.</div></div>`;
+  return `<div class="note warn"><div><b>Tambah bisnis hanya di paket Scale.</b> Upgrade paket di <a href="#/pengaturan?tab=langganan">Pengaturan › Langganan</a>, lalu bisnis tambahan langsung aktif tanpa bayar lagi.</div></div>`;
 }
 function tambahBisnis() {
   {
@@ -450,7 +450,7 @@ const SA_MENU = [
   { id: 'bisnis', label: 'Daftar Bisnis', pendek: 'Bisnis', icon: 'store' },
   { id: 'pengguna', label: 'Pengguna', icon: 'users' },
   { id: 'tagihan', label: 'Tagihan', icon: 'file' },
-  { id: 'harga', label: 'Harga Pro', icon: 'tag' },
+  { id: 'harga', label: 'Paket & Harga', icon: 'tag' },
   { id: 'bayar', label: 'Pembayaran Mayar', icon: 'card' },
   { id: 'bot', label: 'Bot Telegram', icon: 'send' },
   { id: 'email', label: 'Email (Gmail)', icon: 'mail' },

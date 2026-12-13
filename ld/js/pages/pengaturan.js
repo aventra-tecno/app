@@ -351,6 +351,11 @@ async function tes(el, { state }) {
 
 // ---------------------------------------------------------------- API
 async function apiTab(el, { state }) {
+  if (!state.superadmin && state.fitur && !state.fitur.api) {
+    el.innerHTML = `<div class="kunci-bisnis card">${icon('lock')}<h2>Akses API khusus paket Scale</h2><p>Hubungkan ERP atau sistem kasir Anda ke Aventra Leads untuk mengirim closing & omzet otomatis.</p>
+      <a class="btn primary" href="#/pengaturan?tab=langganan">${icon('card')}Lihat paket Scale</a></div>`;
+    return;
+  }
   const keys = await api.keys(state.tenant.id);
   const curl = `curl -X POST ${FUNCTIONS_URL}/convert \\
   -H "Authorization: Bearer ak_xxxxxxxx" \\
@@ -829,27 +834,48 @@ async function notifTab(el, ctx) {
 async function langgananTab(el, ctx) {
   const t = ctx.state.tenant;
   el.innerHTML = '<div class="loading">Memuat…</div>';
-  let paket, tagihan;
-  try { [paket, tagihan] = await Promise.all([api.hargaPaket(), api.tagihan(t.id)]); }
-  catch (e) { el.innerHTML = `<div class="note bad"><div>${esc(e.message)}. Jalankan update-1.23.sql dulu.</div></div>`; return; }
+  let paket, tagihan, tingkat, bonus;
+  try { [paket, tagihan, tingkat, bonus] = await Promise.all([api.hargaPaket(), api.tagihan(t.id), api.tingkatPaket(), api.bonus(t.id)]); }
+  catch (e) { el.innerHTML = `<div class="note bad"><div>${esc(e.message)}. Jalankan update-1.31.sql dulu.</div></div>`; return; }
+  paket = paket.filter((p) => p.tingkat && p.hari >= 30);
+  tingkat = tingkat.filter((k) => k.aktif !== false && paket.some((p) => p.tingkat === k.kode));
   const pro = isPro(t);
   const sisa = t.plan_until ? Math.ceil((Date.parse(t.plan_until) - Date.now()) / 864e5) : null;
   const rp = (n) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
   const STATUS = { menunggu: ['warn', 'Menunggu bayar'], lunas: ['ok', 'Lunas'], batal: ['', 'Batal'] };
-  el.innerHTML = `<div class="stack narrow-l">
-    ${terkunci() ? `<div class="kunci-bisnis card">${icon('lock')}<h2>${pro ? 'Aktifkan bisnis ini' : t.plan_until && !t.perlu_aktivasi ? 'Perpanjang langganan' : 'Pilih paket langganan'}</h2><p>Minimal 1 bulan. Setelah pembayaran diterima, semua menu langsung terbuka.</p></div>` : ''}
+  const namaTk = tingkat.find((k) => k.kode === t.tingkat)?.nama || (pro ? 'Pro' : '');
+  const DUR = [[1, '1 bulan'], [3, '3 bulan'], [6, '6 bulan'], [12, '1 tahun']].filter(([b]) => paket.some((p) => p.bulan === b));
+  let bulan = DUR.some(([b]) => b === 3) ? 3 : DUR[0]?.[0];
+  let pilih = tingkat.some((k) => k.kode === t.tingkat) ? t.tingkat : (tingkat[1] || tingkat[0])?.kode;
+  const fiturList = (k) => [
+    [true, `${k.batas_wa ? `${k.batas_wa} nomor WA CS` : 'Nomor WA CS tanpa batas'}${k.batas_bisnis > 1 ? ' per bisnis' : ''}`],
+    [k.batas_bisnis > 1, k.batas_bisnis > 1 ? `Bisa tambah bisnis (maks. ${k.batas_bisnis})` : 'Tambah bisnis'],
+    [true, 'Semua fitur: Inbox, Leads, Data Chat, Pantau, Kinerja, CAPI'],
+    [k.grup, 'Grup konsultasi tools & iklan'],
+    [k.grup, 'Dibantu pasang via Zoom'],
+    [k.zoom_iklan, 'Zoom teknik iklan Meta terbaru'],
+    [k.api, 'Akses API (ERP / sistem lain)'],
+  ];
+  const BONUS = [['grup', 'Grup konsultasi tools & iklan', 'Gabung grup', 'team'], ['pasang', 'Dibantu pasang via Zoom', 'Jadwalkan', 'chat'], ['zoom', 'Zoom teknik iklan Meta terbaru', 'Ikuti kelas', 'pulse']];
+  const adaBonus = BONUS.some(([k]) => bonus?.[k]?.url);
+  el.innerHTML = `<div class="stack">
+    ${terkunci() ? `<div class="kunci-bisnis card">${icon('lock')}<h2>${t.plan_until && !t.perlu_aktivasi ? 'Perpanjang langganan' : 'Pilih paket langganan'}</h2><p>Minimal 1 bulan. Setelah pembayaran diterima, semua menu langsung terbuka.</p></div>` : ''}
     <div class="status-paket ${pro ? '' : 'free'}">${icon(pro ? 'award' : 'lock')}<div class="grow">
-      <b>${pro ? 'Paket Pro' : 'Belum berlangganan'}</b>
+      <b>${pro ? `Paket ${esc(namaTk)}` : 'Belum berlangganan'}</b>
       <small>${pro ? (sisa != null ? `Aktif sampai ${new Date(t.plan_until).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })} · sisa ${sisa} hari` : 'Aktif tanpa batas waktu') : 'Pilih paket di bawah untuk membuka semua menu'}</small></div></div>
+    ${pro && adaBonus ? `<div class="card"><h3>${icon('award')}Bonus paket Anda</h3><div class="bonus-list">${BONUS.filter(([k]) => bonus[k]?.url).map(([k, l, b, ic]) => `
+      <div class="bonus-row"><span class="bonus-ic">${icon(ic)}</span><div class="grow"><b>${l}</b>${bonus[k].ket ? `<small>${esc(bonus[k].ket)}</small>` : ''}</div>
+        <a class="btn sm primary" href="${esc(bonus[k].url)}" target="_blank" rel="noopener">${b}</a></div>`).join('')}</div></div>` : ''}
+    ${t.induk_id ? `<div class="note"><div>Bisnis ini termasuk langganan <b>${esc(namaTk)}</b> bisnis utama Anda. Masa aktifnya mengikuti bisnis utama, jadi perpanjang dari bisnis utama.</div></div>` : `
     <form class="card form" id="bf">
-      <h3>${icon('card')}${pro ? 'Perpanjang' : 'Aktifkan'} Pro untuk ${esc(t.nama)}</h3>
-      <div class="paket-grid">${paket.map((p, i) => `<label class="paket-card"><input type="radio" name="paket" value="${esc(p.kode)}" ${i === 0 ? 'checked' : ''}>
-        <b>${esc(p.nama)}</b><span class="harga">${rp(p.harga)}</span><small>${esc(p.catatan || `${p.hari} hari`)}</small></label>`).join('')}</div>
-      ${Number(t.biaya_tambahan) ? `<div class="note warn"><div>Bisnis tambahan: tagihan pertama ditambah <b>biaya aktivasi ${rp(t.biaya_tambahan)}</b> (sekali bayar).</div></div>` : ''}
+      <h3>${icon('card')}${pro ? 'Perpanjang / ganti paket' : 'Pilih paket'}</h3>
+      <div class="seg dur-seg" id="dur">${DUR.map(([b, l]) => `<button type="button" data-b="${b}">${l}</button>`).join('')}</div>
+      <div class="tk-grid" id="tkGrid"></div>
+      ${Number(t.biaya_tambahan) ? `<div class="note warn"><div>Tagihan pertama ditambah <b>biaya aktivasi ${rp(t.biaya_tambahan)}</b> (sekali bayar).</div></div>` : ''}
       <label>Nomor HP untuk tagihan<input name="hp" required inputmode="tel" placeholder="08xxxxxxxxxx"></label>
-      <p class="muted small">Pembayaran lewat Mayar (QRIS, transfer bank, e-wallet). Masa aktif ditambahkan dari tanggal berakhir sekarang, jadi sisa hari tidak hilang.</p>
-      <button class="btn primary">${icon('card')}Bayar sekarang</button>
-    </form>
+      <p class="muted small">Bayar lewat Mayar (QRIS, transfer bank, e-wallet). Masa aktif ditambahkan dari tanggal berakhir sekarang, jadi sisa hari tidak hilang. Ganti paket berlaku sejak pembayaran diterima.</p>
+      <button class="btn primary" id="bayarBtn">${icon('card')}Bayar sekarang</button>
+    </form>`}
     <div class="card"><h3>Riwayat tagihan</h3>
       ${tagihan.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Tanggal</th><th>Paket</th><th>Jumlah</th><th>Status</th><th></th></tr></thead><tbody>
         ${tagihan.map((g) => `<tr><td>${waktu(g.created_at)}</td><td>${esc(g.nama_paket || g.paket)}</td><td>${rp(g.harga)}</td>
@@ -858,6 +884,22 @@ async function langgananTab(el, ctx) {
       </tbody></table></div>` : '<p class="muted small">Belum ada tagihan.</p>'}
     </div>
   </div>`;
+  const gambarPaket = () => {
+    const grid = $('#tkGrid', el); if (!grid) return;
+    $$('#dur button', el).forEach((b) => b.classList.toggle('on', Number(b.dataset.b) === bulan));
+    grid.innerHTML = tingkat.map((k) => {
+      const p = paket.find((x) => x.tingkat === k.kode && x.bulan === bulan), p1 = paket.find((x) => x.tingkat === k.kode && x.bulan === 1);
+      return `<label class="tk-card ${p ? '' : 'off'} ${k.kode === 'growth' ? 'rekom' : ''}">
+        <input type="radio" name="tk" value="${k.kode}" ${k.kode === pilih && p ? 'checked' : ''} ${p ? '' : 'disabled'}>
+        ${k.kode === t.tingkat && pro ? '<span class="tk-pita saya">Paket Anda</span>' : k.kode === 'growth' ? '<span class="tk-pita">Paling dipilih</span>' : ''}
+        <b class="tk-nama">${esc(k.nama)}</b><small>${esc(k.slogan || '')}</small>
+        <div class="tk-harga">${p ? rp(p.harga) : '—'}${p && bulan > 1 ? `<small>≈ ${rp(Math.round(p.harga / bulan / 1000) * 1000)}/bulan</small>` : '<small>/bulan</small>'}</div>
+        ${p && p1 && bulan > 1 && p.harga < p1.harga * bulan ? `<span class="badge ok">Hemat ${rp(p1.harga * bulan - p.harga)}</span>` : ''}
+        <ul class="tk-fitur">${fiturList(k).map(([ok, l]) => `<li class="${ok ? '' : 'tidak'}">${l}</li>`).join('')}</ul></label>`;
+    }).join('');
+    grid.querySelectorAll('input[name=tk]').forEach((r) => (r.onchange = () => { pilih = r.value; }));
+  };
+  if ($('#dur', el)) { $('#dur', el).onclick = (e) => { const b = e.target.closest('[data-b]'); if (b) { bulan = Number(b.dataset.b); gambarPaket(); } }; gambarPaket(); }
   const segar = async () => {
     const fresh = (await api.tenants()).find((x) => x.id === t.id);
     if (fresh) Object.assign(t, { plan: fresh.plan, plan_until: fresh.plan_until });
@@ -870,12 +912,16 @@ async function langgananTab(el, ctx) {
     } catch (e) { if (!diam) toast(e.message, 'err'); }
   };
   $$('[data-cek]', el).forEach((b) => (b.onclick = () => cek(b.dataset.cek)));
-  $('#bf', el).onsubmit = async (e) => {
+  const bf = $('#bf', el);
+  if (bf) bf.onsubmit = async (e) => {
     e.preventDefault();
-    const f = e.target, btn = f.querySelector('button.primary');
+    const f = e.target, btn = f.querySelector('#bayarBtn');
+    const p = paket.find((x) => x.tingkat === f.tk?.value && x.bulan === bulan);
+    if (!p) return toast('Pilih paket dulu', 'err');
+    if (pro && t.tingkat && p.tingkat !== t.tingkat && !confirm(`Ganti paket ke ${tingkat.find((k) => k.kode === p.tingkat)?.nama}? Fitur dan batas nomor WA mengikuti paket baru setelah pembayaran diterima.`)) return;
     btn.disabled = true; btn.textContent = 'Membuat tagihan…';
     try {
-      const r = await api.langganan({ aksi: 'buat', tenant_id: t.id, paket: f.paket.value, hp: f.hp.value });
+      const r = await api.langganan({ aksi: 'buat', tenant_id: t.id, paket: p.kode, hp: f.hp.value });
       if (r.link) location.href = r.link; else { toast('Tagihan dibuat (mode demo)'); langgananTab(el, ctx); }
     } catch (err) { toast(err.message, 'err'); btn.disabled = false; btn.innerHTML = `${icon('card')}Bayar sekarang`; }
   };

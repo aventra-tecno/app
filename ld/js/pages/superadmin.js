@@ -74,7 +74,7 @@ async function bisnis(el) {
       <tbody>${rows.map((b) => { const [c, t] = status(b); return `<tr>
         <td data-l="Bisnis"><b>${esc(b.nama)}</b><small class="muted block">${esc(b.prefix)}</small></td>
         <td data-l="Owner">${esc(b.owner_email || '-')}</td>
-        <td data-l="Paket"><span class="badge ${c}">${t}</span>${b.plan_until ? `<small class="muted block">s/d ${tglPendek(b.plan_until)}</small>` : ''}</td>
+        <td data-l="Paket"><span class="badge ${c}">${t}</span>${b.tingkat ? ` <span class="badge info">${esc(b.tingkat)}</span>` : ''}${b.induk ? `<small class="muted block">ikut ${esc(b.induk)}</small>` : b.plan_until ? `<small class="muted block">s/d ${tglPendek(b.plan_until)}</small>` : ''}</td>
         <td class="r" data-l="Tim">${num(b.anggota)}</td>
         <td class="r" data-l="Nomor WA">${num(b.nomor_wa)}${b.batas_efektif ? `<small class="muted">/${num(b.batas_efektif)}</small>` : ''}<small class="muted block">${num(b.wa_terhubung)} terhubung</small></td>
         <td class="r" data-l="Klik 30h">${num(b.klik_30)}</td>
@@ -101,6 +101,7 @@ async function bisnis(el) {
         <label>Aktif sampai<input type="date" name="sampai" value="${b.plan_until ? b.plan_until.slice(0, 10) : plus(30)}"></label>
         <label class="check"><input type="checkbox" name="selamanya" ${b.plan === 'pro' && !b.plan_until ? 'checked' : ''}><span>Tanpa batas waktu (mis. bisnis sendiri)</span></label>
       </div>
+      <label>Tingkat paket<select name="tingkat"><option value="">— (lama / tanpa tingkat)</option>${['starter', 'growth', 'scale'].map((k) => `<option value="${k}" ${b.tingkat === k ? 'selected' : ''}>${k[0].toUpperCase() + k.slice(1)}</option>`).join('')}</select></label>
       <div class="field-lbl">Batas & aktivasi</div>
       <div class="row2"><label>Batas nomor WA khusus<input name="batas" type="number" min="0" max="200" value="${b.batas_wa ?? ''}" placeholder="ikut paket (${b.batas_efektif ?? '-'})"></label>
         <label>Biaya aktivasi (Rp)<input name="biaya" inputmode="numeric" value="${b.biaya_tambahan || 0}"></label></div>
@@ -120,6 +121,7 @@ async function bisnis(el) {
         await api.sa('sa_atur_paket', { p_tenant: b.id, p_plan: fm.plan.value, p_sampai: sampai });
         const batas = fm.batas.value === '' ? null : Math.max(0, Number(fm.batas.value) || 0), biaya = Number(String(fm.biaya.value).replace(/\D/g, '')) || 0;
         await api.sa('sa_atur_bisnis', { p_tenant: b.id, p_batas_wa: batas, p_perlu_aktivasi: fm.kunci.checked, p_biaya: biaya });
+        if ((fm.tingkat.value || null) !== (b.tingkat || null)) { await api.sa('sa_atur_tingkat', { p_tenant: b.id, p_tingkat: fm.tingkat.value }); b.tingkat = fm.tingkat.value || null; }
         Object.assign(b, { plan: fm.plan.value, plan_until: sampai, aktif: pro && (!sampai || Date.parse(sampai) > Date.now()) ? 'pro' : 'free', batas_wa: batas, perlu_aktivasi: fm.kunci.checked, biaya_tambahan: biaya });
         if (batas !== null) b.batas_efektif = batas;
         m.close(); toast('Paket diperbarui'); draw();
@@ -153,38 +155,62 @@ async function pengguna(el) {
 
 // ---------------------------------------------------------------- Harga Pro
 async function harga(el) {
-  const list = await api.sa('sa_paket');
-  el.innerHTML = `<div class="toolbar"><div class="grow muted">Harga yang tampil di tab <b>Langganan</b> semua bisnis.</div><button class="btn primary" id="hAdd">${icon('plus')}Paket baru</button></div>
-  <div class="paket-grid">${list.map((p) => `<div class="paket-card ${p.aktif ? '' : 'off'}" data-k="${esc(p.kode)}">
-    <b>${esc(p.nama)} ${p.aktif ? '' : '<span class="badge">nonaktif</span>'}</b><span class="harga">${rp(p.harga)}</span>
-    <small>${num(p.hari)} hari · ${rp(Math.round(p.harga / Math.max(1, p.hari / 30)))}/bulan</small><small>${esc(p.catatan || '')}</small>
-    <button class="btn sm" data-ubah="${esc(p.kode)}">${icon('edit')}Ubah</button></div>`).join('')}</div>`;
-  const form = (p) => {
-    const baru = !p; p = p || { kode: '', nama: '', harga: 0, hari: 30, catatan: '', urut: list.length + 1, aktif: true };
-    const m = modal(baru ? 'Paket baru' : `Ubah ${p.nama}`, `<form class="form" id="hf">
-      <div class="row2"><label>Kode<input name="kode" required pattern="[a-z0-9_]{2,30}" value="${esc(p.kode)}" ${baru ? '' : 'disabled'} placeholder="pro_6"></label>
-        <label>Nama<input name="nama" required value="${esc(p.nama)}" placeholder="Pro 6 bulan"></label></div>
-      <div class="row2"><label>Harga (Rp)<input name="harga" required inputmode="numeric" value="${p.harga}"></label>
-        <label>Masa aktif (hari)<input name="hari" type="number" min="30" required value="${p.hari}"></label></div>
-      <label>Keterangan singkat<input name="catatan" value="${esc(p.catatan || '')}" placeholder="Hemat ±10%"></label>
-      <div class="row2"><label>Urutan<input name="urut" type="number" value="${p.urut ?? 0}"></label>
-        <label class="check" style="align-self:end"><input type="checkbox" name="aktif" ${p.aktif ? 'checked' : ''}><span>Tampilkan ke pengguna</span></label></div>
-      <p class="muted small">Mengubah harga tidak memengaruhi tagihan yang sudah dibuat.</p>
+  const [tingkat, paket, bonus] = await Promise.all([api.sa('sa_tingkat'), api.sa('sa_paket'), api.sa('sa_bonus').catch(() => ({}))]);
+  const DUR = [[1, '1 bulan'], [3, '3 bulan'], [6, '6 bulan'], [12, '1 tahun']];
+  const hargaOf = (k, b) => paket.find((p) => p.tingkat === k && p.bulan === b);
+  const ya = (v, l) => `<li class="${v ? '' : 'tidak'}">${l}</li>`;
+  el.innerHTML = `<div class="tk-grid">${tingkat.map((k) => `<div class="card tk-sa ${k.aktif ? '' : 'off'}">
+      <div class="tk-sa-head"><b>${esc(k.nama)}</b>${k.aktif ? '' : '<span class="badge">nonaktif</span>'}<button class="btn sm" data-ubah="${k.kode}">${icon('edit')}Ubah</button></div>
+      <small class="muted">${esc(k.slogan || '')}</small>
+      <table class="tk-harga-tbl">${DUR.map(([b, l]) => { const h = hargaOf(k.kode, b); return `<tr><td>${l}</td><td class="r">${h?.aktif ? rp(h.harga) : '<span class="muted">tidak dijual</span>'}</td><td class="r"><small class="muted">${esc(h?.aktif && h.catatan ? h.catatan : '')}</small></td></tr>`; }).join('')}</table>
+      <ul class="tk-fitur">${ya(true, `${k.batas_wa || 'Tanpa batas'} nomor WA CS${k.batas_bisnis > 1 ? ' / bisnis' : ''}`)}${ya(k.batas_bisnis > 1, k.batas_bisnis > 1 ? `Maks. ${k.batas_bisnis} bisnis` : 'Tambah bisnis')}${ya(k.grup, 'Grup konsultasi + bantu pasang Zoom')}${ya(k.zoom_iklan, 'Zoom teknik iklan Meta')}${ya(k.api, 'Akses API')}</ul>
+    </div>`).join('')}</div>
+  <form class="card form mt" id="bonF">
+    <h3>${icon('award')}Link bonus paket</h3>
+    <p class="muted small">Link hanya muncul di tab Langganan pelanggan yang paketnya berhak. Pelanggan yang belum bayar tidak bisa melihatnya.</p>
+    <div class="grid2">
+      <div class="stack"><div class="field-lbl">Grup konsultasi tools & iklan (semua paket)</div>
+        <input name="grup_url" value="${esc(bonus.grup_url || '')}" placeholder="https://chat.whatsapp.com/…"><input name="grup_ket" value="${esc(bonus.grup_ket || '')}" placeholder="Keterangan, mis. Grup WhatsApp Aventra Leads"></div>
+      <div class="stack"><div class="field-lbl">Dibantu pasang via Zoom (semua paket)</div>
+        <input name="pasang_url" value="${esc(bonus.pasang_url || '')}" placeholder="https://wa.me/62… atau link booking"><input name="pasang_ket" value="${esc(bonus.pasang_ket || '')}" placeholder="Keterangan, mis. Chat admin untuk atur jadwal"></div>
+      <div class="stack"><div class="field-lbl">Zoom teknik iklan Meta (Growth & Scale)</div>
+        <input name="zoom_url" value="${esc(bonus.zoom_url || '')}" placeholder="https://zoom.us/j/…"><input name="zoom_ket" value="${esc(bonus.zoom_ket || '')}" placeholder="Jadwal, mis. Kamis pekan ke-2, 19.30 WIB"></div>
+    </div>
+    <button class="btn primary">Simpan link bonus</button>
+  </form>`;
+  $$('[data-ubah]', el).forEach((b) => (b.onclick = () => ubah(tingkat.find((k) => k.kode === b.dataset.ubah))));
+  $('#bonF', el).onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target, v = Object.fromEntries(['grup_url', 'grup_ket', 'pasang_url', 'pasang_ket', 'zoom_url', 'zoom_ket'].map((k) => [k, f[k].value.trim()]));
+    if (Object.entries(v).some(([k, x]) => k.endsWith('_url') && x && !/^https:\/\//.test(x))) return toast('Link harus diawali https://', 'err');
+    try { await api.sa('sa_simpan_bonus', { p: v }); toast('Link bonus disimpan'); } catch (err) { toast(err.message, 'err'); }
+  };
+  const ubah = (k) => {
+    const m = modal(`Ubah paket ${k.nama}`, `<form class="form" id="tkF">
+      <div class="row2"><label>Nama paket<input name="nama" required value="${esc(k.nama)}"></label><label>Keterangan singkat<input name="slogan" value="${esc(k.slogan || '')}"></label></div>
+      <div class="field-lbl">Harga (Rp) · kosongkan / 0 = durasi itu tidak dijual</div>
+      <div class="row2">${DUR.map(([b, l]) => { const h = hargaOf(k.kode, b); return `<label>${l}<input name="h${b}" inputmode="numeric" value="${h?.aktif ? h.harga : ''}"></label>`; }).join('')}</div>
+      <div class="row2"><label>Nomor WA CS per bisnis<input name="wa" type="number" min="0" max="500" value="${k.batas_wa}"></label>
+        <label>Jumlah bisnis maksimal<input name="bisnis" type="number" min="1" max="500" value="${k.batas_bisnis}"></label></div>
+      <small class="muted">Nomor WA 0 = tanpa batas. Jumlah bisnis 1 = tidak bisa tambah bisnis.</small>
+      <label class="check"><input type="checkbox" name="grup" ${k.grup ? 'checked' : ''}><span>Grup konsultasi + dibantu pasang via Zoom</span></label>
+      <label class="check"><input type="checkbox" name="zoom" ${k.zoom_iklan ? 'checked' : ''}><span>Zoom teknik iklan Meta terbaru</span></label>
+      <label class="check"><input type="checkbox" name="api" ${k.api ? 'checked' : ''}><span>Akses API</span></label>
+      <label class="check"><input type="checkbox" name="aktif" ${k.aktif ? 'checked' : ''}><span>Dijual (tampil di aplikasi & landing page)</span></label>
+      <p class="muted small">Pelanggan yang sudah berlangganan langsung memakai batas & fitur baru. Harga baru berlaku untuk tagihan berikutnya.</p>
       <button class="btn primary block">Simpan</button></form>`);
-    const f = m.el.querySelector('#hf');
+    const f = m.el.querySelector('#tkF');
     f.onsubmit = async (e) => {
       e.preventDefault();
-      const h = Number(String(f.harga.value).replace(/\D/g, ''));
-      if (h < 1000) return toast('Harga minimal Rp1.000', 'err');
-      if (Number(f.hari.value) < 30) return toast('Langganan minimal 30 hari (1 bulan)', 'err');
+      const h = Object.fromEntries(DUR.map(([b]) => [String(b), Number(String(f['h' + b].value).replace(/\D/g, '')) || 0]));
+      if (!Object.values(h).some((x) => x >= 1000)) return toast('Isi minimal satu harga (≥ Rp1.000)', 'err');
       try {
-        await api.sa('sa_simpan_paket', { p_kode: (f.kode.value || p.kode).trim(), p_nama: f.nama.value.trim(), p_harga: h, p_hari: Number(f.hari.value), p_catatan: f.catatan.value, p_urut: Number(f.urut.value) || 0, p_aktif: f.aktif.checked });
+        await api.sa('sa_simpan_tingkat', { p_kode: k.kode, p_nama: f.nama.value.trim(), p_slogan: f.slogan.value, p_batas_wa: Number(f.wa.value) || 0, p_batas_bisnis: Math.max(1, Number(f.bisnis.value) || 1),
+          p_api: f.api.checked, p_zoom: f.zoom.checked, p_grup: f.grup.checked, p_aktif: f.aktif.checked, p_harga: h });
         m.close(); toast('Paket disimpan'); harga(el);
       } catch (err) { toast(err.message, 'err'); }
     };
   };
-  $('#hAdd', el).onclick = () => form(null);
-  $$('[data-ubah]', el).forEach((b) => (b.onclick = () => form(list.find((p) => p.kode === b.dataset.ubah))));
 }
 
 // ---------------------------------------------------------------- Pembayaran Mayar
@@ -431,13 +457,9 @@ async function umum(el, ctx) {
       <label class="check"><input type="checkbox" name="putus" ${nd.putus ? 'checked' : ''}><span>Nomor WA terputus</span></label>
       <label class="check"><input type="checkbox" name="pantau" ${nd.pantau ? 'checked' : ''}><span>Temuan Pantau Chat</span></label>
       <label>Chat belum dibalas<select name="lambat">${[[0, 'Mati'], [15, '15 menit'], [30, '30 menit'], [60, '1 jam']].map(([v, l]) => `<option value="${v}" ${Number(nd.lambat_menit) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-      <div class="field-lbl">Bisnis tambahan (bisnis ke-2 dst milik owner yang sama)</div>
-      <label class="check"><input type="checkbox" name="wajib" ${ab.tambahan_wajib_bayar ? 'checked' : ''}><span><b>Kenakan biaya aktivasi</b><small class="muted block">untuk bisnis ke-2 dst milik owner yang sama (semua bisnis tetap wajib berlangganan)</small></span></label>
-      <label>Biaya aktivasi bisnis tambahan (Rp, sekali bayar)<input name="biaya" inputmode="numeric" value="${esc(ab.biaya_tambahan || 0)}" placeholder="0 = tanpa biaya"></label>
-      <div class="field-lbl">Batas nomor WA CS per bisnis</div>
-      <div class="row2"><label>Belum / tidak berlangganan<input name="wa_free" type="number" min="0" max="200" value="${esc(ab.batas_wa_free)}"></label>
-        <label>Berlangganan Pro<input name="wa_pro" type="number" min="0" max="200" value="${esc(ab.batas_wa_pro)}"></label></div>
-      <small class="muted">0 = tanpa batas. Bisa diubah khusus per bisnis di menu Daftar Bisnis › Paket. Nomor yang sudah ada tidak dihapus.</small>
+      <div class="field-lbl">Batas nomor WA saat belum / tidak berlangganan</div>
+      <input name="wa_free" type="number" min="0" max="200" value="${esc(ab.batas_wa_free)}">
+      <small class="muted">Batas untuk pelanggan aktif diatur per paket di menu Paket & Harga. Batas khusus per bisnis: Daftar Bisnis › Paket.</small>
       <label>Pengumuman untuk semua pengguna<textarea name="umum" rows="3" placeholder="mis. Pemeliharaan server Minggu 02.00–03.00 WIB">${esc(set.pengumuman || '')}</textarea></label>
       <small class="muted">Tampil sebagai bilah kuning di atas setiap halaman. Kosongkan untuk menyembunyikan.</small>
       <button class="btn primary">Simpan</button>
@@ -457,8 +479,7 @@ async function umum(el, ctx) {
       await api.sa('sa_simpan_setting', { p_kunci: 'app_url', p_nilai: f.app.value.trim() });
       await api.sa('sa_simpan_setting', { p_kunci: 'notif_default', p_nilai: { putus: f.putus.checked, pantau: f.pantau.checked, lambat_menit: Number(f.lambat.value) } });
       await api.sa('sa_simpan_setting', { p_kunci: 'pengumuman', p_nilai: f.umum.value.trim() });
-      await api.sa('sa_simpan_setting', { p_kunci: 'aturan_bisnis', p_nilai: { tambahan_wajib_bayar: f.wajib.checked, biaya_tambahan: Number(String(f.biaya.value).replace(/\D/g, '')) || 0,
-        batas_wa_free: Math.max(0, Number(f.wa_free.value) || 0), batas_wa_pro: Math.max(0, Number(f.wa_pro.value) || 0) } });
+      await api.sa('sa_simpan_setting', { p_kunci: 'aturan_bisnis', p_nilai: { ...ab, batas_wa_free: Math.max(0, Number(f.wa_free.value) || 0) } });
       toast('Tersimpan');
     } catch (err) { toast(err.message, 'err'); }
   };

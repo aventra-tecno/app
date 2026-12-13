@@ -119,6 +119,9 @@ const real = {
   async kecepatanBalas(tid, from, to) { const c = await client(); return must(await c.rpc('kecepatan_balas', { p_tenant: tid, p_from: from, p_to: to })); },
   // ----- langganan (Mayar) -----
   async hargaPaket() { const c = await client(); return must(await c.from('harga_paket').select('*').eq('aktif', true).order('urut')); },
+  async tingkatPaket() { const c = await client(); return must(await c.from('tingkat_paket').select('*').order('urut')); },
+  async fitur(tid) { const c = await client(); try { return must(await c.rpc('fitur_bisnis', { p_tenant: tid })); } catch { return null; } },
+  async bonus(tid) { const c = await client(); try { return must(await c.rpc('bonus_bisnis', { p_tenant: tid })) || {}; } catch { return {}; } },
   async tagihan(tid) { const c = await client(); return must(await c.from('tagihan').select('*').eq('tenant_id', tid).order('created_at', { ascending: false }).limit(10)); },
   async langganan(body) {
     const c = await client(); const s = (await c.auth.getSession()).data.session;
@@ -275,7 +278,7 @@ const D = (() => {
   const tid = 'demo-tenant';
   const now = Date.now();
   const tenant = { id: tid, nama: 'Mahyra Relaksia (contoh)', prefix: 'MR', teks_promo: 'bonus 15 menit',
-    plan: 'pro', plan_until: new Date(now + 11 * 864e5).toISOString(), trial_mulai: new Date(now - 3 * 864e5).toISOString(), notif_cfg: { pantau: true, putus: true, lambat_menit: 15 }, rekening_resmi: ['7350441111'], closing_cfg: { semua: false, teks: ['saya mau pijat', 'kode promo'], nama_tanggal: true, order: ['FORMAT ORDER', 'Alamat'], order_mode: 'semua' },
+    plan: 'pro', tingkat: 'growth', plan_until: new Date(now + 11 * 864e5).toISOString(), trial_mulai: new Date(now - 3 * 864e5).toISOString(), notif_cfg: { pantau: true, putus: true, lambat_menit: 15 }, rekening_resmi: ['7350441111'], closing_cfg: { semua: false, teks: ['saya mau pijat', 'kode promo'], nama_tanggal: true, order: ['FORMAT ORDER', 'Alamat'], order_mode: 'semua' },
     public_key: 'pk_demo1234567890abcdef', pixel_id: '123456789012345', test_event_code: 'TEST40462', pixel_browser: true, vc_name: 'Pijat Panggilan Surabaya', created_at: new Date(now - 30 * 864e5).toISOString() };
   const wa = [
     { id: 'w1', tenant_id: tid, label: 'SBY', phone: '6285778082138', template: 'Halo Mahyra Surabaya, saya mau pijat. Kode promo: {kode} ({promo})', aktif: true },
@@ -398,9 +401,13 @@ const D = (() => {
     { id: 1, jenis: 'bayar', judul: 'Pembayaran berhasil', isi: 'Pro 1 bulan aktif · Pro bertambah 30 hari', link: '#/pengaturan?tab=langganan', created_at: mn(60 * 30) },
   ];
   const dibaca = { sa: mn(20), [tid]: mn(60) };
+  const tingkat = [
+    { kode: 'starter', nama: 'Starter', slogan: 'Untuk usaha dengan 1 CS', batas_wa: 1, batas_bisnis: 1, api: false, zoom_iklan: false, grup: true, urut: 1, aktif: true },
+    { kode: 'growth', nama: 'Growth', slogan: 'Untuk tim CS sampai 5 orang', batas_wa: 5, batas_bisnis: 1, api: false, zoom_iklan: true, grup: true, urut: 2, aktif: true },
+    { kode: 'scale', nama: 'Scale', slogan: 'Untuk banyak bisnis / cabang besar', batas_wa: 20, batas_bisnis: 10, api: true, zoom_iklan: true, grup: true, urut: 3, aktif: true }];
   const tg = [{ id: 'tg1', chat_id: '-100123', nama: 'Grup Owner Mahyra', aktif: true, created_at: new Date(now - 2 * 864e5).toISOString() }];
   const tagihan = [{ id: 'g1', paket: 'pro_1', nama_paket: 'Pro 1 bulan', harga: 199000, hari: 30, status: 'lunas', created_at: new Date(now - 20 * 864e5).toISOString(), lunas_at: new Date(now - 20 * 864e5).toISOString() }];
-  return { tenant, wa, clicks, leads, events, keys, insights, team, wa_sessions, tg, tagihan, setting, sa, notifSA, notifBisnis, dibaca, adsToken: new Date(now - 3 * 864e5).toISOString(), token: new Date(now - 5 * 864e5).toISOString(), session: { user: { email: 'akhmad@contoh.id' } } };
+  return { tenant, wa, clicks, leads, events, keys, insights, team, wa_sessions, tg, tagihan, setting, sa, tingkat, notifSA, notifBisnis, dibaca, adsToken: new Date(now - 3 * 864e5).toISOString(), token: new Date(now - 5 * 864e5).toISOString(), session: { user: { email: 'akhmad@contoh.id' } } };
 })();
 const inRange = (iso, f, t) => iso >= f && iso < t;
 const sortDesc = (a) => a.slice().sort((x, y) => (x.created_at < y.created_at ? 1 : -1));
@@ -510,10 +517,14 @@ const demo = {
   async kecepatanBalas() {
     return wait(D.wa.map((w, i) => ({ wa_number_id: w.id, kunjungan: [86, 41][i] ?? 20, dibalas: [81, 37][i] ?? 18, median_detik: [214, 655][i] ?? 300, rata_detik: [402, 1210][i] ?? 500, cepat_5mnt: [55, 12][i] ?? 8, menunggu: [3, 5][i] ?? 1 })));
   },
-  async hargaPaket() { return wait([
-    { kode: 'pro_1', nama: 'Pro 1 bulan', harga: 199000, hari: 30, catatan: 'Semua fitur Pro untuk 1 bisnis' },
-    { kode: 'pro_3', nama: 'Pro 3 bulan', harga: 549000, hari: 90, catatan: 'Hemat ±8%' },
-    { kode: 'pro_12', nama: 'Pro 12 bulan', harga: 1990000, hari: 365, catatan: 'Hemat ±17%' }]); },
+  async hargaPaket() {
+    const H = { starter: [149000, 425000, 805000, 1430000], growth: [349000, 995000, 1885000, 3350000], scale: [999000, 2845000, 5395000, 9590000] };
+    return wait(Object.entries(H).flatMap(([k, v]) => [1, 3, 6, 12].map((b, i) => ({ kode: `${k}_${b}`, nama: `${k} ${b} bulan`, harga: v[i], hari: [30, 90, 180, 365][i], bulan: b, tingkat: k,
+      catatan: i ? `Hemat ${Math.round(100 - v[i] * 100 / (v[0] * b))}%` : null }))));
+  },
+  async tingkatPaket() { return wait(D.tingkat.map((x) => ({ ...x }))); },
+  async fitur() { const t = D.tingkat.find((x) => x.kode === D.tenant.tingkat); return { aktif: true, tingkat: D.tenant.tingkat, nama: t?.nama, api: !!t?.api, zoom_iklan: !!t?.zoom_iklan, grup: true, multi: (t?.batas_bisnis || 1) > 1, batas_bisnis: t?.batas_bisnis || 1 }; },
+  async bonus() { return { grup: { url: 'https://chat.whatsapp.com/contoh', ket: 'Grup WhatsApp konsultasi tools & iklan' }, pasang: { url: 'https://wa.me/6281234567890', ket: 'Jadwalkan bantuan pasang via Zoom' }, zoom: { url: 'https://zoom.us/j/123', ket: 'Kelas teknik iklan Meta · Kamis pekan ke-2, 19.30 WIB' } }; },
   async tagihan() { return wait(D.tagihan.slice()); },
   async langganan(b) {
     await wait();
@@ -521,7 +532,7 @@ const demo = {
     return { ok: true, status: 'menunggu' };
   },
   async isSuperadmin() { return true; },
-  async batasWa() { return 3; },
+  async batasWa() { return 5; },
   async notif(lingkup) { return wait({ rows: (lingkup === 'sa' ? D.notifSA : D.notifBisnis).slice(), dibaca_at: D.dibaca[lingkup] || null }); },
   async notifBaca(lingkup) { D.dibaca[lingkup] = new Date().toISOString(); },
   async appSetting() { return { ...D.setting }; },
@@ -539,7 +550,12 @@ const demo = {
       case 'sa_simpan_rahasia': { const r = S.rahasia.find((x) => x.kunci === a.p_kunci); Object.assign(r, a.p_nilai ? { terisi: true, akhir: '…' + a.p_nilai.slice(-4), updated_at: new Date().toISOString() } : { terisi: false, akhir: null }); if (a.p_kunci === 'telegram_bot_token') D.setting.bot_ok = !!a.p_nilai; return null; }
       case 'sa_status_rahasia': return S.rahasia.map((r) => ({ ...r }));
       case 'sa_buat_token_webhook': { const t = 'demo' + Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2); Object.assign(S.rahasia[1], { terisi: true, akhir: '…' + t.slice(-4), updated_at: new Date().toISOString() }); return t; }
-      case 'sa_paket': return S.paket.map((p) => ({ ...p }));
+      case 'sa_paket': return (await demo.hargaPaket()).map((p) => ({ ...p, aktif: true }));
+      case 'sa_tingkat': return D.tingkat.map((x) => ({ ...x }));
+      case 'sa_bonus': return S.bonusCfg || { grup_url: 'https://chat.whatsapp.com/contoh', grup_ket: 'Grup WhatsApp Aventra Leads' };
+      case 'sa_simpan_bonus': S.bonusCfg = a.p; return null;
+      case 'sa_simpan_tingkat': Object.assign(D.tingkat.find((x) => x.kode === a.p_kode), { nama: a.p_nama, slogan: a.p_slogan, batas_wa: a.p_batas_wa, batas_bisnis: a.p_batas_bisnis, api: a.p_api, zoom_iklan: a.p_zoom, grup: a.p_grup, aktif: a.p_aktif }); return null;
+      case 'sa_atur_tingkat': S.bisnis.find((b) => b.id === a.p_tenant).tingkat = a.p_tingkat || null; return null;
       case 'sa_simpan_paket': { const p = { kode: a.p_kode, nama: a.p_nama, harga: a.p_harga, hari: a.p_hari, catatan: a.p_catatan, urut: a.p_urut, aktif: a.p_aktif }; const i = S.paket.findIndex((x) => x.kode === a.p_kode); if (i >= 0) S.paket[i] = p; else S.paket.push(p); return null; }
       case 'sa_tagihan': return S.tagihan.slice();
       case 'sa_daftar_superadmin': return S.admin.slice();
