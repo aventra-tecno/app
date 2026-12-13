@@ -3,7 +3,7 @@ import { api } from './api.js';
 import { esc, icon } from './ui.js';
 
 const IKON = { putus: ['alert', 'merah'], tersambung: ['check', 'hijau'], pantau: ['eye', 'kuning'], lambat: ['clock', 'kuning'],
-  bayar: ['card', 'hijau'], order: ['tag', 'biru'], daftar: ['store', 'biru'], gateway: ['pulse', 'merah'], info: ['info', 'biru'] };
+  bayar: ['card', 'hijau'], order: ['tag', 'biru'], daftar: ['store', 'biru'], gateway: ['pulse', 'merah'], masukan: ['spark', 'biru'], info: ['info', 'biru'] };
 const lalu = (iso) => {
   const m = Math.round((Date.now() - Date.parse(iso)) / 60000);
   return m < 1 ? 'baru saja' : m < 60 ? `${m} mnt lalu` : m < 1440 ? `${Math.round(m / 60)} jam lalu` : `${Math.round(m / 1440)} hari lalu`;

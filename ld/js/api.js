@@ -141,6 +141,9 @@ const real = {
   async isSuperadmin() { const c = await client(); try { return !!must(await c.rpc('is_superadmin')); } catch { return false; } },
   async appSetting() { const c = await client(); try { return Object.fromEntries(must(await c.from('app_setting').select('kunci, nilai')).map((x) => [x.kunci, x.nilai])); } catch { return {}; } },
   async sa(fn, args = {}) { const c = await client(); return must(await c.rpc(fn, args)); },
+  // ----- usul fitur & lapor bug (v1.35.0) -----
+  async kirimMasukan(tid, jenis, isi, x = {}) { const c = await client(); return must(await c.rpc('kirim_masukan', { p_tenant: tid, p_jenis: jenis, p_isi: isi, p_halaman: x.halaman || null, p_versi: x.versi || null, p_perangkat: x.perangkat || null })); },
+  async masukanSaya() { const c = await client(); return must(await c.rpc('masukan_saya', { p_limit: 20 })); },
   async batasWa(tid) { const c = await client(); try { return Number(must(await c.rpc('batas_wa_bisnis', { p_tenant: tid }))) || 0; } catch { return 0; } },
   // ----- lonceng notifikasi (v1.27.0) -----
   async notif(lingkup) {
@@ -401,13 +404,18 @@ const D = (() => {
     { id: 1, jenis: 'bayar', judul: 'Pembayaran berhasil', isi: 'Pro 1 bulan aktif · Pro bertambah 30 hari', link: '#/pengaturan?tab=langganan', created_at: mn(60 * 30) },
   ];
   const dibaca = { sa: mn(20), [tid]: mn(60) };
+  const masukan = [
+    { id: 'mk3', tenant_id: tid, bisnis: 'KlinKlin', email: 'divisioperasional@klinklin.co.id', nama: 'Tim Operasional', jenis: 'fitur', isi: 'Mohon ditambah ekspor Data Chat ke Excel per cabang, untuk laporan mingguan ke owner.', halaman: '#/datachat', versi: '1.34.1', perangkat: '1366x768 · Chrome Windows', status: 'baru', balasan: null, created_at: mn(25) },
+    { id: 'mk2', tenant_id: tid, bisnis: 'Cuci Sofa Malang', email: 'budi.sofa@gmail.com', nama: 'Budi', jenis: 'bug', isi: 'Di HP, setelah scan QR nomor kedua, status masih "menunggu" padahal WA sudah tersambung. Harus refresh dulu.', halaman: '#/pengaturan?tab=wa', versi: '1.34.0', perangkat: '412x915 · Chrome Android', status: 'diproses', balasan: 'Terima kasih Pak Budi, sedang kami perbaiki. Sementara bisa tarik layar ke bawah untuk memuat ulang.', dibalas_at: mn(60 * 20), created_at: mn(60 * 26) },
+    { id: 'mk1', tenant_id: tid, bisnis: 'Mahyra Relaksia', email: 'akhmad@contoh.id', nama: 'Akhmad Janni', jenis: 'fitur', isi: 'Notifikasi Telegram kalau ada chat belum dibalas lebih dari 15 menit.', halaman: '#/pengaturan?tab=notif', versi: '1.22.0', perangkat: '412x915 · Chrome Android', status: 'selesai', balasan: 'Sudah tersedia di Pengaturan › Notifikasi (v1.23). Silakan dicoba ya 🙏', dibalas_at: mn(60 * 24 * 9), created_at: mn(60 * 24 * 12) },
+  ];
   const tingkat = [
     { kode: 'starter', nama: 'Starter', slogan: 'Untuk usaha dengan 1 CS', batas_wa: 1, batas_bisnis: 1, api: false, zoom_iklan: false, grup: true, urut: 1, aktif: true },
     { kode: 'growth', nama: 'Growth', slogan: 'Untuk tim CS sampai 5 orang', batas_wa: 5, batas_bisnis: 1, api: false, zoom_iklan: true, grup: true, urut: 2, aktif: true },
     { kode: 'scale', nama: 'Scale', slogan: 'Untuk banyak bisnis / cabang besar', batas_wa: 20, batas_bisnis: 10, api: true, zoom_iklan: true, grup: true, urut: 3, aktif: true }];
   const tg = [{ id: 'tg1', chat_id: '-100123', nama: 'Grup Owner Mahyra', aktif: true, created_at: new Date(now - 2 * 864e5).toISOString() }];
   const tagihan = [{ id: 'g1', paket: 'pro_1', nama_paket: 'Pro 1 bulan', harga: 199000, hari: 30, status: 'lunas', created_at: new Date(now - 20 * 864e5).toISOString(), lunas_at: new Date(now - 20 * 864e5).toISOString() }];
-  return { tenant, wa, clicks, leads, events, keys, insights, team, wa_sessions, tg, tagihan, setting, sa, tingkat, notifSA, notifBisnis, dibaca, adsToken: new Date(now - 3 * 864e5).toISOString(), token: new Date(now - 5 * 864e5).toISOString(), session: { user: { email: 'akhmad@contoh.id' } } };
+  return { tenant, wa, clicks, leads, events, keys, insights, team, wa_sessions, tg, tagihan, setting, sa, tingkat, notifSA, notifBisnis, dibaca, masukan, adsToken: new Date(now - 3 * 864e5).toISOString(), token: new Date(now - 5 * 864e5).toISOString(), session: { user: { email: 'akhmad@contoh.id' } } };
 })();
 const inRange = (iso, f, t) => iso >= f && iso < t;
 const sortDesc = (a) => a.slice().sort((x, y) => (x.created_at < y.created_at ? 1 : -1));
@@ -535,6 +543,8 @@ const demo = {
   async batasWa() { return 5; },
   async notif(lingkup) { return wait({ rows: (lingkup === 'sa' ? D.notifSA : D.notifBisnis).slice(), dibaca_at: D.dibaca[lingkup] || null }); },
   async notifBaca(lingkup) { D.dibaca[lingkup] = new Date().toISOString(); },
+  async kirimMasukan(t, jenis, isi, x = {}) { await wait(); const r = { id: 'mk' + Date.now(), tenant_id: t, bisnis: D.tenant.nama, email: D.session.user.email, nama: 'Akhmad Janni', jenis, isi, ...x, status: 'baru', balasan: null, created_at: new Date().toISOString() }; D.masukan.unshift(r); return r.id; },
+  async masukanSaya() { return wait(D.masukan.filter((m) => m.email === D.session.user.email).map((m) => ({ ...m }))); },
   async appSetting() { return { ...D.setting }; },
   async sa(fn, a = {}) {
     await wait();
@@ -558,6 +568,8 @@ const demo = {
       case 'sa_atur_tingkat': S.bisnis.find((b) => b.id === a.p_tenant).tingkat = a.p_tingkat || null; return null;
       case 'sa_simpan_paket': { const p = { kode: a.p_kode, nama: a.p_nama, harga: a.p_harga, hari: a.p_hari, catatan: a.p_catatan, urut: a.p_urut, aktif: a.p_aktif }; const i = S.paket.findIndex((x) => x.kode === a.p_kode); if (i >= 0) S.paket[i] = p; else S.paket.push(p); return null; }
       case 'sa_tagihan': return S.tagihan.slice();
+      case 'sa_masukan': return D.masukan.filter((m) => !a.p_status || m.status === a.p_status).map((m) => ({ ...m }));
+      case 'sa_balas_masukan': { const m = D.masukan.find((x) => x.id === a.p_id); m.status = a.p_status; if (a.p_balasan?.trim()) { m.balasan = a.p_balasan.trim(); m.dibalas_at = new Date().toISOString(); } return null; }
       case 'sa_daftar_superadmin': return S.admin.slice();
       case 'sa_minta_update_gateway': return null;
       case 'sa_kode_telegram': if (!S.tgKode || a.p_baru) S.tgKode = 'SA' + Math.random().toString(16).slice(2, 12).toUpperCase(); return S.tgKode;

@@ -96,8 +96,8 @@ export function mulaiTelegram({ db, token: tokenEnv, say }) {
   let jalan = false;
 
   // ---------------------------------------------------- notifikasi super admin (dari tabel notifikasi)
-  const SA_JENIS = { gateway: 'gateway', putus: 'putus', tersambung: 'putus', order: 'order', bayar: 'bayar', daftar: 'daftar' };
-  const SA_IKON = { gateway: '🖥️', putus: '⚠️', tersambung: '✅', order: '🛒', bayar: '💰', daftar: '🆕' };
+  const SA_JENIS = { gateway: 'gateway', putus: 'putus', tersambung: 'putus', order: 'order', bayar: 'bayar', daftar: 'daftar', masukan: 'masukan' };
+  const SA_IKON = { gateway: '🖥️', putus: '⚠️', tersambung: '✅', order: '🛒', bayar: '💰', daftar: '🆕', masukan: '💡' };
   async function periksaSA() {
     const { data: list } = await db.from('notifikasi').select('id, jenis, judul, isi, created_at')
       .eq('untuk_sa', true).is('tg_at', null).gte('created_at', new Date(Date.now() - 2 * 3600e3).toISOString()).order('id').limit(30);
@@ -106,7 +106,7 @@ export function mulaiTelegram({ db, token: tokenEnv, say }) {
       db.from('sa_telegram').select('chat_id').eq('aktif', true),
       db.from('app_setting').select('nilai').eq('kunci', 'sa_notif').maybeSingle(),
     ]);
-    const on = { gateway: true, putus: true, order: true, bayar: true, daftar: true, ...(set?.nilai || {}) };
+    const on = { gateway: true, putus: true, order: true, bayar: true, daftar: true, masukan: true, ...(set?.nilai || {}) };
     const kirimIni = list.filter((n) => on[SA_JENIS[n.jenis]] !== false);
     if (token && tujuan?.length && kirimIni.length) {
       const teks = `🛡️ <b>Super Admin · Aventra Leads</b>\n\n` + kirimIni.slice(0, 15).map((n) =>

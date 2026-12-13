@@ -1038,3 +1038,34 @@ html.no-scroll, html.no-scroll body { overflow: hidden; }
 .bonus-row small { display: block; color: var(--muted); font-size: 12.5px; }
 .bonus-ic { width: 38px; height: 38px; border-radius: 12px; background: #E3F7EA; color: #0E7C3A; display: grid; place-items: center; flex: none; } .bonus-ic .ic { width: 19px; height: 19px; }
 .px-tbl td { vertical-align: middle; } .px-tbl td:first-child { width: 56px; }
+
+/* ---- v1.35.0 · usul fitur & lapor bug ---- */
+.mk-akun { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 2px 0 14px; }
+.mk-akun .btn { justify-content: center; }
+.sheet-wrap .mk-akun { margin: 10px 0 4px; }
+.mk-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; background: var(--bg, #F3F6F5); border-radius: 12px; margin-bottom: 12px; }
+.mk-seg button { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 10px; border: 0; border-radius: 9px; background: transparent; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; }
+.mk-seg button.on { background: #fff; color: var(--ink, #14201C); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.mk-seg button[data-j="bug"].on { color: #B42318; }
+.mk-seg .ic { width: 17px; height: 17px; }
+#mkF textarea { width: 100%; resize: vertical; min-height: 110px; }
+.mk-info { margin: 6px 0 10px; }
+.mk-list { display: grid; gap: 8px; max-height: 300px; overflow: auto; }
+.mk-item { border: 1px solid var(--line, #E3EAE7); border-radius: 12px; padding: 10px 12px; }
+.mk-item p { margin: 6px 0 0; white-space: pre-wrap; word-break: break-word; font-size: 13.5px; }
+.mk-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mk-jenis { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: #1F5FBF; }
+.mk-jenis.bug { color: #B42318; }
+.mk-jenis .ic { width: 14px; height: 14px; }
+.mk-balas { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #EAF7EF; font-size: 13px; white-space: pre-wrap; }
+.mk-balas b { display: block; font-size: 11.5px; color: #0E7C3A; margin-bottom: 2px; }
+.mk-filter { flex-wrap: wrap; gap: 8px; }
+.mk-sa { display: grid; gap: 10px; }
+.mk-card { padding: 14px 16px; }
+.mk-card.baru { border-left: 3px solid #1F5FBF; }
+.mk-isi { margin: 8px 0; white-space: pre-wrap; word-break: break-word; }
+.mk-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--muted); }
+.mk-meta span { display: inline-flex; align-items: center; gap: 4px; } .mk-meta .ic { width: 13px; height: 13px; }
+.mk-ua { display: block; margin-top: 4px; font-size: 11px; word-break: break-all; }
+.btn.ok { background: #0E9F4F; border-color: #0E9F4F; color: #fff; }
+@media (max-width: 760px) { .mk-filter .seg { width: 100%; overflow-x: auto; } .mk-card .btn-row .btn { flex: 1; } }

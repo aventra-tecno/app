@@ -3,6 +3,7 @@
 // plus daftar bisnis, pengguna, dan tagihan. Semua aksi lewat RPC sa_* yang dicek is_superadmin() di database.
 import { api } from '../api.js';
 import { FUNCTIONS_URL } from '../config.js';
+import { STATUS_MASUKAN } from '../masukan.js';
 import { esc, num, rp, waktu, modal, toast, icon, copyText, $, $$ } from '../ui.js';
 
 const tglPendek = (iso) => (iso ? new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-');
@@ -16,7 +17,7 @@ const lalu = (iso) => {
 // dipanggil dari panel super admin (app.js · routeSA) dengan sub = bagian yang dibuka
 export async function render(el, ctx) {
   if (!ctx.state.superadmin) { el.innerHTML = '<div class="card"><b>Khusus super admin</b></div>'; return; }
-  const fn = { ringkasan, bisnis, pengguna, harga, bayar, bot, email, pixel, umum, tagihan }[ctx.sub] || ringkasan;
+  const fn = { ringkasan, bisnis, pengguna, harga, bayar, bot, email, pixel, umum, tagihan, masukan }[ctx.sub] || ringkasan;
   el.innerHTML = '<div class="loading">Memuat…</div>';
   try { await fn(el, ctx); }
   catch (e) { el.innerHTML = `<div class="note bad"><div>${esc(e.message)}${/function|does not exist|relation/i.test(e.message) ? '. Jalankan update SQL terbaru dulu.' : ''}</div></div>`; }
@@ -324,10 +325,11 @@ const SA_JENIS = [['gateway', 'Gateway WhatsApp mati / menyala lagi', 'Dicek dar
   ['putus', 'Nomor WA bisnis mana pun terputus / tersambung lagi', 'Perangkat dikeluarkan dari HP CS atau sesi error'],
   ['order', 'Order baru (tagihan dibuat)', 'Pengguna menekan Bayar sekarang di tab Langganan'],
   ['bayar', 'Pembayaran masuk', 'Tagihan lunas lewat Mayar'],
-  ['daftar', 'Bisnis baru daftar', 'Termasuk email pemiliknya']];
+  ['daftar', 'Bisnis baru daftar', 'Termasuk email pemiliknya'],
+  ['masukan', 'Usul fitur / lapor bug baru', 'Dikirim pengguna dari menu Akun saya']];
 async function telegramSA(box, botName, daftar, cfg) {
   if (!daftar) { box.innerHTML = '<div class="note warn"><div>Jalankan <b>update-1.27.sql</b> dulu untuk notifikasi Telegram super admin.</div></div>'; return; }
-  const on = { gateway: true, putus: true, order: true, bayar: true, daftar: true, ...(cfg || {}) };
+  const on = { gateway: true, putus: true, order: true, bayar: true, daftar: true, masukan: true, ...(cfg || {}) };
   const kode = await api.sa('sa_kode_telegram', { p_baru: false });
   box.innerHTML = `<h3>${icon('shield')}Telegram Super Admin</h3>
     <div class="grid2 g-top">
@@ -563,4 +565,51 @@ async function tagihan(el) {
     <tbody>${list.map((g) => `<tr><td data-l="Tanggal">${waktu(g.created_at)}</td><td data-l="Bisnis"><b>${esc(g.bisnis)}</b></td><td data-l="Paket">${esc(g.paket)}</td>
       <td class="r" data-l="Jumlah">${rp(g.harga)}</td><td data-l="Status"><span class="badge ${S[g.status]?.[0] || ''}">${S[g.status]?.[1] || g.status}</span></td>
       <td data-l="Lunas">${g.lunas_at ? waktu(g.lunas_at) : '-'}</td><td data-l="ID Mayar"><code class="small">${esc((g.mayar_id || '-').slice(0, 8))}</code></td></tr>`).join('') || '<tr><td colspan="7" class="empty">Belum ada tagihan.</td></tr>'}</tbody></table></div></div>`;
+}
+
+// ---------------------------------------------------------------- Usul fitur & lapor bug (v1.35.0)
+async function masukan(el) {
+  let list = await api.sa('sa_masukan', { p_status: null, p_limit: 500 });
+  let filt = 'buka', jenis = '';
+  const draw = () => {
+    const rows = list.filter((m) => (filt === 'buka' ? ['baru', 'diproses'].includes(m.status) : !filt || m.status === filt) && (!jenis || m.jenis === jenis));
+    const n = (s) => list.filter((m) => m.status === s).length;
+    el.innerHTML = `<div class="toolbar mk-filter">
+        <div class="seg">${[['buka', `Perlu ditangani (${n('baru') + n('diproses')})`], ['selesai', 'Selesai'], ['ditolak', 'Belum bisa'], ['', 'Semua']].map(([k, l]) => `<button data-f="${k}" class="${k === filt ? 'on' : ''}">${l}</button>`).join('')}</div>
+        <div class="seg">${[['', 'Semua jenis'], ['fitur', 'Usulan'], ['bug', 'Bug']].map(([k, l]) => `<button data-jn="${k}" class="${k === jenis ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+      <div class="mk-sa">${rows.map((m) => { const [k, l] = STATUS_MASUKAN[m.status] || ['', m.status]; return `
+        <div class="card mk-card ${m.status === 'baru' ? 'baru' : ''}" data-id="${m.id}">
+          <div class="mk-top"><span class="mk-jenis ${m.jenis}">${icon(m.jenis === 'bug' ? 'bug' : 'spark')}${m.jenis === 'bug' ? 'Bug' : 'Usulan'}</span>
+            <span class="badge ${k}">${l}</span><small class="muted grow">${waktu(m.created_at)}</small></div>
+          <p class="mk-isi">${esc(m.isi)}</p>
+          <div class="mk-meta"><span>${icon('store')}${esc(m.bisnis || '-')}</span><span>${icon('users')}${esc(m.nama ? `${m.nama} · ${m.email}` : m.email || '-')}</span>
+            ${m.halaman ? `<span>${icon('file')}${esc(m.halaman)}</span>` : ''}${m.versi ? `<span>v${esc(m.versi)}</span>` : ''}</div>
+          ${m.perangkat ? `<small class="muted mk-ua">${esc(m.perangkat)}</small>` : ''}
+          ${m.balasan ? `<div class="mk-balas"><b>Balasan · ${waktu(m.dibalas_at)}</b>${esc(m.balasan)}</div>` : ''}
+          <div class="btn-row mt-s"><button class="btn sm primary" data-a="balas">${icon('send')}${m.balasan ? 'Ubah balasan' : 'Balas'}</button>
+            ${m.status !== 'diproses' ? `<button class="btn sm" data-s="diproses">${icon('clock')}Dikerjakan</button>` : ''}
+            ${m.status !== 'selesai' ? `<button class="btn sm ok" data-s="selesai">${icon('check')}Selesai</button>` : ''}</div>
+        </div>`; }).join('') || '<div class="card empty">Tidak ada usulan atau laporan di sini.</div>'}</div>`;
+    $$('[data-f]', el).forEach((b) => (b.onclick = () => { filt = b.dataset.f; draw(); }));
+    $$('[data-jn]', el).forEach((b) => (b.onclick = () => { jenis = b.dataset.jn; draw(); }));
+    $$('.mk-card', el).forEach((c) => {
+      const m = list.find((x) => x.id === c.dataset.id);
+      const simpan = async (status, balasan) => {
+        await api.sa('sa_balas_masukan', { p_id: m.id, p_status: status, p_balasan: balasan ?? null });
+        list = await api.sa('sa_masukan', { p_status: null, p_limit: 500 }); draw();
+      };
+      c.querySelectorAll('[data-s]').forEach((b) => (b.onclick = async () => { try { await simpan(b.dataset.s); toast('Status diperbarui, pengirim mendapat notifikasi'); } catch (e) { toast(e.message, 'err'); } }));
+      c.querySelector('[data-a=balas]').onclick = () => {
+        const md = modal(m.jenis === 'bug' ? 'Balas laporan bug' : 'Balas usulan', `<form class="form" id="bf">
+          <p class="mk-isi muted">${esc(m.isi)}</p>
+          <textarea name="b" rows="4" required minlength="2" placeholder="Tulis balasan untuk ${esc(m.nama || m.email || 'pengirim')}">${esc(m.balasan || '')}</textarea>
+          <label>Status<select name="s">${Object.entries(STATUS_MASUKAN).map(([k, [, l]]) => `<option value="${k}" ${k === (m.status === 'baru' ? 'diproses' : m.status) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          <small class="muted">Balasan muncul di lonceng bisnis ${esc(m.bisnis || '')} dan di riwayat kiriman pengirim.</small>
+          <button class="btn primary block">Kirim balasan</button></form>`);
+        const f = md.el.querySelector('#bf');
+        f.onsubmit = async (e) => { e.preventDefault(); try { await simpan(f.s.value, f.b.value.trim()); md.close(); toast('Balasan terkirim'); } catch (err) { toast(err.message, 'err'); } };
+      };
+    });
+  };
+  draw();
 }

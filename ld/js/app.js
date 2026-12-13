@@ -1,6 +1,7 @@
 // Aventra Leads · kerangka aplikasi, login, router
 import { api } from './api.js';
 import { pasangLonceng } from './lonceng.js';
+import { bukaMasukan } from './masukan.js';
 import { showLogin as loginPage, stopLogin } from './login.js';
 import { APP_VERSION, DEMO } from './config.js';
 import { esc, icon, toast, modal, isPro, $, $$, RANGE_LABEL, customLabel, range, ymdLocal, metaDates, tzBeda } from './ui.js';
@@ -153,7 +154,7 @@ function renderShell() {
       </div>
       <nav class="side-nav">${navHtml(pages)}</nav>
       <div class="side-foot">
-        <button class="me" id="meBtn" title="Ganti nama"><span class="avatar">${esc(initial)}</span><div>
+        <button class="me" id="meBtn" title="Akun saya · usul fitur & lapor bug"><span class="avatar">${esc(initial)}</span><div>
           <b>${esc(state.nama || 'Tanpa nama')}</b><small>${esc(state.user?.email ?? '')}</small>
           <small class="me-role">${esc(state.jabatan || roleLbl)} · v${APP_VERSION}${DEMO ? ' · DEMO' : ''}</small></div></button>
         ${paketHtml()}
@@ -181,12 +182,14 @@ function renderShell() {
   drawSync();
   pasangLonceng($('#bellBox'), state.tenant.id);
   $('#meBtn').onclick = () => {
-    const m = modal('Akun saya', `<form class="form" id="nf"><label>Nama<input name="nama" required value="${esc(state.nama || '')}" placeholder="mis. Akhmad Janni"></label>
+    const m = modal('Akun saya', `<div class="mk-akun"><button type="button" class="btn" data-mk="fitur">${icon('spark')}Usul fitur</button><button type="button" class="btn" data-mk="bug">${icon('bug')}Lapor bug</button></div>
+      <form class="form" id="nf"><label>Nama<input name="nama" required value="${esc(state.nama || '')}" placeholder="mis. Akhmad Janni"></label>
       <p class="muted small">Tampil di pojok kiri bawah dan di daftar Tim & Akses.</p><button class="btn primary block">Simpan nama</button></form>
       <form class="form mt" id="pwf"><div class="field-lbl">Ubah password</div>
         <input name="p1" type="password" required minlength="6" autocomplete="new-password" placeholder="Password baru (min. 6 karakter)">
         <input name="p2" type="password" required minlength="6" autocomplete="new-password" placeholder="Ulangi password baru">
         <button class="btn block">Simpan password baru</button></form>`);
+    m.el.querySelectorAll('[data-mk]').forEach((b) => (b.onclick = () => { m.close(); bukaMasukan(state, b.dataset.mk); }));
     const pw = m.el.querySelector('#pwf');
     pw.onsubmit = async (e) => {
       e.preventDefault(); if (!pw.reportValidity()) return;
@@ -318,6 +321,7 @@ function lainnyaBisnis(pages) {
     <div class="sheet-akun"><span class="avatar">${esc((state.nama || state.user?.email || '?').trim()[0].toUpperCase())}</span>
       <div class="grow"><b>${esc(state.nama || 'Tanpa nama')}</b><small>${esc(state.jabatan || roleLbl)} · ${esc(state.user?.email || '')}</small></div>
       <button class="btn sm" data-a="nama">${icon('edit')}</button></div>
+    <div class="mk-akun"><button class="btn" data-mk="fitur">${icon('spark')}Usul fitur</button><button class="btn" data-mk="bug">${icon('bug')}Lapor bug</button></div>
     ${paketHtml()}
     <div class="sheet-lbl">Bisnis</div>
     <div class="sheet-biz">${state.tenants.map((t) => `<button data-biz="${t.id}" class="${t.id === state.tenant.id ? 'on' : ''}">${icon('store')}<span>${esc(t.nama)}</span>${t.id === state.tenant.id ? icon('check') : ''}</button>`).join('')}
@@ -331,6 +335,7 @@ function lainnyaBisnis(pages) {
   sh.el.querySelectorAll('[data-biz]').forEach((b) => (b.onclick = () => { sh.tutup(); if (b.dataset.biz !== state.tenant.id) gantiBisnis(b.dataset.biz); }));
   sh.el.querySelector('[data-a=tambah]').onclick = () => { sh.tutup(); tambahBisnis(); };
   sh.el.querySelector('[data-a=nama]').onclick = () => { sh.tutup(); $('#meBtn').click(); };
+  sh.el.querySelectorAll('[data-mk]').forEach((b) => (b.onclick = () => { sh.tutup(); bukaMasukan(state, b.dataset.mk); }));
   sh.el.querySelector('[data-a=keluar]').onclick = async () => { sh.tutup(); await api.signOut(); location.hash = ''; boot(); };
 }
 function lainnyaSA() {
@@ -407,6 +412,8 @@ async function route() {
   const ok = PAGES.filter(allowed);
   if (!ok.length) { $('#page').innerHTML = '<div class="card"><b>Belum ada menu untuk akun ini</b><p class="muted">Minta owner/admin membuka akses menu di Tim & Akses.</p></div>'; return; }
   const page = ok.find((p) => p.id === id) || ok[0];
+  // dari lonceng: balasan usulan/laporan → buka riwayat kiriman
+  if (/[?&]masukan=1/.test(location.hash)) { history.replaceState(null, '', '#/' + page.id); setTimeout(() => bukaMasukan(state), 0); }
   $$('.side-nav a').forEach((a) => a.classList.toggle('active', a.dataset.page === page.id));
   // kelompok berisi menu aktif selalu terbuka
   const bukaSet = grupBuka();
@@ -450,6 +457,7 @@ const SA_MENU = [
   { id: 'bisnis', label: 'Daftar Bisnis', pendek: 'Bisnis', icon: 'store' },
   { id: 'pengguna', label: 'Pengguna', icon: 'users' },
   { id: 'tagihan', label: 'Tagihan', icon: 'file' },
+  { id: 'masukan', label: 'Usul & Bug', icon: 'spark' },
   { id: 'harga', label: 'Paket & Harga', icon: 'tag' },
   { id: 'bayar', label: 'Pembayaran Mayar', icon: 'card' },
   { id: 'bot', label: 'Bot Telegram', icon: 'send' },
