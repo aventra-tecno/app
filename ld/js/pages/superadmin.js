@@ -30,7 +30,7 @@ async function ringkasan(el) {
   el.innerHTML = `
   <div class="kpis">
     <div class="kpi"><small>Bisnis terdaftar</small><b>${num(r.bisnis)}</b><span>${num(r.pengguna)} akun pengguna</span></div>
-    <div class="kpi"><small>Pro berbayar</small><b>${num(r.pro)}</b><span>${num(r.uji_coba)} uji coba · ${num(r.gratis)} gratis</span></div>
+    <div class="kpi"><small>Pro berbayar</small><b>${num(r.pro)}</b><span>${num(r.gratis)} belum / tidak aktif${r.uji_coba ? ` · ${num(r.uji_coba)} uji coba lama` : ''}</span></div>
     <div class="kpi"><small>Pendapatan bulan ini</small><b>${rp(r.pendapatan_bulan)}</b><span>total ${rp(r.pendapatan_total)}</span></div>
     <div class="kpi"><small>Chat masuk 7 hari</small><b>${num(r.chat_7hari)}</b><span>${num(r.nomor_wa)} nomor WA terhubung</span></div>
   </div>
@@ -59,7 +59,7 @@ async function bisnis(el) {
   const status = (b) => {
     if (b.perlu_aktivasi) return ['bad', 'Belum aktif'];
     const s = sisaHari(b.plan_until);
-    if (b.aktif !== 'pro') return ['bad', b.plan === 'pro' ? 'Habis' : 'Gratis'];
+    if (b.aktif !== 'pro') return ['bad', b.plan === 'pro' ? 'Habis' : 'Belum bayar'];
     if (b.trial_mulai && !b.dibayar) return ['warn', `Uji coba · ${s} hr`];
     return ['ok', s == null ? 'Pro ∞' : `Pro · ${s} hr`];
   };
@@ -68,7 +68,7 @@ async function bisnis(el) {
       && (!f || (f === 'pro' && b.aktif === 'pro' && !(b.trial_mulai && !b.dibayar)) || (f === 'uji' && b.aktif === 'pro' && b.trial_mulai && !b.dibayar) || (f === 'free' && b.aktif !== 'pro')));
     el.innerHTML = `<div class="toolbar">
       <label class="search grow sa-search">${icon('search')}<input id="saQ" placeholder="Cari nama bisnis, awalan, atau email owner" value="${esc(q)}"></label>
-      <select id="saF" class="mini"><option value="">Semua paket</option><option value="pro" ${f === 'pro' ? 'selected' : ''}>Pro berbayar</option><option value="uji" ${f === 'uji' ? 'selected' : ''}>Uji coba</option><option value="free" ${f === 'free' ? 'selected' : ''}>Gratis / habis</option></select>
+      <select id="saF" class="mini"><option value="">Semua paket</option><option value="pro" ${f === 'pro' ? 'selected' : ''}>Pro berbayar</option><option value="uji" ${f === 'uji' ? 'selected' : ''}>Uji coba</option><option value="free" ${f === 'free' ? 'selected' : ''}>Belum bayar / habis</option></select>
     </div>
     <div class="card flush"><div class="tbl-wrap"><table class="tbl sa-tbl"><thead><tr><th>Bisnis</th><th>Owner</th><th>Paket</th><th class="r">Tim</th><th class="r">Nomor WA</th><th class="r">Klik 30h</th><th class="r">Chat 30h</th><th class="r">Dibayar</th><th>Daftar</th><th></th></tr></thead>
       <tbody>${rows.map((b) => { const [c, t] = status(b); return `<tr>
@@ -93,7 +93,7 @@ async function bisnis(el) {
       <p class="muted small">Sekarang: <b>${status(b)[1]}</b>${b.plan_until ? ` (sampai ${tglPendek(b.plan_until)})` : ''}. Owner: ${esc(b.owner_email || '-')}</p>
       <div class="role-pick">
         <label class="role-opt"><input type="radio" name="plan" value="pro" ${b.plan === 'pro' ? 'checked' : ''}><span><b>Pro</b><small>Semua fitur</small></span></label>
-        <label class="role-opt"><input type="radio" name="plan" value="free" ${b.plan !== 'pro' ? 'checked' : ''}><span><b>Gratis</b><small>Fitur Pro terkunci</small></span></label>
+        <label class="role-opt"><input type="radio" name="plan" value="free" ${b.plan !== 'pro' ? 'checked' : ''}><span><b>Tidak aktif</b><small>Aplikasi terkunci</small></span></label>
       </div>
       <div id="proBox">
         <div class="field-lbl">Tambah masa aktif dari ${b.plan_until && Date.parse(b.plan_until) > Date.now() ? 'tanggal berakhir' : 'hari ini'}</div>
@@ -165,7 +165,7 @@ async function harga(el) {
       <div class="row2"><label>Kode<input name="kode" required pattern="[a-z0-9_]{2,30}" value="${esc(p.kode)}" ${baru ? '' : 'disabled'} placeholder="pro_6"></label>
         <label>Nama<input name="nama" required value="${esc(p.nama)}" placeholder="Pro 6 bulan"></label></div>
       <div class="row2"><label>Harga (Rp)<input name="harga" required inputmode="numeric" value="${p.harga}"></label>
-        <label>Masa aktif (hari)<input name="hari" type="number" min="1" required value="${p.hari}"></label></div>
+        <label>Masa aktif (hari)<input name="hari" type="number" min="30" required value="${p.hari}"></label></div>
       <label>Keterangan singkat<input name="catatan" value="${esc(p.catatan || '')}" placeholder="Hemat ±10%"></label>
       <div class="row2"><label>Urutan<input name="urut" type="number" value="${p.urut ?? 0}"></label>
         <label class="check" style="align-self:end"><input type="checkbox" name="aktif" ${p.aktif ? 'checked' : ''}><span>Tampilkan ke pengguna</span></label></div>
@@ -176,6 +176,7 @@ async function harga(el) {
       e.preventDefault();
       const h = Number(String(f.harga.value).replace(/\D/g, ''));
       if (h < 1000) return toast('Harga minimal Rp1.000', 'err');
+      if (Number(f.hari.value) < 30) return toast('Langganan minimal 30 hari (1 bulan)', 'err');
       try {
         await api.sa('sa_simpan_paket', { p_kode: (f.kode.value || p.kode).trim(), p_nama: f.nama.value.trim(), p_harga: h, p_hari: Number(f.hari.value), p_catatan: f.catatan.value, p_urut: Number(f.urut.value) || 0, p_aktif: f.aktif.checked });
         m.close(); toast('Paket disimpan'); harga(el);
@@ -425,19 +426,17 @@ async function umum(el, ctx) {
   el.innerHTML = `<div class="grid2 g-top">
     <form class="card form" id="uf">
       <h3>${icon('gear')}Pengaturan semua bisnis</h3>
-      <label>Masa uji coba Pro untuk bisnis baru<span class="inline-num"><input name="trial" type="number" min="0" max="90" value="${esc(set.trial_hari ?? 14)}"> hari</span></label>
-      <small class="muted">0 = tanpa uji coba. Satu pemilik hanya dapat uji coba sekali.</small>
       <label>Alamat aplikasi (kembali setelah bayar)<input name="app" value="${esc(set.app_url || 'https://app.aventra.id/app/ld/')}"></label>
       <div class="field-lbl">Notifikasi bawaan bisnis baru</div>
       <label class="check"><input type="checkbox" name="putus" ${nd.putus ? 'checked' : ''}><span>Nomor WA terputus</span></label>
       <label class="check"><input type="checkbox" name="pantau" ${nd.pantau ? 'checked' : ''}><span>Temuan Pantau Chat</span></label>
       <label>Chat belum dibalas<select name="lambat">${[[0, 'Mati'], [15, '15 menit'], [30, '30 menit'], [60, '1 jam']].map(([v, l]) => `<option value="${v}" ${Number(nd.lambat_menit) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="field-lbl">Bisnis tambahan (bisnis ke-2 dst milik owner yang sama)</div>
-      <label class="check"><input type="checkbox" name="wajib" ${ab.tambahan_wajib_bayar ? 'checked' : ''}><span><b>Wajib berlangganan dulu</b><small class="muted block">bisnis baru terkunci sampai paket Pro dibayar (tanpa uji coba)</small></span></label>
+      <label class="check"><input type="checkbox" name="wajib" ${ab.tambahan_wajib_bayar ? 'checked' : ''}><span><b>Kenakan biaya aktivasi</b><small class="muted block">untuk bisnis ke-2 dst milik owner yang sama (semua bisnis tetap wajib berlangganan)</small></span></label>
       <label>Biaya aktivasi bisnis tambahan (Rp, sekali bayar)<input name="biaya" inputmode="numeric" value="${esc(ab.biaya_tambahan || 0)}" placeholder="0 = tanpa biaya"></label>
       <div class="field-lbl">Batas nomor WA CS per bisnis</div>
-      <div class="row2"><label>Paket Gratis<input name="wa_free" type="number" min="0" max="200" value="${esc(ab.batas_wa_free)}"></label>
-        <label>Paket Pro / uji coba<input name="wa_pro" type="number" min="0" max="200" value="${esc(ab.batas_wa_pro)}"></label></div>
+      <div class="row2"><label>Belum / tidak berlangganan<input name="wa_free" type="number" min="0" max="200" value="${esc(ab.batas_wa_free)}"></label>
+        <label>Berlangganan Pro<input name="wa_pro" type="number" min="0" max="200" value="${esc(ab.batas_wa_pro)}"></label></div>
       <small class="muted">0 = tanpa batas. Bisa diubah khusus per bisnis di menu Daftar Bisnis › Paket. Nomor yang sudah ada tidak dihapus.</small>
       <label>Pengumuman untuk semua pengguna<textarea name="umum" rows="3" placeholder="mis. Pemeliharaan server Minggu 02.00–03.00 WIB">${esc(set.pengumuman || '')}</textarea></label>
       <small class="muted">Tampil sebagai bilah kuning di atas setiap halaman. Kosongkan untuk menyembunyikan.</small>
@@ -455,7 +454,6 @@ async function umum(el, ctx) {
     e.preventDefault();
     const f = e.target;
     try {
-      await api.sa('sa_simpan_setting', { p_kunci: 'trial_hari', p_nilai: Math.max(0, Math.min(90, Number(f.trial.value) || 0)) });
       await api.sa('sa_simpan_setting', { p_kunci: 'app_url', p_nilai: f.app.value.trim() });
       await api.sa('sa_simpan_setting', { p_kunci: 'notif_default', p_nilai: { putus: f.putus.checked, pantau: f.pantau.checked, lambat_menit: Number(f.lambat.value) } });
       await api.sa('sa_simpan_setting', { p_kunci: 'pengumuman', p_nilai: f.umum.value.trim() });

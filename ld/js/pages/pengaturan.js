@@ -2,7 +2,7 @@
 import { api } from '../api.js';
 import { FUNCTIONS_URL, SCRIPT_URL } from '../config.js';
 import { esc, num, waktu, jam, modal, toast, icon, copyText, metaDates, isPro, kunciPro, $, $$ } from '../ui.js';
-import { loadTenantData } from '../app.js';
+import { loadTenantData, terkunci } from '../app.js';
 
 let tab = 'bisnis';
 const TABS = { bisnis: 'Bisnis', pixel: 'Pixel & Token', meta: 'Meta Ads', wa: 'Nomor WA & Scan QR', pantau: 'Pantau & Closing ★', notif: 'Notifikasi', langganan: 'Langganan', pasang: 'Pasang di Landing Page', tes: 'Tes Pemasangan', ext: 'Ekstensi WhatsApp', api: 'API untuk ERP' };
@@ -11,8 +11,8 @@ export async function render(el, ctx) {
   try { const lompat = sessionStorage.getItem('ld_set_tab'); if (lompat && TABS[lompat]) { tab = lompat; sessionStorage.removeItem('ld_set_tab'); } } catch { /* abaikan */ }
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
   if (TABS[q.get('tab')]) tab = q.get('tab');
-  if (ctx.state.tenant.perlu_aktivasi) tab = 'langganan';   // bisnis belum aktif: hanya Langganan
-  const tabs = ctx.state.tenant.perlu_aktivasi ? { langganan: TABS.langganan } : TABS;
+  if (terkunci()) tab = 'langganan';   // belum berlangganan / habis: hanya Langganan
+  const tabs = terkunci() ? { langganan: TABS.langganan } : TABS;
   el.innerHTML = `<div class="tabs">${Object.entries(tabs).map(([k, v]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${v}</button>`).join('')}</div><div id="tabBody"></div>`;
   $('.tabs', el).onclick = (e) => {
     const b = e.target.closest('[data-t]'); if (!b) return;
@@ -834,14 +834,13 @@ async function langgananTab(el, ctx) {
   catch (e) { el.innerHTML = `<div class="note bad"><div>${esc(e.message)}. Jalankan update-1.23.sql dulu.</div></div>`; return; }
   const pro = isPro(t);
   const sisa = t.plan_until ? Math.ceil((Date.parse(t.plan_until) - Date.now()) / 864e5) : null;
-  const uji = pro && t.trial_mulai && !tagihan.some((g) => g.status === 'lunas');
   const rp = (n) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
   const STATUS = { menunggu: ['warn', 'Menunggu bayar'], lunas: ['ok', 'Lunas'], batal: ['', 'Batal'] };
   el.innerHTML = `<div class="stack narrow-l">
-    ${t.perlu_aktivasi ? `<div class="kunci-bisnis card">${icon('lock')}<h2>Aktifkan bisnis ini</h2><p>Pilih paket di bawah. Setelah pembayaran diterima, semua menu langsung terbuka.</p></div>` : ''}
+    ${terkunci() ? `<div class="kunci-bisnis card">${icon('lock')}<h2>${pro ? 'Aktifkan bisnis ini' : t.plan_until && !t.perlu_aktivasi ? 'Perpanjang langganan' : 'Pilih paket langganan'}</h2><p>Minimal 1 bulan. Setelah pembayaran diterima, semua menu langsung terbuka.</p></div>` : ''}
     <div class="status-paket ${pro ? '' : 'free'}">${icon(pro ? 'award' : 'lock')}<div class="grow">
-      <b>${pro ? (uji ? 'Uji coba Pro' : 'Paket Pro') : 'Paket Gratis'}</b>
-      <small>${pro ? (sisa != null ? `Aktif sampai ${new Date(t.plan_until).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })} · sisa ${sisa} hari` : 'Aktif tanpa batas waktu') : 'Fitur Pro (Pantau Chat, Data Chat, Closing rate, notifikasi Pantau) terkunci'}</small></div></div>
+      <b>${pro ? 'Paket Pro' : 'Belum berlangganan'}</b>
+      <small>${pro ? (sisa != null ? `Aktif sampai ${new Date(t.plan_until).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })} · sisa ${sisa} hari` : 'Aktif tanpa batas waktu') : 'Pilih paket di bawah untuk membuka semua menu'}</small></div></div>
     <form class="card form" id="bf">
       <h3>${icon('card')}${pro ? 'Perpanjang' : 'Aktifkan'} Pro untuk ${esc(t.nama)}</h3>
       <div class="paket-grid">${paket.map((p, i) => `<label class="paket-card"><input type="radio" name="paket" value="${esc(p.kode)}" ${i === 0 ? 'checked' : ''}>

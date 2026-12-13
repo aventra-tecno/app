@@ -3,7 +3,7 @@ import { api } from './api.js';
 import { pasangLonceng } from './lonceng.js';
 import { showLogin as loginPage, stopLogin } from './login.js';
 import { APP_VERSION, DEMO } from './config.js';
-import { esc, icon, toast, modal, $, $$, RANGE_LABEL, customLabel, range, ymdLocal, metaDates, tzBeda } from './ui.js';
+import { esc, icon, toast, modal, isPro, $, $$, RANGE_LABEL, customLabel, range, ymdLocal, metaDates, tzBeda } from './ui.js';
 
 export const state = {
   user: null, tenants: [], tenant: null, role: 'cs', nama: null, jabatan: null, menus: null, wa: [],
@@ -129,8 +129,7 @@ function paketHtml() {
   const t = state.tenant;
   const pro = t.plan === 'pro' && (!t.plan_until || Date.parse(t.plan_until) > Date.now());
   const sisa = t.plan_until ? Math.ceil((Date.parse(t.plan_until) - Date.now()) / 864e5) : null;
-  const uji = pro && t.trial_mulai && sisa != null && sisa <= 14 && Date.parse(t.plan_until) - Date.parse(t.trial_mulai) <= 15 * 864e5;
-  const teks = !pro ? 'Paket Gratis' : uji ? `Uji coba Pro · sisa ${sisa} hari` : sisa != null ? `Pro · sisa ${sisa} hari` : 'Pro';
+  const teks = !pro ? 'Belum berlangganan' : sisa != null ? `Pro · sisa ${sisa} hari` : 'Pro';
   const tegas = !pro || (sisa != null && sisa <= 5);
   return `<a class="paket ${pro ? 'pro' : ''} ${tegas ? 'tegas' : ''}" href="#/pengaturan?tab=langganan">${icon(pro ? 'award' : 'lock')}<span>${teks}</span><b>${pro && !tegas ? 'Detail' : 'Bayar'}</b></a>`;
 }
@@ -256,11 +255,13 @@ async function gantiBisnis(id) {
   try { localStorage.setItem('ld_tenant', id); } catch { /* abaikan */ }
   await loadTenantData(); renderShell(); route();
 }
+// bisnis harus berlangganan aktif untuk dipakai (super admin tidak dikunci)
+export function terkunci() { return !state.superadmin && !!state.tenant && (state.tenant.perlu_aktivasi || !isPro(state.tenant)); }
 function infoBisnisTambahan() {
   const a = { tambahan_wajib_bayar: true, biaya_tambahan: 0, ...(state.setting?.aturan_bisnis || {}) };
-  if (!state.tenants?.length || !a.tambahan_wajib_bayar || state.superadmin) return '';
-  const b = Number(a.biaya_tambahan) || 0;
-  return `<div class="note warn"><div><b>Bisnis tambahan perlu berlangganan.</b> Bisnis baru langsung terkunci sampai paket Pro dibayar${b ? `, ditambah biaya aktivasi <b>Rp${b.toLocaleString('id-ID')}</b> sekali bayar` : ''}. Tidak ada uji coba gratis untuk bisnis kedua dan seterusnya.</div></div>`;
+  if (state.superadmin) return '';
+  const b = state.tenants?.length && a.tambahan_wajib_bayar ? Number(a.biaya_tambahan) || 0 : 0;
+  return `<div class="note warn"><div><b>Bisnis baru perlu berlangganan.</b> Setelah dibuat, pilih paket (minimal 1 bulan) di menu Langganan${b ? `, ditambah biaya aktivasi bisnis tambahan <b>Rp${b.toLocaleString('id-ID')}</b> sekali bayar` : ''}.</div></div>`;
 }
 function tambahBisnis() {
   {
@@ -421,13 +422,14 @@ async function route() {
   pullTenant();
   const el = $('#page');
   const my = ++seq;
-  // bisnis tambahan yang belum dibayar: semua menu terkunci kecuali Pengaturan › Langganan
-  if (state.tenant.perlu_aktivasi && page.id !== 'pengaturan') {
-    const biaya = Number(state.tenant.biaya_tambahan) || 0;
-    el.innerHTML = `<div class="kunci-bisnis card">${icon('lock')}<h2>Bisnis "${esc(state.tenant.nama)}" belum aktif</h2>
-      <p>Bisnis kedua dan seterusnya perlu berlangganan Pro dulu sebelum bisa dipakai${biaya ? `, ditambah biaya aktivasi <b>Rp${biaya.toLocaleString('id-ID')}</b> (sekali bayar)` : ''}.</p>
-      <a class="btn primary" href="#/pengaturan?tab=langganan">${icon('card')}Aktifkan sekarang</a>
-      ${state.tenants.length > 1 ? '<small class="muted">Bisnis lain Anda tetap bisa dipakai. Ganti bisnis lewat pilihan bisnis di menu.</small>' : ''}</div>`;
+  // belum berlangganan / langganan habis: semua menu terkunci kecuali Pengaturan › Langganan (super admin bebas)
+  if (terkunci() && page.id !== 'pengaturan') {
+    const t = state.tenant, biaya = Number(t.biaya_tambahan) || 0, habis = t.plan === 'pro' && t.plan_until && !t.perlu_aktivasi;
+    el.innerHTML = `<div class="kunci-bisnis card">${icon('lock')}<h2>${habis ? 'Langganan berakhir' : 'Mulai berlangganan'}</h2>
+      <p>${habis ? `Langganan "${esc(t.nama)}" berakhir ${new Date(t.plan_until).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}. Perpanjang untuk membuka semua menu lagi. Data Anda tetap tersimpan.`
+        : `Pilih paket (minimal 1 bulan) untuk mulai memakai Aventra Leads di "${esc(t.nama)}"${biaya ? `. Bisnis tambahan dikenai biaya aktivasi <b>Rp${biaya.toLocaleString('id-ID')}</b> sekali bayar` : ''}.`}</p>
+      <a class="btn primary" href="#/pengaturan?tab=langganan">${icon('card')}${habis ? 'Perpanjang sekarang' : 'Pilih paket'}</a>
+      ${state.tenants.length > 1 ? '<small class="muted">Ganti bisnis lewat pilihan bisnis di menu.</small>' : ''}</div>`;
     return;
   }
   el.innerHTML = '<div class="loading">Memuat…</div>';

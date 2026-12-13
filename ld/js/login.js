@@ -26,7 +26,7 @@ export function showLogin(root, onDone, mode = 'masuk') {
   function draw(m) {
     if (m === 'masuk' || m === 'daftar') {
       const daftar = m === 'daftar';
-      f.innerHTML = `${head(daftar ? 'Buat akun' : 'Masuk', daftar ? 'Gratis, cukup email dan password' : 'Masuk ke Aventra Leads')}
+      f.innerHTML = `${head(daftar ? 'Buat akun' : 'Masuk', daftar ? 'Daftar dengan email dan password' : 'Masuk ke Aventra Leads')}
         ${field('mail', 'email', 'email', 'Email', 'required autocomplete="email"')}
         ${field('lock', 'password', 'password', daftar ? 'Password (min. 6 karakter)' : 'Password', `required minlength="6" autocomplete="${daftar ? 'new-password' : 'current-password'}"`)}
         ${daftar ? '' : '<div class="lg-row"><a href="#" id="lupa">Lupa password?</a></div>'}
