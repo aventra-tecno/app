@@ -454,6 +454,7 @@ const SA_MENU = [
   { id: 'bayar', label: 'Pembayaran Mayar', icon: 'card' },
   { id: 'bot', label: 'Bot Telegram', icon: 'send' },
   { id: 'email', label: 'Email (Gmail)', icon: 'mail' },
+  { id: 'pixel', label: 'Pixel Landing', icon: 'target' },
   { id: 'umum', label: 'Pengaturan Umum', icon: 'gear' },
 ];
 function renderSA() {

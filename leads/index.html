@@ -278,7 +278,7 @@ footer a { color: rgba(255, 255, 255, .75); text-decoration: none; }
 <section id="harga">
   <div class="wrap">
     <div class="judul muncul"><small>Harga</small><h2>Pilih paket sesuai jumlah CS Anda</h2><p>Langganan 1, 3, 6 bulan, atau 1 tahun. Makin lama makin hemat. Bayar lewat QRIS, transfer bank, atau e-wallet, langsung aktif setelah pembayaran diterima.</p></div>
-    <div class="dur muncul" id="dur"><button data-b="1">1 bulan</button><button data-b="3" class="on">3 bulan</button><button data-b="6">6 bulan</button><button data-b="12">1 tahun</button></div>
+    <div class="dur muncul" id="dur"><button data-b="1">1 bulan</button><button data-b="3">3 bulan</button><button data-b="6">6 bulan</button><button data-b="12" class="on">1 tahun</button></div>
     <div class="harga" id="daftarHarga"></div>
     <div class="termasuk muncul"><h3>Semua paket sudah termasuk</h3>
       <ul class="cek"><li>Inbox WhatsApp & penanda iklan</li><li>Leads & closing per iklan</li><li>Lead & Purchase ke Meta (CAPI)</li><li>Data Chat harian</li><li>Pantau Chat</li><li>Kinerja & kecepatan balas CS</li><li>Notifikasi Telegram</li><li>Grup konsultasi tools & iklan</li><li>Dibantu pasang via Zoom</li></ul></div>
@@ -316,33 +316,39 @@ footer a { color: rgba(255, 255, 255, .75); text-decoration: none; }
 <a class="wa-mengambang" id="waBtn" href="#" target="_blank" rel="noopener" aria-label="Tanya lewat WhatsApp" hidden><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.4-.7-2.9-1.1-4.7-4.1-4.9-4.3-.1-.2-1.2-1.6-1.2-3s.8-2.2 1-2.5c.3-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.4c-.1.2-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.2.1.7-.1 1.3z"/></svg></a>
 
 <script>
-// ------------------------------------------------------------- PENGATURAN (ubah di sini)
-const PIXEL_ID = '';                 // isi ID Meta Pixel untuk iklan Aventra Leads, mis. '123456789012345'
-const WA_NOMOR = '';                 // isi nomor WA untuk tanya-tanya, mis. '6281234567890' (kosong = tombol disembunyikan)
-const WA_PESAN = 'Halo, saya mau tanya tentang Aventra Leads';
+// Pengaturan Pixel & tombol WhatsApp diambil dari Super Admin › Pixel Landing
 const SUPABASE_URL = 'https://ydpyiwrznodxskpcwfcr.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_UYQMNd2FcKM6teFf_3AVfA_NnyZyJbu';   // kunci publik (aman di browser)
-// ------------------------------------------------------------------------------
+let CFG = {};
+const lacak = (kunci, ev, data) => { try { if (CFG.pixel_id && CFG[kunci] !== false && window.fbq) fbq('track', ev, data || {}); } catch (e) {} };
 
 document.getElementById('thn').textContent = new Date().getFullYear();
-
-// Meta Pixel (hanya bila PIXEL_ID diisi)
-if (PIXEL_ID) {
-  !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
-  fbq('init', PIXEL_ID); fbq('track', 'PageView');
-  setTimeout(() => fbq('track', 'ViewContent', { content_name: 'Aventra Leads' }), 8000);
-}
-// tombol daftar: bawa parameter iklan (utm, fbclid) ke halaman daftar + catat Lead di Pixel
+// tombol daftar membawa parameter iklan (utm, fbclid) ke aplikasi
 const qs = location.search.replace(/^\?/, '');
+const urlDaftar = (paket) => '../ld/?daftar=1' + (paket ? '&paket=' + encodeURIComponent(paket) : '') + (qs ? '&' + qs : '');
 document.querySelectorAll('[data-daftar]').forEach((a) => {
-  if (qs) a.href = '../ld/?daftar=1&' + qs;
-  a.addEventListener('click', () => { try { if (PIXEL_ID) fbq('track', 'Lead', { content_name: 'Daftar Aventra Leads' }); } catch (e) {} });
+  a.href = urlDaftar();
+  a.addEventListener('click', () => lacak('lead', 'Lead', { content_name: 'Daftar Aventra Leads' }));
 });
-// tombol WhatsApp
-if (WA_NOMOR) { const w = document.getElementById('waBtn'); w.href = `https://wa.me/${WA_NOMOR}?text=${encodeURIComponent(WA_PESAN)}`; w.hidden = false;
-  w.addEventListener('click', () => { try { if (PIXEL_ID) fbq('track', 'Contact'); } catch (e) {} }); }
+function pasangPixel(c) {
+  CFG = c || {};
+  if (CFG.pixel_id) {
+    !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
+    fbq('init', CFG.pixel_id);
+    if (CFG.pageview !== false) fbq('track', 'PageView');
+    if (CFG.viewcontent !== false) setTimeout(() => lacak('viewcontent', 'ViewContent', { content_name: 'Landing Aventra Leads' }), (Number(CFG.viewcontent_detik) || 8) * 1000);
+  }
+  if (CFG.wa_nomor) {
+    const w = document.getElementById('waBtn');
+    w.href = `https://wa.me/${String(CFG.wa_nomor).replace(/\D/g, '')}?text=${encodeURIComponent(CFG.wa_pesan || 'Halo, saya mau tanya tentang Aventra Leads')}`;
+    w.hidden = false;
+    w.addEventListener('click', () => lacak('contact', 'Contact'));
+  }
+}
 
-const rp = (n) => 'Rp' + Number(n).toLocaleString('id-ID');
+const rp = (n) => 'Rp' + Math.round(Number(n)).toLocaleString('id-ID');
+// harga per bulan ringkas: 100000 → Rp100rb, 119166 → Rp119rb, 1250000 → Rp1,25jt
+const rpPendek = (n) => { n = Math.round(Number(n)); return n >= 1e6 ? 'Rp' + (Math.round(n / 1e4) / 100).toLocaleString('id-ID') + 'jt' : n >= 1000 ? 'Rp' + Math.round(n / 1000).toLocaleString('id-ID') + 'rb' : 'Rp' + n; };
 const ambil = (path) => fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 // paket & harga langsung dari pengaturan Super Admin (Paket & Harga)
 let TK = [
@@ -351,8 +357,7 @@ let TK = [
   { kode: 'scale', nama: 'Scale', slogan: 'Untuk banyak bisnis / cabang besar', batas_wa: 20, batas_bisnis: 10, api: true, zoom_iklan: true, grup: true }];
 const H0 = { starter: [149000, 425000, 805000, 1430000], growth: [349000, 995000, 1885000, 3350000], scale: [999000, 2845000, 5395000, 9590000] };
 let HP = Object.entries(H0).flatMap(([k, v]) => [1, 3, 6, 12].map((b, i) => ({ tingkat: k, bulan: b, harga: v[i] })));
-let bulan = 3;
-const daftarHref = () => document.querySelector('[data-daftar]').getAttribute('href');
+let bulan = 12;
 function gambarHarga() {
   document.querySelectorAll('#dur button').forEach((b) => b.classList.toggle('on', Number(b.dataset.b) === bulan));
   document.getElementById('daftarHarga').innerHTML = TK.map((k) => {
@@ -366,16 +371,20 @@ function gambarHarga() {
     const unggul = k.kode === 'growth';
     return `<div class="paket ${unggul ? 'unggul' : ''}">${unggul ? '<span class="pita-kecil">Paling dipilih</span>' : ''}
       <h3>${k.nama.replace(/</g, '&lt;')}</h3><div class="sub">${(k.slogan || '').replace(/</g, '&lt;')}</div>
-      <div class="rp">${rp(p.harga)}<small>${bulan > 1 ? ` / ${bulan === 12 ? '1 tahun' : bulan + ' bulan'}` : ' / bulan'}</small></div>
-      ${bulan > 1 ? `<div class="ket">≈ ${rp(Math.round(p.harga / bulan / 1000) * 1000)} per bulan</div>` : '<div class="ket">Bayar per bulan</div>'}
-      ${hemat > 0 ? `<span class="hemat">Hemat ${rp(hemat)}</span>` : ''}
+      <div class="rp">${rpPendek(p.harga / bulan)}<small> /bulan</small></div>
+      <div class="ket">${bulan > 1 ? `Dibayar ${rp(p.harga)} per ${bulan === 12 ? 'tahun' : bulan + ' bulan'}` : 'Dibayar per bulan'}</div>
+      ${hemat > 0 ? `<span class="hemat">Hemat ${rp(hemat)} dibanding bulanan</span>` : ''}
       <ul>${f.map(([ok, l]) => `<li class="${ok ? '' : 'tidak'}">${l}</li>`).join('')}</ul>
-      <a class="btn btn-utama" href="${daftarHref()}" data-daftar-paket>Pilih ${k.nama.replace(/</g, '&lt;')}</a></div>`;
+      <a class="btn btn-utama" href="${urlDaftar(k.kode + '_' + bulan)}" data-daftar-paket data-nilai="${p.harga}" data-nama="${(k.nama + ' ' + bulan + ' bulan').replace(/"/g, '')}">Pilih ${k.nama.replace(/</g, '&lt;')}</a></div>`;
   }).join('');
-  document.querySelectorAll('[data-daftar-paket]').forEach((a) => a.addEventListener('click', () => { try { if (PIXEL_ID) fbq('track', 'Lead'); } catch (e) {} }));
+  document.querySelectorAll('[data-daftar-paket]').forEach((a) => a.addEventListener('click', () => {
+    lacak('pilih_paket', 'AddToCart', { currency: 'IDR', value: Number(a.dataset.nilai), content_name: a.dataset.nama, content_type: 'product' });
+    lacak('lead', 'Lead', { content_name: 'Daftar Aventra Leads' });
+  }));
 }
 document.getElementById('dur').onclick = (e) => { const b = e.target.closest('[data-b]'); if (b) { bulan = Number(b.dataset.b); gambarHarga(); } };
 gambarHarga();
+ambil('app_setting?select=nilai&kunci=eq.landing_cfg').then((r) => pasangPixel(r?.[0]?.nilai));
 Promise.all([ambil('tingkat_paket?select=kode,nama,slogan,batas_wa,batas_bisnis,api,zoom_iklan,grup,urut&aktif=eq.true&order=urut'),
   ambil('harga_paket?select=tingkat,bulan,harga&aktif=eq.true&hari=gte.30&tingkat=not.is.null')]).then(([tk, hp]) => {
   if (Array.isArray(tk) && tk.length && Array.isArray(hp) && hp.length) {

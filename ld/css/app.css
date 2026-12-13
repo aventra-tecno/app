@@ -1037,3 +1037,4 @@ html.no-scroll, html.no-scroll body { overflow: hidden; }
 .bonus-row { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--line, #E3EAE7); border-radius: 14px; }
 .bonus-row small { display: block; color: var(--muted); font-size: 12.5px; }
 .bonus-ic { width: 38px; height: 38px; border-radius: 12px; background: #E3F7EA; color: #0E7C3A; display: grid; place-items: center; flex: none; } .bonus-ic .ic { width: 19px; height: 19px; }
+.px-tbl td { vertical-align: middle; } .px-tbl td:first-child { width: 56px; }

@@ -1,6 +1,7 @@
 // Aventra Leads · halaman login sederhana (v1.30.0): masuk, daftar, lupa password, password baru — tanpa animasi latar
 import { api } from './api.js';
 import { esc, icon, toast } from './ui.js';
+import { lacak } from './pixel.js';
 
 const logo = `<img class="lg-logo" src="img/logo-lockup.png" alt="Aventra" onerror="this.outerHTML='<b class=&quot;lg-logo brand-text&quot;>aventra</b>'">`;
 export const stopLogin = () => {};   // dipertahankan untuk app.js (dulu menghentikan animasi)
@@ -41,6 +42,7 @@ export function showLogin(root, onDone, mode = 'masuk') {
         try {
           if (daftar) {
             const r = await api.signUp(f.email.value.trim(), f.password.value);
+            lacak('daftar', 'CompleteRegistration', { content_name: 'Akun Aventra Leads' }, r?.user?.id ? 'daftar_' + r.user.id : undefined);
             if (r?.session) return onDone();                    // konfirmasi email dimatikan: langsung masuk
             const em = f.email.value.trim();
             f.innerHTML = `${head('Cek email Anda', 'Satu langkah lagi')}

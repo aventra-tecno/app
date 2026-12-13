@@ -3,6 +3,7 @@ import { api } from '../api.js';
 import { FUNCTIONS_URL, SCRIPT_URL } from '../config.js';
 import { esc, num, waktu, jam, modal, toast, icon, copyText, metaDates, isPro, kunciPro, $, $$ } from '../ui.js';
 import { loadTenantData, terkunci } from '../app.js';
+import { lacak, cookieMeta } from '../pixel.js';
 
 let tab = 'bisnis';
 const TABS = { bisnis: 'Bisnis', pixel: 'Pixel & Token', meta: 'Meta Ads', wa: 'Nomor WA & Scan QR', pantau: 'Pantau & Closing ★', notif: 'Notifikasi', langganan: 'Langganan', pasang: 'Pasang di Landing Page', tes: 'Tes Pemasangan', ext: 'Ekstensi WhatsApp', api: 'API untuk ERP' };
@@ -845,8 +846,13 @@ async function langgananTab(el, ctx) {
   const STATUS = { menunggu: ['warn', 'Menunggu bayar'], lunas: ['ok', 'Lunas'], batal: ['', 'Batal'] };
   const namaTk = tingkat.find((k) => k.kode === t.tingkat)?.nama || (pro ? 'Pro' : '');
   const DUR = [[1, '1 bulan'], [3, '3 bulan'], [6, '6 bulan'], [12, '1 tahun']].filter(([b]) => paket.some((p) => p.bulan === b));
-  let bulan = DUR.some(([b]) => b === 3) ? 3 : DUR[0]?.[0];
+  let bulan = DUR.some(([b]) => b === 12) ? 12 : DUR[0]?.[0];
   let pilih = tingkat.some((k) => k.kode === t.tingkat) ? t.tingkat : (tingkat[1] || tingkat[0])?.kode;
+  // paket yang dipilih di landing page
+  try {
+    const [k, b] = String(localStorage.getItem('ld_paket_pilihan') || '').split('_');
+    if (!pro && tingkat.some((x) => x.kode === k)) { pilih = k; if (DUR.some(([d]) => d === Number(b))) bulan = Number(b); }
+  } catch { /* abaikan */ }
   const fiturList = (k) => [
     [true, `${k.batas_wa ? `${k.batas_wa} nomor WA CS` : 'Nomor WA CS tanpa batas'}${k.batas_bisnis > 1 ? ' per bisnis' : ''}`],
     [k.batas_bisnis > 1, k.batas_bisnis > 1 ? `Bisa tambah bisnis (maks. ${k.batas_bisnis})` : 'Tambah bisnis'],
@@ -907,7 +913,10 @@ async function langgananTab(el, ctx) {
   const cek = async (id, diam = false) => {
     try {
       const r = await api.langganan({ aksi: 'cek', tagihan_id: id });
-      if (r.status === 'lunas') { await segar(); toast('Pembayaran diterima. Pro aktif ✓'); setTimeout(() => location.reload(), 900); }
+      if (r.status === 'lunas') {
+        if (r.tagihan_id) lacak('purchase', 'Purchase', { currency: 'IDR', value: r.harga, content_name: r.paket }, 'tagihan_' + r.tagihan_id);
+        await segar(); toast('Pembayaran diterima. Paket aktif ✓'); setTimeout(() => location.reload(), 1500);
+      }
       else if (!diam) toast('Belum ada pembayaran untuk tagihan ini', 'err');
     } catch (e) { if (!diam) toast(e.message, 'err'); }
   };
@@ -920,8 +929,9 @@ async function langgananTab(el, ctx) {
     if (!p) return toast('Pilih paket dulu', 'err');
     if (pro && t.tingkat && p.tingkat !== t.tingkat && !confirm(`Ganti paket ke ${tingkat.find((k) => k.kode === p.tingkat)?.nama}? Fitur dan batas nomor WA mengikuti paket baru setelah pembayaran diterima.`)) return;
     btn.disabled = true; btn.textContent = 'Membuat tagihan…';
+    lacak('checkout', 'InitiateCheckout', { currency: 'IDR', value: p.harga, content_name: p.nama, content_ids: [p.kode], content_type: 'product' });
     try {
-      const r = await api.langganan({ aksi: 'buat', tenant_id: t.id, paket: p.kode, hp: f.hp.value });
+      const r = await api.langganan({ aksi: 'buat', tenant_id: t.id, paket: p.kode, hp: f.hp.value, ...cookieMeta() });
       if (r.link) location.href = r.link; else { toast('Tagihan dibuat (mode demo)'); langgananTab(el, ctx); }
     } catch (err) { toast(err.message, 'err'); btn.disabled = false; btn.innerHTML = `${icon('card')}Bayar sekarang`; }
   };

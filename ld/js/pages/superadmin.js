@@ -16,7 +16,7 @@ const lalu = (iso) => {
 // dipanggil dari panel super admin (app.js · routeSA) dengan sub = bagian yang dibuka
 export async function render(el, ctx) {
   if (!ctx.state.superadmin) { el.innerHTML = '<div class="card"><b>Khusus super admin</b></div>'; return; }
-  const fn = { ringkasan, bisnis, pengguna, harga, bayar, bot, email, umum, tagihan }[ctx.sub] || ringkasan;
+  const fn = { ringkasan, bisnis, pengguna, harga, bayar, bot, email, pixel, umum, tagihan }[ctx.sub] || ringkasan;
   el.innerHTML = '<div class="loading">Memuat…</div>';
   try { await fn(el, ctx); }
   catch (e) { el.innerHTML = `<div class="note bad"><div>${esc(e.message)}${/function|does not exist|relation/i.test(e.message) ? '. Jalankan update SQL terbaru dulu.' : ''}</div></div>`; }
@@ -441,6 +441,68 @@ async function email(el, ctx) {
     try { await api.langganan({ aksi: 'tes_email' }); toast(`Email tes terkirim ke ${ctx.state.user?.email}. Cek kotak masuk / Spam.`); }
     catch (err) { toast(/Username and Password not accepted|535/i.test(err.message) ? 'Gmail menolak: periksa alamat & App Password (bukan password biasa)' : err.message, 'err'); }
     finally { b.disabled = false; b.innerHTML = `${icon('send')}Kirim email tes`; }
+  };
+}
+
+// ---------------------------------------------------------------- Pixel landing page Aventra Leads
+const PIX_EV = [
+  ['pageview', 'PageView', 'Landing page', 'Setiap kali landing page dibuka'],
+  ['viewcontent', 'ViewContent', 'Landing page', 'Pengunjung bertahan beberapa detik (atur di bawah)'],
+  ['pilih_paket', 'AddToCart', 'Landing page', 'Klik tombol "Pilih Starter/Growth/Scale" (dengan nilai harga)'],
+  ['lead', 'Lead', 'Landing page', 'Klik tombol daftar / berlangganan / pilih paket'],
+  ['contact', 'Contact', 'Landing page', 'Klik tombol WhatsApp mengambang'],
+  ['daftar', 'CompleteRegistration', 'Aplikasi', 'Akun baru berhasil dibuat'],
+  ['checkout', 'InitiateCheckout', 'Aplikasi', 'Klik "Bayar sekarang" di tab Langganan (dengan nilai)'],
+  ['purchase', 'Purchase', 'Aplikasi + server', 'Pembayaran langganan lunas: browser + Conversions API, tanpa dobel'],
+];
+async function pixel(el) {
+  const [set, rah] = await Promise.all([api.appSetting(), api.sa('sa_status_rahasia')]);
+  const c = { pixel_id: '', test_code: '', viewcontent_detik: 8, wa_nomor: '', wa_pesan: 'Halo, saya mau tanya tentang Aventra Leads', ...(set.landing_cfg || {}) };
+  const tok = rah.find((r) => r.kunci === 'landing_capi_token');
+  if (!tok) { el.innerHTML = '<div class="note warn"><div>Jalankan <b>update-1.32.sql</b> dulu.</div></div>'; return; }
+  el.innerHTML = `<form class="stack" id="pxF">
+    <div class="grid2 g-top">
+      <div class="card form">
+        <h3>${icon('target')}Pixel Meta</h3>
+        <p class="muted small">Pixel untuk iklan <b>Aventra Leads sendiri</b> (landing page app.aventra.id/app/leads/ dan halaman daftar/bayar). Bukan Pixel pelanggan.</p>
+        <label>Pixel ID (Dataset ID)<input name="pixel_id" inputmode="numeric" value="${esc(c.pixel_id)}" placeholder="mis. 123456789012345"></label>
+        <label>Token Conversions API ${tok.terisi ? `<span class="badge ok">Terisi ${esc(tok.akhir || '')}</span>` : '<span class="badge">Belum diisi</span>'}
+          <input name="token" type="password" autocomplete="off" placeholder="${tok.terisi ? 'kosongkan bila tidak diganti' : 'EAA… (Events Manager › Settings › Generate access token)'}"></label>
+        <small class="muted">Token dipakai server untuk mengirim <b>Purchase</b> saat langganan lunas, tetap tercatat walau pembeli memakai pemblokir iklan. Disimpan rahasia, tidak bisa dibaca lagi.</small>
+        <label>Kode Test Events (opsional)<input name="test_code" value="${esc(c.test_code || '')}" placeholder="mis. TEST12345"></label>
+        <small class="muted">Isi hanya saat mengetes di Events Manager › Test events, lalu kosongkan lagi.</small>
+      </div>
+      <div class="card form">
+        <h3>${icon('chat')}Tombol WhatsApp di landing page</h3>
+        <label>Nomor WhatsApp<input name="wa_nomor" inputmode="tel" value="${esc(c.wa_nomor || '')}" placeholder="6281234567890 (kosong = tombol disembunyikan)"></label>
+        <label>Pesan awal<input name="wa_pesan" value="${esc(c.wa_pesan || '')}"></label>
+        <div class="note"><div>Landing page: <a href="https://app.aventra.id/app/leads/" target="_blank" rel="noopener">app.aventra.id/app/leads/</a><br>Pakai URL ini di iklan Meta. Parameter iklan (utm, fbclid) ikut terbawa ke halaman daftar.</div></div>
+      </div>
+    </div>
+    <div class="card form">
+      <h3>${icon('pulse')}Event yang dikirim</h3>
+      <div class="tbl-wrap"><table class="tbl px-tbl"><thead><tr><th></th><th>Event Meta</th><th>Tempat</th><th>Kapan</th></tr></thead><tbody>
+        ${PIX_EV.map(([k, ev, tempat, ket]) => `<tr><td><label class="switch"><input type="checkbox" name="ev_${k}" ${c[k] !== false ? 'checked' : ''}><span></span></label></td>
+          <td><b>${ev}</b></td><td>${tempat}</td><td class="muted">${ket}</td></tr>`).join('')}
+      </tbody></table></div>
+      <label>ViewContent dikirim setelah<span class="inline-num"><input name="detik" type="number" min="0" max="120" value="${esc(c.viewcontent_detik ?? 8)}"> detik di halaman</span></label>
+      <div class="note"><div><b>Saran optimasi iklan:</b> mulai dengan tujuan <b>Leads</b> (event Lead / CompleteRegistration). Setelah Purchase tercatat ±50 per minggu, ganti ke tujuan <b>Sales</b> dengan event <b>Purchase</b>.</div></div>
+      <button class="btn primary">Simpan pengaturan Pixel</button>
+    </div>
+  </form>`;
+  $('#pxF', el).onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const pid = f.pixel_id.value.replace(/\D/g, '');
+    if (f.pixel_id.value.trim() && pid.length < 10) return toast('Pixel ID berupa angka 15–16 digit', 'err');
+    const baru = { pixel_id: pid, test_code: f.test_code.value.trim(), viewcontent_detik: Math.max(0, Math.min(120, Number(f.detik.value) || 0)),
+      wa_nomor: f.wa_nomor.value.replace(/\D/g, '').replace(/^0/, '62'), wa_pesan: f.wa_pesan.value.trim(),
+      ...Object.fromEntries(PIX_EV.map(([k]) => [k, f['ev_' + k].checked])) };
+    try {
+      await api.sa('sa_simpan_setting', { p_kunci: 'landing_cfg', p_nilai: baru });
+      if (f.token.value.trim()) await api.sa('sa_simpan_rahasia', { p_kunci: 'landing_capi_token', p_nilai: f.token.value.trim() });
+      toast('Pengaturan Pixel disimpan'); pixel(el);
+    } catch (err) { toast(/check constraint/i.test(err.message) ? 'Jalankan update-1.32.sql dulu' : err.message, 'err'); }
   };
 }
 
