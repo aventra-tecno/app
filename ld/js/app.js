@@ -459,6 +459,7 @@ const SA_MENU = [
   { id: 'pengguna', label: 'Pengguna', icon: 'users' },
   { id: 'tagihan', label: 'Tagihan', icon: 'file' },
   { id: 'masukan', label: 'Usul & Bug', icon: 'spark' },
+  { id: 'tutorial', label: 'Video Tutorial', icon: 'play' },
   { id: 'harga', label: 'Paket & Harga', icon: 'tag' },
   { id: 'bayar', label: 'Pembayaran Mayar', icon: 'card' },
   { id: 'bot', label: 'Bot Telegram', icon: 'send' },

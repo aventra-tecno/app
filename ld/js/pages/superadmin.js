@@ -4,6 +4,7 @@
 import { api } from '../api.js';
 import { FUNCTIONS_URL } from '../config.js';
 import { STATUS_MASUKAN } from '../masukan.js';
+import { TUTORIAL, ytId, bukaVideo } from '../tutorial.js';
 import { esc, num, rp, waktu, modal, toast, icon, copyText, $, $$ } from '../ui.js';
 
 const tglPendek = (iso) => (iso ? new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '-');
@@ -17,7 +18,7 @@ const lalu = (iso) => {
 // dipanggil dari panel super admin (app.js · routeSA) dengan sub = bagian yang dibuka
 export async function render(el, ctx) {
   if (!ctx.state.superadmin) { el.innerHTML = '<div class="card"><b>Khusus super admin</b></div>'; return; }
-  const fn = { ringkasan, bisnis, pengguna, harga, bayar, bot, email, pixel, umum, tagihan, masukan }[ctx.sub] || ringkasan;
+  const fn = { ringkasan, bisnis, pengguna, harga, bayar, bot, email, pixel, umum, tagihan, masukan, tutorial }[ctx.sub] || ringkasan;
   el.innerHTML = '<div class="loading">Memuat…</div>';
   try { await fn(el, ctx); }
   catch (e) { el.innerHTML = `<div class="note bad"><div>${esc(e.message)}${/function|does not exist|relation/i.test(e.message) ? '. Jalankan update SQL terbaru dulu.' : ''}</div></div>`; }
@@ -613,4 +614,38 @@ async function masukan(el) {
     });
   };
   draw();
+}
+
+// ---------------------------------------------------------------- Video tutorial per bagian Pengaturan (v1.40.0)
+async function tutorial(el) {
+  const set = await api.appSetting();
+  const v = { ...(set.tutorial_video || {}) };
+  el.innerHTML = `<form class="card form" id="vf">
+    <h3>${icon('play')}Video tutorial di Pengaturan</h3>
+    <p class="muted small">Tempel link YouTube (biasa, Shorts, atau youtu.be). Tombol <b>Video</b> muncul di bagian itu untuk semua pengguna. Kosongkan untuk menyembunyikan.</p>
+    <div class="vt-list">${Object.entries(TUTORIAL).map(([k, t]) => `<div class="vt-row" data-k="${k}">
+      <span class="vt-thumb">${ytId(v[k]) ? `<img src="https://i.ytimg.com/vi/${ytId(v[k])}/mqdefault.jpg" alt="">` : icon('play')}</span>
+      <label class="grow">${esc(t.judul)}<input name="${k}" placeholder="https://youtu.be/…" value="${esc(v[k] || '')}"></label>
+      <button type="button" class="btn sm" data-lihat="${k}" ${ytId(v[k]) ? '' : 'disabled'}>Putar</button></div>`).join('')}</div>
+    <button class="btn primary">Simpan</button>
+  </form>`;
+  const f = $('#vf', el);
+  f.oninput = (e) => {
+    const r = e.target.closest('.vt-row'); if (!r) return;
+    const id = ytId(e.target.value);
+    r.querySelector('.vt-thumb').innerHTML = id ? `<img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="">` : icon('play');
+    r.querySelector('[data-lihat]').disabled = !id;
+    e.target.classList.toggle('err', !!e.target.value.trim() && !id);
+  };
+  $$('[data-lihat]', el).forEach((b) => (b.onclick = () => bukaVideo(f[b.dataset.lihat].value, TUTORIAL[b.dataset.lihat].judul)));
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const nilai = {};
+    for (const k of Object.keys(TUTORIAL)) {
+      const u = f[k].value.trim();
+      if (u && !ytId(u)) return toast(`Link ${TUTORIAL[k].judul} bukan link YouTube`, 'err');
+      if (u) nilai[k] = u;
+    }
+    try { await api.sa('sa_simpan_setting', { p_kunci: 'tutorial_video', p_nilai: nilai }); toast('Tersimpan'); } catch (err) { toast(/tidak dikenal/i.test(err.message) ? 'Jalankan update-1.37.sql dulu' : err.message, 'err'); }
+  };
 }

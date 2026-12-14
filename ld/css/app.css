@@ -1133,3 +1133,32 @@ mark.pemicu { background: #FFE58A; color: inherit; border-radius: 3px; padding: 
 .ib-basis { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; }
 .ib-basis[hidden] { display: none; }
 .ib-basis button { font-size: 12px; padding: 6px 8px; }
+
+/* ---- v1.40.0 · tutorial & video di Pengaturan ---- */
+.set-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.set-head .set-judul { margin: 0; }
+.set-head:has(> span:first-child:empty):not(:has(.bantuan)) { display: none; }
+.bantuan { display: inline-flex; gap: 6px; margin-left: auto; }
+.bantuan .btn { gap: 5px; }
+.bantuan .btn.vid { background: #FFECEC; color: #C62828; border-color: #F8CACA; }
+.bantuan .ic { width: 14px; height: 14px; }
+.modal.modal-tut, .modal.modal-video { max-width: 760px; width: calc(100vw - 24px); }
+.tut-img { border-radius: 12px; overflow: hidden; background: #EEF3F1; border: 1px solid var(--line, #E3EAE7); aspect-ratio: 16 / 10; display: grid; place-items: center; }
+.tut-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.tut-img.kosong img { display: none; } .tut-img.kosong::after { content: 'Gambar belum tersedia'; color: var(--muted); font-size: 13px; }
+.tut-teks { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0; }
+.tut-teks p { margin: 2px 0 0; font-size: 14.5px; }
+.tut-no { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #F59E0B; color: #fff; font-weight: 800; }
+.tut-nav { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tut-dot { display: flex; gap: 5px; } .tut-dot i { width: 7px; height: 7px; border-radius: 50%; background: #D5DED9; } .tut-dot i.on { background: var(--teal, #128C7E); width: 18px; border-radius: 4px; }
+.vid-box { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #000; }
+.vid-box iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.vt-list { display: grid; gap: 10px; }
+.vt-row { display: flex; gap: 10px; align-items: flex-end; }
+.vt-thumb { width: 80px; height: 45px; border-radius: 8px; background: #EEF3F1; display: grid; place-items: center; overflow: hidden; flex: none; color: #C62828; }
+.vt-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.vt-row input.err { border-color: #E05252; }
+@media (max-width: 640px) { .vt-thumb { display: none; } .bantuan .btn { padding: 5px 9px; } }
+.tut-img { cursor: zoom-in; }
+.tut-img.zoom { display: block; overflow: auto; cursor: zoom-out; -webkit-overflow-scrolling: touch; }
+.tut-img.zoom img { width: 230%; max-width: none; height: auto; }

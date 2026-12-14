@@ -4,6 +4,7 @@ import { FUNCTIONS_URL, SCRIPT_URL } from '../config.js';
 import { esc, num, waktu, jam, modal, toast, icon, copyText, metaDates, isPro, kunciPro, $, $$ } from '../ui.js';
 import { loadTenantData, terkunci } from '../app.js';
 import { lacak, cookieMeta } from '../pixel.js';
+import { tombolBantuan, bukaTutorial, bukaVideo } from '../tutorial.js';
 
 let tab = 'bisnis';
 // v1.36.0: tab diringkas jadi 6, isi tab lama jadi bagian di dalamnya
@@ -32,10 +33,17 @@ export async function render(el, ctx) {
     tab = b.dataset.t; tuju = null; clearInterval(tesTimer); clearInterval(gwTimer); $$('.tabs button', el).forEach((x) => x.classList.toggle('on', x === b)); draw();
   };
   const body = $('#tabBody', el);
+  render.setDimuat = false;   // link video terbaru dimuat sekali tiap halaman Pengaturan dibuka
   const draw = async () => {
     const list = BAGIAN[tab].filter((x) => !x[3] || x[3](ctx.state));
-    body.innerHTML = list.map(([k, judul]) => `<section class="set-bag" id="bag-${k}">${judul && list.length > 1 ? `<h2 class="set-judul">${judul}</h2>` : ''}<div></div></section>`).join('');
-    await Promise.all(list.map(([k, , fn]) => Promise.resolve(fn()(body.querySelector(`#bag-${k} > div`), ctx)).catch((e) => toast(e.message, 'err'))));
+    if (!render.setDimuat) { render.setDimuat = true; ctx.state.setting = await api.appSetting().catch(() => ctx.state.setting) || ctx.state.setting; }
+    const vids = ctx.state.setting?.tutorial_video || {};
+    body.innerHTML = list.map(([k, judul]) => `<section class="set-bag" id="bag-${k}"><div class="set-head">${judul && list.length > 1 ? `<h2 class="set-judul">${judul}</h2>` : '<span></span>'}${tombolBantuan(k, vids[k])}</div><div class="set-isi"></div></section>`).join('');
+    body.onclick = (e) => {
+      const t = e.target.closest('[data-tut]'); if (t) return bukaTutorial(t.dataset.tut, vids[t.dataset.tut]);
+      const v = e.target.closest('[data-vid]'); if (v) bukaVideo(vids[v.dataset.vid], 'Video tutorial');
+    };
+    await Promise.all(list.map(([k, , fn]) => Promise.resolve(fn()(body.querySelector(`#bag-${k} > .set-isi`), ctx)).catch((e) => toast(e.message, 'err'))));
     if (tuju) { const t = body.querySelector(`#bag-${tuju}`); tuju = null; if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   };
   draw();
