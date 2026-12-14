@@ -61,7 +61,7 @@ export function golongan(pesan, nama, c) {
   if ((k = kena(nama, c.lama_nama_kata))) return { cls: 'jn-lama', label: 'Cust lama', alasan: `nama kontak mengandung "${k}"` };
   if ((k = kena(pesan, c.lama_kata))) return { cls: 'jn-lama', label: 'Cust lama', alasan: `pesan mengandung "${k}"` };
   if (c.iklan_teks && (k = kena(pesan, c.teks))) return { cls: 'jn-iklan', label: 'Iklan', alasan: `teks iklan "${k}"` };
-  return { cls: 'jn-organik', label: 'Organik', alasan: 'tidak ada kata yang cocok (kecuali chat dari iklan CTWA / kode promo / pernah chat → otomatis)' };
+  return { cls: 'jn-organik', label: 'Organik', alasan: 'tidak ada kata yang cocok (chat iklan CTWA / kode promo → otomatis iklan, pernah closing → otomatis cust lama)' };
 }
 const bindCopy = (el) => $$('[data-copy]', el).forEach((b) => { b.onclick = () => copyText(b.dataset.copy); });
 
@@ -637,7 +637,7 @@ async function pantauTab(el, { state }) {
   try { aturan = await api.pantauAturan(t.id); }
   catch (e) { el.innerHTML = `<div class="note bad"><div>${esc(e.message)}. Jalankan update-1.20.sql dulu.</div></div>`; return; }
   const cfg = { semua: false, teks: [], nama_tanggal: false, order: [], order_mode: 'semua', jeda_hari: 3, lama_leads: true, lama_nama_tanggal: true, iklan_teks: true,
-    lama_kata: [], lama_nama_kata: [], abaikan_kata: [], abaikan_nama_kata: [], ...(t.closing_cfg || {}) };
+    lama_kata: [], lama_nama_kata: [], abaikan_kata: [], abaikan_nama_kata: [], abaikan_nomor: [], balas_auto: [], balas_auto_detik: 0, iklan_lanjut_hari: 30, ...(t.closing_cfg || {}) };
 
   const draw = () => {
     el.innerHTML = `<div class="grid2 g-top pantau-set">
@@ -669,25 +669,26 @@ async function pantauTab(el, { state }) {
           <label class="check"><input type="checkbox" name="nama_tanggal" ${cfg.nama_tanggal ? 'checked' : ''}><span><b>Nama kontak mengandung tanggal</b><small class="muted block">mis. "Budi Gubeng 9/12" atau "Rina 12 Des"</small></span></label>
         </fieldset>
         <fieldset><legend>2. Kata kunci golongan chat</legend>
-          <div class="kw-urut"><small class="muted">Diperiksa berurutan:</small><span style="background:#F3F4F6;color:#374151">1 Abaikan</span>→<span class="tg jn-lama">2 Cust lama</span>→<span class="tg jn-iklan">3 Iklan</span>→<span class="tg jn-organik">4 Organik (sisanya)</span></div>
+          <div class="kw-urut"><small class="muted">Diperiksa berurutan:</small><span style="background:#F3F4F6;color:#374151">1 Abaikan</span>→<span class="tg jn-lama">2 Cust lama (pernah closing)</span>→<span class="tg jn-iklan">3 Iklan</span>→<span class="tg jn-organik">4 Organik (sisanya)</span></div>
           <div class="kw-grid">
             <div class="kw-card">
               <h4><i class="kw-dot" style="background:#9CA3AF"></i>Abaikan (tidak dihitung)</h4>
               <small class="muted">Kurir, supplier, lamaran kerja, spam…</small>
               <label>Pesan pelanggan mengandung<textarea name="abaikan_kata" rows="3" placeholder="paket untuk&#10;kurir&#10;lowongan">${esc(cfg.abaikan_kata.join('\n'))}</textarea></label>
               <label>Nama kontak di HP CS mengandung<textarea name="abaikan_nama_kata" rows="2" placeholder="kurir&#10;supplier">${esc(cfg.abaikan_nama_kata.join('\n'))}</textarea></label>
+              <label>Nomor HP (satu per baris)<textarea name="abaikan_nomor" rows="2" inputmode="tel" placeholder="0812 3456 7890&#10;6285712345678">${esc((cfg.abaikan_nomor || []).join('\n'))}</textarea></label>
             </div>
             <div class="kw-card">
               <h4><i class="kw-dot" style="background:#7C5CE0"></i>Cust lama</h4>
-              <small class="muted">Otomatis: pernah chat di nomor ini sebelumnya.</small>
-              <label class="check"><input type="checkbox" name="lama_leads" ${cfg.lama_leads ? 'checked' : ''}><span>Nomornya sudah ada di <b>Leads</b></span></label>
+              <small class="muted">Otomatis: <b>pernah closing</b> sebelumnya (dari iklan maupun organik).</small>
+              <label class="check"><input type="checkbox" name="lama_leads" ${cfg.lama_leads ? 'checked' : ''}><span>Pernah <b>lunas</b> di menu Leads</span></label>
               <label class="check"><input type="checkbox" name="lama_nama_tanggal" ${cfg.lama_nama_tanggal ? 'checked' : ''}><span>Nama kontak <b>mengandung tanggal</b></span></label>
               <label>Pesan pertama mengandung<textarea name="lama_kata" rows="2" placeholder="order lagi&#10;langganan&#10;seperti biasa">${esc(cfg.lama_kata.join('\n'))}</textarea></label>
               <label>Nama kontak mengandung<textarea name="lama_nama_kata" rows="2" placeholder="member&#10;lgn">${esc(cfg.lama_nama_kata.join('\n'))}</textarea></label>
             </div>
             <div class="kw-card">
               <h4><i class="kw-dot" style="background:#2563EB"></i>Cust baru iklan</h4>
-              <small class="muted">Otomatis: chat dari iklan CTWA atau membawa kode promo landing page.</small>
+              <small class="muted">Otomatis: chat dari iklan CTWA atau membawa kode promo landing page. Chat organik yang kemudian membawa tanda iklan ikut jadi iklan.</small>
               <label>Pesan pertama mengandung (teks iklan)<textarea name="teks" rows="3" placeholder="Halo, saya mau tanya promo&#10;Saya mau pesan cuci AC">${esc(cfg.teks.join('\n'))}</textarea></label>
               <label class="check"><input type="checkbox" name="iklan_teks" ${cfg.iklan_teks ? 'checked' : ''}><span>Pakai kata di atas untuk golongan <b>Iklan</b></span></label>
             </div>
@@ -700,6 +701,15 @@ async function pantauTab(el, { state }) {
           </div>
           <label>Chat dihitung masuk lagi (kunjungan baru) jika pelanggan diam minimal
             <span class="inline-num"><input name="jeda_hari" type="number" min="1" max="60" value="${esc(cfg.jeda_hari)}"> hari</span></label>
+          <label>Chat belum closing tetap golongan awalnya (iklan tetap iklan) bila chat lagi dalam
+            <span class="inline-num"><input name="iklan_lanjut_hari" type="number" min="1" max="120" value="${esc(cfg.iklan_lanjut_hari || 30)}"> hari</span></label>
+        </fieldset>
+        <fieldset><legend>Kecepatan balas CS</legend>
+          <small class="muted">Salam otomatis / balas cepat WhatsApp Business tidak dihitung sebagai balasan CS.</small>
+          <label>Abaikan balasan CS yang berisi<textarea name="balas_auto" rows="2" placeholder="Terima kasih telah menghubungi&#10;Halo, selamat datang di">${esc((cfg.balas_auto || []).join('\n'))}</textarea></label>
+          <label>Abaikan juga balasan yang terkirim kurang dari … detik setelah pesan pelanggan
+            <span class="inline-num"><input name="balas_auto_detik" type="number" min="0" max="120" value="${esc(cfg.balas_auto_detik || 0)}"> detik</span></label>
+          <small class="muted">0 = mati. Saran 5 detik bila memakai salam otomatis.</small>
         </fieldset>
         <fieldset><legend>3. Coba aturan</legend>
           <div class="row2"><label>Pesan pertama pelanggan<input id="kwPesan" placeholder="mis. Halo kak mau order lagi"></label>
@@ -740,7 +750,10 @@ async function pantauTab(el, { state }) {
       const f = e.target;
       const baru = { semua: f.semua.checked, teks: baris(f.teks.value), nama_tanggal: f.nama_tanggal.checked, order: baris(f.order.value), order_mode: f.order_mode.value,
         jeda_hari: Math.min(60, Math.max(1, Number(f.jeda_hari.value) || 3)), lama_leads: f.lama_leads.checked, lama_nama_tanggal: f.lama_nama_tanggal.checked, iklan_teks: f.iklan_teks.checked,
-        lama_kata: baris(f.lama_kata.value), lama_nama_kata: baris(f.lama_nama_kata.value), abaikan_kata: baris(f.abaikan_kata.value), abaikan_nama_kata: baris(f.abaikan_nama_kata.value) };
+        lama_kata: baris(f.lama_kata.value), lama_nama_kata: baris(f.lama_nama_kata.value), abaikan_kata: baris(f.abaikan_kata.value), abaikan_nama_kata: baris(f.abaikan_nama_kata.value),
+        abaikan_nomor: baris(f.abaikan_nomor.value).map((x) => x.replace(/\D/g, '').replace(/^0/, '62').replace(/^8/, '628')).filter((x) => x.length >= 8),
+        balas_auto: baris(f.balas_auto.value), balas_auto_detik: Math.min(120, Math.max(0, Number(f.balas_auto_detik.value) || 0)),
+        iklan_lanjut_hari: Math.min(120, Math.max(1, Number(f.iklan_lanjut_hari.value) || 30)) };
       baru.hitung_teks = f.pakai_teks.checked;   // teks iklan dipakai untuk "mulai dihitung" hanya bila dicentang
       if (f.pakai_teks.checked && !baru.teks.length) { toast('Isi kata iklan di kartu Iklan, atau hilangkan centang nomor 1', 'err'); return; }
       if (!baru.semua && !baru.hitung_teks && !baru.nama_tanggal) { toast('Pilih minimal satu cara chat dihitung (nomor 1)', 'err'); return; }

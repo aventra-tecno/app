@@ -31,7 +31,7 @@ const waktuPendek = (iso) => {
   return tgl(iso);
 };
 // golongan chat (dari aturan Data Chat): organik / iklan / lama + alasannya
-const ALASAN_JENIS = { ctwa: 'dari iklan CTWA', 'kode promo': 'kode promo landing page', 'teks iklan': 'teks iklan', 'pernah chat': 'pernah chat sebelumnya', 'ada di Leads': 'ada di Leads', 'nama kontak bertanggal': 'nama kontak bertanggal' };
+const ALASAN_JENIS = { 'pernah closing': 'pernah closing', 'pernah closing (Leads)': 'pernah lunas di Leads', ctwa: 'dari iklan CTWA', 'kode promo': 'kode promo landing page', 'teks iklan': 'teks iklan', 'pernah chat': 'pernah chat sebelumnya', 'ada di Leads': 'ada di Leads', 'nama kontak bertanggal': 'nama kontak bertanggal' };
 function labelJenis(c, besar = false) {
   if (!c.jenis) return '';
   const nm = { organik: 'Organik', iklan: 'Iklan', lama: 'Cust lama' }[c.jenis];
@@ -65,6 +65,8 @@ function sebab(k) {
   if (a === 'kode promo') return `pesan berisi kode promo <b>${esc(k.pemicu || '')}</b> dari landing page`;
   if (a === 'teks iklan') return `pesan cocok dengan teks iklan <b>“${esc(k.pemicu || '')}”</b>`;
   if (a === 'pernah chat') return 'nomor ini pernah chat sebelumnya';
+  if (a === 'pernah closing') return 'pelanggan ini <b>pernah closing</b> sebelumnya';
+  if (a === 'pernah closing (Leads)') return 'pelanggan ini pernah <b>lunas</b> di menu Leads';
   if (a === 'ada di Leads') return 'nomor ini sudah ada di Leads';
   if (a === 'nama kontak bertanggal') return 'nama kontak di HP CS memakai tanggal';
   if (a.startsWith('nama kontak: ')) return `nama kontak mengandung <b>“${esc(a.slice(13))}”</b>`;
