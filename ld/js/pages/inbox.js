@@ -166,6 +166,20 @@ export async function render(el, ctx) {
   let pesan = [], chat = null, adaLebih = false, alasan = null;
   const cfg = state.tenant.closing_cfg || {};
   const kataIklan = (k) => (k?.alasan === 'teks iklan' || k?.alasan === 'kode promo' || k?.alasan?.startsWith('kata: ')) && k.pemicu ? [k.pemicu] : [];
+  // v1.38.0: label & alasan dilipat jadi satu tombol di tengah atas chat
+  let infoBuka = false;
+  const infoHtml = (l) => {
+    const tags = mode === 'pantau' ? labelJenis(chat, true) + labelIklan(chat, true) : tanda(chat, true) + labelIklan(chat, true);
+    const why = mode === 'pantau' || alasan?.kj?.[0]?.closing_at ? alasanHtml() : '';
+    if (!tags && !why) return '';
+    const k = alasan?.kj?.[0];
+    const jn = k?.jenis || chat.jenis;
+    const ringkas = [jn ? NAMA_JENIS[jn] : chat.kode || chat.ad_name ? 'Dari iklan' : l ? 'Lead' : 'Info chat',
+      k?.closing_at || l?.paid_at ? 'Closing' : null].filter(Boolean).join(' · ');
+    return `<div class="ib-info-wrap"><button type="button" class="ib-info-btn ${k?.closing_at || l?.paid_at ? 'close' : jn ? 'jn-' + jn : ''}" id="ibInfo" aria-expanded="${infoBuka}">
+        <span>${esc(ringkas)}</span><i class="ib-panah ${infoBuka ? 'naik' : ''}">${icon('chev')}</i></button>
+      <div class="ib-info" ${infoBuka ? '' : 'hidden'}>${tags ? `<div class="ib-tags">${tags}</div>` : ''}${why}</div></div>`;
+  };
   const alasanHtml = () => {
     const k = alasan?.kj?.[0];
     if (!k) return '';
@@ -193,14 +207,13 @@ export async function render(el, ctx) {
           <small>${chat.phone ? `<a class="wa-link" href="https://wa.me/${esc(chat.phone)}" target="_blank" rel="noopener">${esc(hp(chat.phone))}</a>` : 'nomor disamarkan WhatsApp'}${wa ? ` · masuk ke ${esc(wa.label)}` : ''}</small></div>
       </header>
       <div class="ib-lead">
-        <div class="ib-tags">${mode === 'pantau' ? labelJenis(chat, true) + labelIklan(chat, true) : tanda(chat, true) + labelIklan(chat, true)}</div>
         ${l ? (l.paid_at ? '' : `<div class="ib-act">
             <select class="mini" data-f="stage">${['A', 'B', 'C', 'D'].map((k) => `<option value="${k}" ${l.stage === k ? 'selected' : ''}>${k} · ${TAHAP[k]}</option>`).join('')}</select>
             <select class="mini" data-f="alasan"><option value="">Alasan –</option>${Object.entries(ALASAN).map(([k, v]) => `<option value="${k}" ${String(l.alasan) === k ? 'selected' : ''}>${k} · ${v}</option>`).join('')}</select>
             <button class="btn green sm" id="ibLunas">${icon('check')}Lunas</button></div>`)
           : '<div class="ib-act"><button class="btn sm primary" id="ibCatat">' + icon('plus') + 'Catat sebagai lead</button></div>'}
       </div>
-      ${mode === 'pantau' || alasan?.kj?.[0]?.closing_at ? alasanHtml() : ''}
+      ${infoHtml(l)}
       ${!l ? '<div id="ibSaran"></div>' : ''}
       <div class="ib-msgs" id="ibMsgs">
         ${adaLebih ? '<button class="btn sm ib-older" id="ibOlder">Pesan sebelumnya</button>' : ''}
@@ -221,6 +234,12 @@ export async function render(el, ctx) {
       <footer class="ib-foot">${icon('lock')}Hanya baca · balas dari HP / WhatsApp CS. Isi chat disimpan ${esc(state.tenant.wa_simpan_hari || 60)} hari.</footer>`;
     const box = $('#ibMsgs', chatEl);
     if (gulirBawah) box.scrollTop = box.scrollHeight;
+    const ib = $('#ibInfo', chatEl);
+    if (ib) ib.onclick = () => {
+      infoBuka = !infoBuka; ib.setAttribute('aria-expanded', infoBuka);
+      ib.nextElementSibling.hidden = !infoBuka; ib.querySelector('.ib-panah').classList.toggle('naik', infoBuka);
+    };
+    box.addEventListener('pointerdown', () => { if (infoBuka && ib) ib.click(); });
     $('#ibBack', chatEl).onclick = () => { bukaId = null; $('#ib', el).classList.remove('lihat-chat'); chat = null; drawList(); drawChat(); };
     const older = $('#ibOlder', chatEl);
     if (older) older.onclick = async () => {
@@ -314,6 +333,7 @@ export async function render(el, ctx) {
     try {
       const [c, m, a] = await Promise.all([api.inboxChat(id), api.inboxMessages(id), api.alasanChat(id).catch(() => null)]);
       if (bukaId !== id) return;
+      if (chat?.id !== id) infoBuka = false;
       chat = c; pesan = m; adaLebih = m.length >= 30; alasan = a;
       const i = chats.findIndex((x) => x.id === id);
       if (i >= 0 && c) chats[i] = c;

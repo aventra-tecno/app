@@ -1107,3 +1107,25 @@ mark.pemicu { background: #FFE58A; color: inherit; border-radius: 3px; padding: 
 .ib-note.pemicu-close { color: #0E7C3A; background: #E3F7EA; }
 .ib-note.pemicu-iklan .ic, .ib-note.pemicu-close .ic { width: 12px; height: 12px; }
 .ib-bubble.jadi-close { box-shadow: 0 0 0 2px #25D366; }
+
+/* ---- v1.38.0 · info chat dilipat (tombol tengah atas) ---- */
+.ib-lead:not(:has(*)) { display: none; }
+.ib-info-wrap { position: relative; height: 0; z-index: 6; }
+.ib-info-btn { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; max-width: calc(100% - 24px);
+  padding: 6px 10px 6px 14px; border-radius: 999px; border: 1px solid var(--line, #E3EAE7); background: rgba(255, 255, 255, .96); backdrop-filter: blur(6px);
+  font: inherit; font-size: 12.5px; font-weight: 700; color: var(--ink, #14201C); box-shadow: 0 6px 16px rgba(0, 0, 0, .12); cursor: pointer; white-space: nowrap; }
+.ib-info-btn span { overflow: hidden; text-overflow: ellipsis; }
+.ib-info-btn.jn-iklan { color: #1D4ED8; } .ib-info-btn.jn-lama { color: #5B3BB5; } .ib-info-btn.jn-organik { color: #1E6B3A; }
+.ib-info-btn.close { color: #0E7C3A; border-color: #A7E3BF; }
+.ib-panah { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgba(0, 0, 0, .06); font-style: normal; }
+.ib-panah .ic { width: 13px; height: 13px; transform: rotate(90deg); transition: transform .2s; }
+.ib-panah:not(.naik) .ic { animation: ib-goyang 1.4s ease-in-out infinite; }
+.ib-panah.naik .ic { transform: rotate(-90deg); }
+@keyframes ib-goyang { 0%, 100% { transform: rotate(90deg) translateX(-1px); } 50% { transform: rotate(90deg) translateX(3px); } }
+.ib-info { position: absolute; top: 46px; left: 12px; right: 12px; max-height: min(60vh, 420px); overflow: auto; padding: 10px; border-radius: 14px;
+  background: #fff; border: 1px solid var(--line, #E3EAE7); box-shadow: 0 18px 40px rgba(0, 0, 0, .18); display: grid; gap: 8px; }
+.ib-info[hidden] { display: none; }
+.ib-info .ib-why { margin: 0; }
+.ib-info .ib-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.ib-msgs { padding-top: 46px; }
+@media (prefers-reduced-motion: reduce) { .ib-panah .ic { animation: none !important; } }
