@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { esc, rp, tgl, jam, waktu, toast, icon, TAHAP, ALASAN, ymdLocal, petaIklan, opsiIklan, lolosIklan, $, $$ } from '../ui.js';
 import { openLeadModal, openPaidModal, openPelanggan } from './leads.js';
 
-let fWa = '', fTanda = '', fCari = '';
+let fWa = '', fTanda = '', fCari = '', fTgl = '', fDari = '', fSampai = '';
 let bukaId = null;
 let selIk = { c: '', a: '', d: '' };
 let bukaFilter = false;
@@ -13,7 +13,7 @@ let timer = 0;
 let mode = (() => { try { return localStorage.getItem('ld_ib_mode') || 'leads'; } catch { return 'leads'; } })();
 const TANDA_MODE = {
   leads: [['', 'Semua lead'], ['belum', 'Belum dibalas'], ['kode', 'Berkode'], ['ctwa', 'Iklan CTWA'], ['closing', 'Closing']],
-  pantau: [['', 'Semua chat'], ['belum', 'Belum dibalas'], ['organik', 'Organik'], ['iklan', 'Iklan'], ['lama', 'Cust lama'], ['tanpa', 'Belum jadi lead']],
+  pantau: [['', 'Semua chat'], ['closing', 'Closing'], ['belum', 'Belum dibalas'], ['iklan', 'Iklan'], ['organik', 'Organik'], ['lama', 'Cust lama'], ['tanpa', 'Belum jadi lead']],
 };
 const JENIS = { foto: ['image', 'Foto'], video: ['image', 'Video'], suara: ['mic', 'Pesan suara'], dokumen: ['file', 'Dokumen'], stiker: ['image', 'Stiker'], lokasi: ['file', 'Lokasi'], kontak: ['file', 'Kontak'], lainnya: ['file', 'Pesan'] };
 
@@ -45,6 +45,42 @@ function labelIklan(c, besar = false) {
   const nm = c.iklan_nama || (c.iklan_id ? `Iklan ${c.iklan_id}` : 'Iklan');
   return `<span class="ib-ad ${c.iklan_sumber === 'ctwa' ? 'ctwa' : ''}" title="${esc(c.campaign_nama || '')}">${c.iklan_sumber === 'ctwa' ? 'CTWA' : 'Iklan'} · ${esc(nm)}${besar && c.campaign_nama ? ` <small>· ${esc(c.campaign_nama)}</small>` : ''}</span>`;
 }
+// ---------- v1.37.0: filter tanggal & alasan (kenapa iklan / kenapa closing) ----------
+const TGL = [['', 'Semua tanggal'], ['hari', 'Hari ini'], ['kemarin', 'Kemarin'], ['7', '7 hari terakhir'], ['30', '30 hari terakhir'], ['bulan', 'Bulan ini'], ['pilih', 'Pilih tanggal…']];
+function rentang() {
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0);
+  const hr = (n) => new Date(d0.getTime() + n * 864e5).toISOString();
+  if (fTgl === 'hari') return [hr(0), null];
+  if (fTgl === 'kemarin') return [hr(-1), hr(0)];
+  if (fTgl === '7') return [hr(-6), null];
+  if (fTgl === '30') return [hr(-29), null];
+  if (fTgl === 'bulan') return [new Date(d0.getFullYear(), d0.getMonth(), 1).toISOString(), null];
+  if (fTgl === 'pilih') return [fDari ? new Date(fDari + 'T00:00:00').toISOString() : null, fSampai ? new Date(new Date(fSampai + 'T00:00:00').getTime() + 864e5).toISOString() : null];
+  return [null, null];
+}
+const NAMA_JENIS = { iklan: 'Customer iklan', organik: 'Organik', lama: 'Customer lama' };
+function sebab(k) {
+  const a = k.alasan || '';
+  if (a === 'ctwa') return 'chat pertama datang dari iklan CTWA (Click to WhatsApp)';
+  if (a === 'kode promo') return `pesan berisi kode promo <b>${esc(k.pemicu || '')}</b> dari landing page`;
+  if (a === 'teks iklan') return `pesan cocok dengan teks iklan <b>“${esc(k.pemicu || '')}”</b>`;
+  if (a === 'pernah chat') return 'nomor ini pernah chat sebelumnya';
+  if (a === 'ada di Leads') return 'nomor ini sudah ada di Leads';
+  if (a === 'nama kontak bertanggal') return 'nama kontak di HP CS memakai tanggal';
+  if (a.startsWith('nama kontak: ')) return `nama kontak mengandung <b>“${esc(a.slice(13))}”</b>`;
+  if (a.startsWith('kata: ')) return `pesan mengandung <b>“${esc(a.slice(6))}”</b>`;
+  return k.jenis === 'organik' ? 'tidak ada tanda iklan maupun pelanggan lama' : esc(a);
+}
+// tandai kata pemicu di teks (sudah di-escape)
+function tandaiKata(html, kata) {
+  let t = html;
+  [...new Set((kata || []).map((k) => String(k || '').trim()).filter((k) => k.length > 1))].forEach((k) => {
+    t = t.replace(new RegExp(esc(k).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), (x) => `<mark class="pemicu">${x}</mark>`);
+  });
+  return t;
+}
+const potong = (x, n = 140) => { x = String(x || ''); return x.length > n ? x.slice(0, n) + '…' : x; };
+
 const hp = (p) => (p ? '0' + String(p).replace(/^62/, '') : '');
 const inisial = (n) => (n || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase();
 
@@ -83,6 +119,8 @@ export async function render(el, ctx) {
         <div class="search">${icon('search')}<input id="ibCari" placeholder="Cari nama, nomor, atau kode" value="${esc(fCari)}"></div>
         ${state.wa.length > 1 ? `<select id="ibWa"><option value="">Semua nomor CS</option>${state.wa.map((w) => `<option value="${w.id}" ${fWa === w.id ? 'selected' : ''}>${esc(w.label)} · ${esc(w.phone)}</option>`).join('')}</select>` : ''}
         <div class="seg ib-mode" id="ibMode"><button data-m="leads" class="${mode === 'leads' ? 'on' : ''}">${icon('users')}Mode Leads</button><button data-m="pantau" class="${mode === 'pantau' ? 'on' : ''}">${icon('eye')}Mode Pantau</button></div>
+        <div class="ib-tgl"><select id="ibTgl">${TGL.map(([k, v]) => `<option value="${k}" ${fTgl === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+          <span id="ibTglPilih" ${fTgl === 'pilih' ? '' : 'hidden'}><input type="date" id="ibDari" value="${fDari}"><span>–</span><input type="date" id="ibSampai" value="${fSampai}"></span></div>
         <div class="ib-chips" id="ibTanda">${TANDA_MODE[mode].map(([k, v]) => `<button class="chip ${fTanda === k ? 'on' : ''}" data-t="${k}">${v}</button>`).join('')}
           <button class="chip ib-fik ${selIk.c || selIk.a || selIk.d ? 'aktif' : ''}" id="ibFik">${icon('funnel')}Iklan${selIk.c || selIk.a || selIk.d ? ' •' : ''}</button></div>
         <div class="ib-iklan" id="ibIklan" ${bukaFilter ? '' : 'hidden'}><div class="loading small">Memuat iklan…</div></div>
@@ -101,18 +139,19 @@ export async function render(el, ctx) {
         <span class="ib-mid">
           <span class="ib-top"><b>${esc(c.lead?.nama || c.nama || hp(c.phone) || 'Tanpa nama')}</b><small>${waktuPendek(c.last_at)}</small></span>
           <span class="ib-last">${c.last_from_me ? '<i class="ib-me">Anda:</i> ' : ''}${c.last_tipe && c.last_tipe !== 'teks' ? `${icon((JENIS[c.last_tipe] || JENIS.lainnya)[0])}${(JENIS[c.last_tipe] || JENIS.lainnya)[1]}` : esc(c.last_text || '')}</span>
-          <span class="ib-tags">${menunggu(c)}${state.wa.length > 1 && !fWa && waLbl[c.wa_number_id] ? `<span class="tg cab">${esc(waLbl[c.wa_number_id])}</span>` : ''}${mode === 'pantau' ? labelJenis(c) + (c.lead?.paid_at ? tanda(c) : '') : tanda(c) + labelIklan(c)}</span>
+          <span class="ib-tags">${c.kj?.[0]?.closing_at ? `<span class="tg tg-close">${icon('check')}Closing ${waktuPendek(c.kj[0].closing_at)}${c.kj[0].orderan > 1 ? ` · ${c.kj[0].orderan} order` : ''}</span>` : ''}${menunggu(c)}${state.wa.length > 1 && !fWa && waLbl[c.wa_number_id] ? `<span class="tg cab">${esc(waLbl[c.wa_number_id])}</span>` : ''}${mode === 'pantau' ? labelJenis(c) + (c.lead?.paid_at && !c.kj?.[0]?.closing_at ? tanda(c) : '') : tanda(c) + labelIklan(c)}</span>
         </span>
       </button>`).join('')
       + (chats.length && !habis ? '<button class="btn sm ib-more" id="ibMore">Muat 20 chat lagi</button>' : '')
-      || `<div class="ib-empty">${icon('chat')}<b>Belum ada chat</b><span>${fCari || fTanda || fWa ? 'Tidak ada chat yang cocok dengan filter.' : mode === 'leads' ? 'Belum ada chat dari iklan (kode promo / CTWA). Pindah ke Mode Pantau untuk melihat semua chat.' : 'Sambungkan nomor CS lewat Pengaturan → Nomor WA → Scan QR. Chat masuk akan muncul di sini.'}</span></div>`;
+      || `<div class="ib-empty">${icon('chat')}<b>Belum ada chat</b><span>${fTanda === 'closing' && mode === 'pantau' && !fCari && !fWa ? 'Belum ada chat closing pada tanggal ini. Closing dihitung saat CS mengirim format order (atur di Pengaturan › Pantau & Closing).' : fCari || fTanda || fWa || fTgl ? 'Tidak ada chat yang cocok dengan filter.' : mode === 'leads' ? 'Belum ada chat dari iklan (kode promo / CTWA). Pindah ke Mode Pantau untuk melihat semua chat.' : 'Sambungkan nomor CS lewat Pengaturan → Nomor WA → Scan QR. Chat masuk akan muncul di sini.'}</span></div>`;
     const more = $('#ibMore', rowsEl);
     if (more) more.onclick = () => muat(true);
   };
   const muat = async (lanjut = false) => {
     if (memuat) return; memuat = true;
     try {
-      const baru = await api.inboxChats(tid, { wa: fWa, filter: fTanda, q: fCari, offset: lanjut ? chats.length : 0, iklan: idIklan(), mode });
+      const [dari, sampai] = rentang();
+      const baru = await api.inboxChats(tid, { wa: fWa, filter: fTanda, q: fCari, offset: lanjut ? chats.length : 0, iklan: idIklan(), mode, dari, sampai });
       chats = lanjut ? chats.concat(baru) : baru;
       habis = baru.length < 20;
       drawList();
@@ -123,7 +162,21 @@ export async function render(el, ctx) {
 
   // ---------- panel chat ----------
   const chatEl = $('#ibChat', el);
-  let pesan = [], chat = null, adaLebih = false;
+  let pesan = [], chat = null, adaLebih = false, alasan = null;
+  const cfg = state.tenant.closing_cfg || {};
+  const kataIklan = (k) => (k?.alasan === 'teks iklan' || k?.alasan === 'kode promo' || k?.alasan?.startsWith('kata: ')) && k.pemicu ? [k.pemicu] : [];
+  const alasanHtml = () => {
+    const k = alasan?.kj?.[0];
+    if (!k) return '';
+    const m1 = alasan.msg[k.mulai_msg], m2 = alasan.msg[k.closing_msg];
+    return `<div class="ib-why">
+      <div class="ib-why-row"><span class="tg jn-${k.jenis}">${NAMA_JENIS[k.jenis] || k.jenis}</span><div><b>Kenapa?</b> ${sebab(k)}.
+        ${m1 ? `<blockquote>${tandaiKata(esc(potong(m1.teks)), kataIklan(k))}<small>pelanggan · ${waktu(m1.at)}</small></blockquote>` : ''}</div></div>
+      ${k.closing_at ? `<div class="ib-why-row"><span class="tg tg-close">${icon('check')}Closing</span><div><b>Kenapa closing?</b> CS mengirim pesan format order${k.orderan > 1 ? ` (${k.orderan} order)` : ''}.
+        ${m2 ? `<blockquote>${tandaiKata(esc(potong(m2.teks, 220)), cfg.order)}<small>CS · ${waktu(m2.at)}</small></blockquote>` : ''}</div></div>`
+        : k.jenis ? '<div class="ib-why-row muted small"><span class="tg">Belum closing</span><div>Belum ada pesan CS yang cocok dengan format order.</div></div>' : ''}
+    </div>`;
+  };
   const drawChat = (gulirBawah = true) => {
     if (!chat) {
       chatEl.innerHTML = `<div class="ib-kosong">${icon('chat')}<b>Inbox WhatsApp</b><span>Pilih chat di sebelah kiri. Chat berkode promo dan dari iklan CTWA otomatis ditandai oleh bot.</span><small>${icon('lock')}Hanya baca. Balas tetap dari HP / WhatsApp CS.</small></div>`;
@@ -146,6 +199,7 @@ export async function render(el, ctx) {
             <button class="btn green sm" id="ibLunas">${icon('check')}Lunas</button></div>`)
           : '<div class="ib-act"><button class="btn sm primary" id="ibCatat">' + icon('plus') + 'Catat sebagai lead</button></div>'}
       </div>
+      ${mode === 'pantau' || alasan?.kj?.[0]?.closing_at ? alasanHtml() : ''}
       ${!l ? '<div id="ibSaran"></div>' : ''}
       <div class="ib-msgs" id="ibMsgs">
         ${adaLebih ? '<button class="btn sm ib-older" id="ibOlder">Pesan sebelumnya</button>' : ''}
@@ -154,7 +208,9 @@ export async function render(el, ctx) {
           return `${hari ? `<div class="ib-day">${new Date(m.at).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })}</div>` : ''}
           <div class="ib-msg ${m.from_me ? 'me' : 'them'}">
             ${m.ctwa ? `<div class="ib-note ctwa">Dari iklan CTWA${chat.ad_name ? ': ' + esc(chat.ad_name) : ''}</div>` : ''}
-            <div class="ib-bubble ${m.dihapus_at ? 'hapus' : ''}">${isiPesan(m, chat.kode)}<span class="ib-time">${m.diedit_at ? 'diedit · ' : ''}${jam(m.at)}</span></div>
+            ${alasan?.kj?.some((k) => k.mulai_msg === m.id) ? `<div class="ib-note pemicu-iklan">${icon('tag')}Pemicu: ${NAMA_JENIS[alasan.kj.find((k) => k.mulai_msg === m.id).jenis] || 'chat baru'}</div>` : ''}
+            ${alasan?.kj?.some((k) => k.closing_msg === m.id) ? `<div class="ib-note pemicu-close">${icon('check')}Pemicu closing (format order)</div>` : ''}
+            <div class="ib-bubble ${m.dihapus_at ? 'hapus' : ''} ${alasan?.kj?.some((k) => k.closing_msg === m.id) ? 'jadi-close' : ''}">${alasan?.kj?.some((k) => k.closing_msg === m.id) ? tandaiKata(isiPesan(m, chat.kode), cfg.order) : alasan?.kj?.some((k) => k.mulai_msg === m.id) ? tandaiKata(isiPesan(m, chat.kode), kataIklan(alasan.kj.find((k) => k.mulai_msg === m.id))) : isiPesan(m, chat.kode)}<span class="ib-time">${m.diedit_at ? 'diedit · ' : ''}${jam(m.at)}</span></div>
             ${m.dihapus_at ? `<div class="ib-note hapus">${icon('trash')}Dihapus ${m.from_me ? 'CS' : 'pelanggan'} ${jam(m.dihapus_at)} · isi tetap tersimpan</div>` : ''}
             ${m.teks_asli ? `<div class="ib-note edit" title="${esc(m.teks_asli)}">Sebelum diedit: ${esc(m.teks_asli.slice(0, 80))}${m.teks_asli.length > 80 ? '…' : ''}</div>` : ''}
             ${m.kode ? `<div class="ib-note kode">${icon('check')}Kode ${esc(m.kode)} terbaca bot · tercatat di Leads</div>` : ''}
@@ -255,9 +311,9 @@ export async function render(el, ctx) {
     $$('.ib-row', rowsEl).forEach((b) => b.classList.toggle('on', b.dataset.id === id));
     if (!segar) chatEl.innerHTML = '<div class="loading">Memuat chat…</div>';
     try {
-      const [c, m] = await Promise.all([api.inboxChat(id), api.inboxMessages(id)]);
+      const [c, m, a] = await Promise.all([api.inboxChat(id), api.inboxMessages(id), api.alasanChat(id).catch(() => null)]);
       if (bukaId !== id) return;
-      chat = c; pesan = m; adaLebih = m.length >= 30;
+      chat = c; pesan = m; adaLebih = m.length >= 30; alasan = a;
       const i = chats.findIndex((x) => x.id === id);
       if (i >= 0 && c) chats[i] = c;
       drawChat();
@@ -267,6 +323,9 @@ export async function render(el, ctx) {
   rowsEl.onclick = (e) => { const b = e.target.closest('.ib-row'); if (b) buka(b.dataset.id); };
   let tunda = 0;
   $('#ibCari', el).oninput = (e) => { fCari = e.target.value; clearTimeout(tunda); tunda = setTimeout(() => muat(), 300); };
+  $('#ibTgl', el).onchange = (e) => { fTgl = e.target.value; $('#ibTglPilih', el).hidden = fTgl !== 'pilih'; if (fTgl !== 'pilih' || fDari || fSampai) muat(); };
+  $('#ibDari', el).onchange = (e) => { fDari = e.target.value; muat(); };
+  $('#ibSampai', el).onchange = (e) => { fSampai = e.target.value; muat(); };
   const waSel = $('#ibWa', el);
   if (waSel) waSel.onchange = () => { fWa = waSel.value; muat(); };
   $('#ibMode', el).onclick = (e) => {
@@ -298,7 +357,7 @@ export async function render(el, ctx) {
         const box = $('#ibMsgs', chatEl);
         const diBawah = !box || box.scrollHeight - box.scrollTop - box.clientHeight < 80;
         const c = await api.inboxChat(chat.id).catch(() => chat);
-        chat = c || chat; pesan = m; adaLebih = m.length >= 30;
+        chat = c || chat; pesan = m; adaLebih = m.length >= 30; alasan = await api.alasanChat(chat.id).catch(() => alasan);
         if (!document.activeElement?.closest?.('#ibChat select')) drawChat(diBawah);
       }
     }

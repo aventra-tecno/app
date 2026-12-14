@@ -40,15 +40,28 @@ const real = {
   async waSessions(tid) { const c = await client(); return must(await c.from('wa_sessions').select('*').eq('tenant_id', tid).order('created_at')); },
   async addWaSession(tid, label, waNumberId = null) { const c = await client(); return must(await c.from('wa_sessions').insert({ tenant_id: tid, label, wa_number_id: waNumberId }).select('*').single()); },
   // ----- Inbox WA (hanya baca) -----
-  async inboxChats(tid, { wa = '', filter = '', q = '', offset = 0, iklan = null, mode = 'pantau' } = {}) {
+  async inboxChats(tid, { wa = '', filter = '', q = '', offset = 0, iklan = null, mode = 'pantau', dari = null, sampai = null } = {}) {
     const c = await client();
     const LEAD = 'id, stage, alasan, paid_at, nilai, purchase_sent_at, nama, phone, sumber, click_id, created_at';
-    let r = c.from('wa_chats').select(`*, lead:leads${filter === 'closing' ? '!inner' : ''}(${LEAD})`).eq('tenant_id', tid);
+    // v1.37.0: tab Closing di Mode Pantau = chat yang closing menurut aturan format order (wa_kunjungan)
+    const kjClose = filter === 'closing' && mode === 'pantau';
+    let r = c.from('wa_chats').select(`*, lead:leads${filter === 'closing' && !kjClose ? '!inner' : ''}(${LEAD})${kjClose ? ', kj:wa_kunjungan!inner(id, jenis, closing_at, orderan)' : ''}`).eq('tenant_id', tid);
+    if (kjClose) {
+      r = r.not('kj.closing_at', 'is', null);
+      if (dari) r = r.gte('kj.closing_at', dari);
+      if (sampai) r = r.lt('kj.closing_at', sampai);
+    } else if (filter === 'closing') {
+      if (dari) r = r.gte('lead.paid_at', dari);
+      if (sampai) r = r.lt('lead.paid_at', sampai);
+    } else {
+      if (dari) r = r.gte('last_at', dari);
+      if (sampai) r = r.lt('last_at', sampai);
+    }
     if (wa) r = r.eq('wa_number_id', wa);
     if (filter === 'kode') r = r.not('kode', 'is', null);
     if (filter === 'ctwa') r = r.not('ad_name', 'is', null);
     if (filter === 'tanpa') r = r.is('kode', null).is('ad_name', null).is('lead_id', null);
-    if (filter === 'closing') r = r.not('lead.paid_at', 'is', null);
+    if (filter === 'closing' && !kjClose) r = r.not('lead.paid_at', 'is', null);
     if (filter === 'belum') r = r.eq('last_from_me', false).gte('last_at', new Date(Date.now() - 24 * 3600e3).toISOString());
     if (iklan) r = r.in('iklan_id', iklan.length ? iklan : ['-']);
     if (mode === 'leads') r = r.or('lead_id.not.is.null,kode.not.is.null,ad_name.not.is.null,iklan_sumber.in.(ctwa,lp)');
@@ -92,6 +105,15 @@ const real = {
   },
   async lengkapiLeads(tid) { const c = await client(); return must(await c.rpc('lengkapi_leads', { p_tenant: tid })); },
   async hubungkanChatKlik(chatId, clickId) { const c = await client(); return must(await c.rpc('hubungkan_chat_klik', { p_chat: chatId, p_click: clickId })); },
+  // alasan chat dihitung iklan/organik/lama & pesan yang membuat closing
+  async alasanChat(chatId) {
+    const c = await client();
+    const { data: kj, error } = await c.from('wa_kunjungan').select('id, jenis, alasan, pemicu, mulai_at, closing_at, orderan, mulai_msg, closing_msg').eq('chat_id', chatId).order('mulai_at', { ascending: false }).limit(5);
+    if (error) return null;
+    const ids = [...new Set(kj.flatMap((k) => [k.mulai_msg, k.closing_msg]).filter(Boolean))];
+    const ms = ids.length ? must(await c.from('wa_messages').select('id, teks, at, from_me').in('id', ids)) : [];
+    return { kj, msg: Object.fromEntries(ms.map((m) => [m.id, m])) };
+  },
   async inboxChat(id) {
     const c = await client();
     return must(await c.from('wa_chats').select('*, lead:leads(id, stage, alasan, paid_at, nilai, purchase_sent_at, nama, phone, sumber, click_id, created_at)').eq('id', id).maybeSingle());
@@ -446,12 +468,19 @@ function demoChats() {
       last_text: l.paid_at ? 'Terima kasih kak, sudah transfer ya 🙏' : i % 3 ? 'Baik kak, ditunggu ya' : 'Kak masih ada slot jam 7 malam?', last_tipe: 'teks', last_from_me: !!(i % 3), last_at: at, jumlah: 6 };
   });
   ['Rudi', 'Lina', 'Pak Harto', 'Mbak Ayu', 'Doni', 'Sinta'].forEach((n, i) => _chats.push({ id: 'cx' + i, wa_number_id: D.wa[i % D.wa.length]?.id, jid: '62813000' + i + '@s.whatsapp.net',
-    phone: '62813000111' + i, nama: n, lead_id: null, jenis: i % 3 === 1 ? 'lama' : 'organik', jenis_alasan: i % 3 === 1 ? 'nama kontak bertanggal' : null, kode: null, ad_id: null, ad_name: null, last_text: i % 2 ? 'Oke makasih' : 'Halo, alamatnya di mana ya?', last_tipe: 'teks',
+    phone: '62813000111' + i, nama: n, lead_id: null, jenis: i === 3 ? 'iklan' : i % 3 === 1 ? 'lama' : 'organik', jenis_alasan: i === 3 ? 'teks iklan' : i % 3 === 1 ? 'nama kontak bertanggal' : null, kode: null, ad_id: null, ad_name: null, last_text: i % 2 ? 'Oke makasih' : 'Halo, alamatnya di mana ya?', last_tipe: 'teks',
     last_from_me: !!(i % 2), last_at: new Date(now - (i * 95 + 20) * 60e3).toISOString(), jumlah: 3 }));
   // contoh saran: klik tombol WA 4 menit sebelum chat pertama "Rudi" (pelanggan menghapus kodenya)
   const cx = _chats.find((x) => x.id === 'cx0'); const ad = D.clicks.find((k) => k.ad_id) || {};
   D.clicks.push({ ...ad, id: 'kdemo', kode: 'MR-SARAN1', wa_number_id: cx.wa_number_id, fbc: 'fb.1.x', created_at: new Date(Date.parse(cx.last_at) - 99 * 60e3).toISOString() });
   return _chats;
+}
+// kunjungan chat contoh: pesan pertama pelanggan = pemicu golongan, pesan FORMAT ORDER = pemicu closing
+function demoKj(id) {
+  const c = demoChats().find((x) => x.id === id); if (!c || !c.jenis) return [];
+  const ms = demoMsgs(id), awal = ms.find((m) => !m.from_me), tutup = ms.find((m) => m.from_me && /FORMAT ORDER/.test(m.teks || ''));
+  return [{ id: 'kj' + id, jenis: c.jenis, alasan: c.jenis_alasan, pemicu: c.jenis_alasan === 'kode promo' ? c.kode : c.jenis_alasan === 'teks iklan' ? D.tenant.closing_cfg.teks[0] : null,
+    mulai_at: awal?.at, mulai_msg: awal?.id, closing_at: tutup?.at || null, closing_msg: tutup?.id || null, orderan: tutup ? 1 : 0 }];
 }
 function demoMsgs(id) {
   if (_msgs[id]) return _msgs[id];
@@ -460,11 +489,13 @@ function demoMsgs(id) {
   const add = (menit, from_me, teks, extra = {}) => m.push({ id: id + m.length, chat_id: id, msg_id: 'm' + m.length, from_me, tipe: 'teks', teks, at: new Date(t - menit * 60e3).toISOString(), ...extra });
   if (c.kode) add(95, false, `Halo ${D.tenant.nama}, saya mau pesan. Kode promo: ${c.kode} (${D.tenant.teks_promo || 'promo'})`, { kode: c.kode });
   else if (c.ad_name) add(95, false, 'Halo, saya mau tanya soal pijat panggilan', { ctwa: true });
+  else if (c.jenis_alasan === 'teks iklan') add(95, false, `Halo kak, ${D.tenant.closing_cfg.teks[0]} untuk besok bisa?`);
   else add(95, false, 'Halo kak, mau tanya');
   add(90, true, 'Halo kak, terima kasih sudah menghubungi 🙏 Untuk area mana ya kak?');
   add(70, false, 'Daerah Rungkut kak. Harganya berapa?');
   add(65, true, 'Untuk 90 menit Rp135.000 kak, sudah termasuk transport.');
   if (c.kode || c.ad_name) add(40, false, '', { tipe: 'foto' });
+  if (D.leads.find((l) => l.id === c.lead_id)?.paid_at || c.id === 'cx3') add(35, true, `FORMAT ORDER\nNama: ${c.nama}\nAlamat: (diisi pelanggan)\nJadwal: besok 10.00`);
   demoPantau().temuan.filter((x) => x.chat_id === id).forEach((x) => add(30, x.from_me, x.teks, { dihapus_at: x.dihapus_at }));
   add(0, c.last_from_me, c.last_text);
   return (_msgs[id] = m);
@@ -582,17 +613,21 @@ const demo = {
   async klaimUndangan() { return 0; },
   async waSessions() { return D.wa_sessions.map((s) => { if (s.status === 'qr' && Date.now() - s._t > 7000) Object.assign(s, { status: 'terhubung', qr: null, phone: D.wa.find((w) => w.id === s.wa_number_id)?.phone || '6285778082138' }); return { ...s }; }); },
   async addWaSession(t, label, waNumberId = null) { const s = { id: 's' + Date.now(), label, wa_number_id: waNumberId, status: 'qr', qr: DEMO_QR, chat_tercatat: 0, _t: Date.now(), last_seen: new Date().toISOString() }; D.wa_sessions.push(s); return s; },
-  async inboxChats(t, { wa = '', filter = '', q = '', offset = 0, iklan = null, mode = 'pantau' } = {}) {
+  async inboxChats(t, { wa = '', filter = '', q = '', offset = 0, iklan = null, mode = 'pantau', dari = null, sampai = null } = {}) {
     const lead = (c) => D.leads.find((l) => l.id === c.lead_id) || null;
+    const kjClose = filter === 'closing' && mode === 'pantau';
+    const dalam = (x) => !!x && (!dari || x >= dari) && (!sampai || x < sampai);
     const s = q.trim().toLowerCase(), d = s.replace(/\D/g, '').replace(/^0/, '');
     const list = demoChats().map((c) => ({ ...c, lead: lead(c) })).filter((c) => (!wa || c.wa_number_id === wa)
       && (filter !== 'kode' || c.kode) && (filter !== 'ctwa' || c.ad_name) && (filter !== 'tanpa' || (!c.kode && !c.ad_name && !c.lead_id))
-      && (filter !== 'closing' || c.lead?.paid_at) && (filter !== 'belum' || !c.last_from_me) && (!iklan || iklan.includes(c.iklan_id))
+      && (filter !== 'closing' || (kjClose ? demoKj(c.id)[0]?.closing_at : c.lead?.paid_at)) && (filter !== 'belum' || !c.last_from_me)
+      && (filter === 'closing' ? dalam(kjClose ? demoKj(c.id)[0]?.closing_at : c.lead?.paid_at) : (!dari && !sampai) || dalam(c.last_at)) && (!iklan || iklan.includes(c.iklan_id))
       && (mode !== 'leads' || c.lead_id || c.kode || c.ad_name || ['ctwa', 'lp'].includes(c.iklan_sumber))
       && (!['organik', 'iklan', 'lama'].includes(filter) || c.jenis === filter)
       && (!s || (c.nama || '').toLowerCase().includes(s) || (c.kode || '').toLowerCase().includes(s) || (d.length >= 3 && (c.phone || '').includes(d))));
-    return wait(list.sort((a, b) => b.last_at.localeCompare(a.last_at)).slice(offset, offset + 20));
+    return wait(list.map((c) => (kjClose ? { ...c, kj: demoKj(c.id) } : c)).sort((a, b) => b.last_at.localeCompare(a.last_at)).slice(offset, offset + 20));
   },
+  async alasanChat(id) { const kj = demoKj(id); const ms = demoMsgs(id); return wait({ kj, msg: Object.fromEntries(ms.map((m) => [m.id, m])) }); },
   async lengkapiLeads() { return wait(0); },
   async pantauAturan() { return wait(demoPantau().aturan.map((a) => ({ ...a }))); },
   async simpanAturan(row) { const P = demoPantau(); if (row.id) return Object.assign(P.aturan.find((a) => a.id === row.id), row); const a = { ...row, id: 'pa' + Date.now(), created_at: new Date().toISOString() }; P.aturan.push(a); return a; },

@@ -1089,3 +1089,21 @@ html.no-scroll, html.no-scroll body { overflow: hidden; }
 .side-aksi > .btn { flex: 1 1 0; min-width: 0; width: auto; }
 .side-aksi .btn { justify-content: center; margin: 0; white-space: nowrap; }
 .side-install span { overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- v1.37.0 · inbox: filter tanggal, tab Closing, alasan ---- */
+.ib-tgl { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ib-tgl select { flex: 1 1 140px; min-width: 0; }
+.ib-tgl > span { display: flex; gap: 6px; align-items: center; flex: 1 1 100%; }
+.ib-tgl > span[hidden] { display: none; }
+.ib-tgl input[type=date] { flex: 1; min-width: 0; padding: 7px 8px; }
+.ib-why { margin: 0 14px 10px; padding: 10px 12px; border-radius: 12px; background: #F6FAF8; border: 1px solid var(--line, #E3EAE7); display: grid; gap: 10px; font-size: 13px; }
+.ib-why-row { display: flex; gap: 10px; align-items: flex-start; }
+.ib-why-row > .tg { flex: none; margin-top: 1px; }
+.ib-why-row > div { min-width: 0; }
+.ib-why blockquote { margin: 6px 0 0; padding: 7px 10px; border-left: 3px solid #25D366; background: #fff; border-radius: 0 8px 8px 0; white-space: pre-wrap; word-break: break-word; font-size: 12.5px; }
+.ib-why blockquote small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+mark.pemicu { background: #FFE58A; color: inherit; border-radius: 3px; padding: 0 2px; font-weight: 700; }
+.ib-note.pemicu-iklan { color: #1D4ED8; background: #E8F0FF; }
+.ib-note.pemicu-close { color: #0E7C3A; background: #E3F7EA; }
+.ib-note.pemicu-iklan .ic, .ib-note.pemicu-close .ic { width: 12px; height: 12px; }
+.ib-bubble.jadi-close { box-shadow: 0 0 0 2px #25D366; }
