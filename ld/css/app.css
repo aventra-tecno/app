@@ -1171,3 +1171,8 @@ mark.pemicu { background: #FFE58A; color: inherit; border-radius: 3px; padding: 
   0.45% { transform: rotate(-5deg); } 0.6% { transform: rotate(4deg); } 0.75% { transform: rotate(-2deg); }
 }
 @media (prefers-reduced-motion: reduce) { .bantuan [data-tut] { animation: none; } }
+/* v1.41.1 · tombol salin nama & nomor di Inbox */
+.ib-copy { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-left: 4px; padding: 0; border: 1px solid var(--line, #E3EAE7); border-radius: 7px; background: #fff; color: var(--muted, #64736D); cursor: pointer; vertical-align: middle; flex: none; }
+.ib-copy:hover, .ib-copy:active { color: var(--teal, #128C7E); border-color: var(--teal, #128C7E); }
+.ib-copy .ic, .ib-copy svg { width: 13px; height: 13px; }
+.ib-nm b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

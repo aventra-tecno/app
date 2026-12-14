@@ -1,6 +1,6 @@
 // Aventra Leads · Inbox WA (v1.16.0) — hanya baca & tandai, data dari WA Gateway (scan QR)
 import { api } from '../api.js';
-import { esc, rp, tgl, jam, waktu, toast, icon, TAHAP, ALASAN, ymdLocal, petaIklan, opsiIklan, lolosIklan, $, $$ } from '../ui.js';
+import { esc, rp, tgl, jam, waktu, toast, icon, copyText, TAHAP, ALASAN, ymdLocal, petaIklan, opsiIklan, lolosIklan, $, $$ } from '../ui.js';
 import { openLeadModal, openPaidModal, openPelanggan } from './leads.js';
 
 let fWa = '', fTanda = '', fCari = '', fTgl = '', fDari = '', fSampai = '', fBasis = 'mulai';
@@ -206,8 +206,8 @@ export async function render(el, ctx) {
       <header class="ib-head">
         <button class="btn sm ib-back" id="ibBack">${icon('back')}</button>
         <span class="ib-av ${l?.paid_at ? 'close' : chat.kode || chat.ad_name ? 'tag' : ''}">${esc(inisial(chat.nama || chat.phone))}</span>
-        <div class="ib-who"><span class="ib-nm"><b>${esc(l?.nama || chat.nama || hp(chat.phone) || 'Tanpa nama')}</b>${l ? `<button class="btn sm ib-edit" id="ibEdit" title="Ubah nama & nomor">${icon('edit')}</button>` : ''}</span>
-          <small>${chat.phone ? `<a class="wa-link" href="https://wa.me/${esc(chat.phone)}" target="_blank" rel="noopener">${esc(hp(chat.phone))}</a>` : 'nomor disamarkan WhatsApp'}${wa ? ` · masuk ke ${esc(wa.label)}` : ''}</small></div>
+        <div class="ib-who"><span class="ib-nm"><b>${esc(l?.nama || chat.nama || hp(chat.phone) || 'Tanpa nama')}</b>${l?.nama || chat.nama ? `<button class="ib-copy" data-salin="${esc(l?.nama || chat.nama)}" title="Salin nama" aria-label="Salin nama">${icon('copy')}</button>` : ''}${l ? `<button class="btn sm ib-edit" id="ibEdit" title="Ubah nama & nomor">${icon('edit')}</button>` : ''}</span>
+          <small>${chat.phone ? `<a class="wa-link" href="https://wa.me/${esc(chat.phone)}" target="_blank" rel="noopener">${esc(hp(chat.phone))}</a><button class="ib-copy" data-salin="${esc(hp(chat.phone))}" title="Salin nomor" aria-label="Salin nomor">${icon('copy')}</button>` : 'nomor disamarkan WhatsApp'}${wa ? ` · masuk ke ${esc(wa.label)}` : ''}</small></div>
       </header>
       <div class="ib-lead">
         ${l ? (l.paid_at ? '' : `<div class="ib-act">
@@ -237,6 +237,7 @@ export async function render(el, ctx) {
       <footer class="ib-foot">${icon('lock')}Hanya baca · balas dari HP / WhatsApp CS. Isi chat disimpan ${esc(state.tenant.wa_simpan_hari || 60)} hari.</footer>`;
     const box = $('#ibMsgs', chatEl);
     if (gulirBawah) box.scrollTop = box.scrollHeight;
+    $$('[data-salin]', chatEl).forEach((b) => (b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); copyText(b.dataset.salin); }));
     const ib = $('#ibInfo', chatEl);
     if (ib) ib.onclick = () => {
       infoBuka = !infoBuka; ib.setAttribute('aria-expanded', infoBuka);
