@@ -75,7 +75,8 @@ function sebab(k) {
 function tandaiKata(html, kata) {
   let t = html;
   [...new Set((kata || []).map((k) => String(k || '').trim()).filter((k) => k.length > 1))].forEach((k) => {
-    t = t.replace(new RegExp(esc(k).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), (x) => `<mark class="pemicu">${x}</mark>`);
+    const pola = [...esc(k.replace(/[*_~`]/g, ''))].map((ch) => (/\s/.test(ch) ? '\\s+' : ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('[*_~`]*');
+    try { t = t.replace(new RegExp(pola, 'giu'), (x) => `<mark class="pemicu">${x}</mark>`); } catch { /* abaikan */ }
   });
   return t;
 }

@@ -43,7 +43,7 @@ export async function render(el, ctx) {
 
 const codeBox = (txt) => `<div class="codebox"><pre>${esc(txt)}</pre><button class="btn sm" data-copy="${esc(txt)}">${icon('copy')}Salin</button></div>`;
 // cermin aturan golongan di database (wa_kunjungan_proses) untuk kotak "Coba aturan"
-const rapi = (x) => String(x || '').replace(/\s+/g, ' ').toLowerCase();
+const rapi = (x) => String(x || '').replace(/[*_~`]/g, '').replace(/\s+/g, ' ').toLowerCase();
 const kena = (teks, daftar) => daftar.find((k) => k.trim() && rapi(teks).includes(rapi(k.trim())));
 const adaTanggal = (s) => /(^|[^0-9])[0-3]?[0-9]\s*[/.-]\s*[01]?[0-9]([^0-9]|$)/i.test(s || '') || /(^|[^0-9])[0-3]?[0-9]\s*(jan|feb|mar|apr|mei|may|jun|jul|agu|agt|aug|sep|okt|oct|nov|des|dec)/i.test(s || '');
 export function golongan(pesan, nama, c) {
@@ -698,9 +698,18 @@ async function pantauTab(el, { state }) {
             <label>Nama kontak di HP CS<input id="kwNama" placeholder="mis. Budi member 9/12"></label></div>
           <div id="kwHasil" class="muted small">Ketik contoh pesan untuk melihat golongannya.</div>
         </fieldset>
-        <p class="muted small">Berlaku untuk chat yang masuk setelah disimpan. Data lama tidak dihitung ulang.</p>
-        <button class="btn primary">Simpan aturan closing</button>
+        <p class="muted small">Tanda format WhatsApp (*tebal*, _miring_, ~coret~) diabaikan saat mencocokkan kata.</p>
+        <div class="btn-row"><button class="btn primary">Simpan aturan closing</button>
+          <button type="button" class="btn" id="clUlang">${icon('sync')}Hitung ulang closing 30 hari</button></div>
       </form>`;
+    $('#clUlang', el).onclick = async (e) => {
+      const b = e.currentTarget; b.disabled = true;
+      try {
+        const r = await api.hitungUlangClosing(t.id, 30);
+        toast(r.order || r.closing_rate ? `Selesai: ${r.order} order baru & ${r.closing_rate} closing ditambahkan` : 'Selesai: tidak ada closing yang terlewat');
+      } catch (err) { toast(/function|does not exist/i.test(err.message) ? 'Jalankan update-1.36.sql dulu' : err.message, 'err'); }
+      b.disabled = false;
+    };
 
     $('#paAdd', el).onclick = () => ubah({ nama: '', mode: 'kata', siapa: 'cs', kata: [], aktif: true });
     $$('[data-preset]', el).forEach((b) => (b.onclick = async () => {

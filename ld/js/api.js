@@ -103,6 +103,7 @@ const real = {
     return must(await c.from('wa_konversi').select('*').eq('tenant_id', tid)
       .or(`and(masuk_at.gte.${from},masuk_at.lt.${to}),and(closing_at.gte.${from},closing_at.lt.${to})`).limit(20000));
   },
+  async hitungUlangClosing(tid, hari = 30) { const c = await client(); return must(await c.rpc('hitung_ulang_closing', { p_tenant: tid, p_hari: hari })); },
   async lengkapiLeads(tid) { const c = await client(); return must(await c.rpc('lengkapi_leads', { p_tenant: tid })); },
   async hubungkanChatKlik(chatId, clickId) { const c = await client(); return must(await c.rpc('hubungkan_chat_klik', { p_chat: chatId, p_click: clickId })); },
   // alasan chat dihitung iklan/organik/lama & pesan yang membuat closing
@@ -629,6 +630,7 @@ const demo = {
   },
   async alasanChat(id) { const kj = demoKj(id); const ms = demoMsgs(id); return wait({ kj, msg: Object.fromEntries(ms.map((m) => [m.id, m])) }); },
   async lengkapiLeads() { return wait(0); },
+  async hitungUlangClosing() { return wait({ order: 2, closing_rate: 1 }); },
   async pantauAturan() { return wait(demoPantau().aturan.map((a) => ({ ...a }))); },
   async simpanAturan(row) { const P = demoPantau(); if (row.id) return Object.assign(P.aturan.find((a) => a.id === row.id), row); const a = { ...row, id: 'pa' + Date.now(), created_at: new Date().toISOString() }; P.aturan.push(a); return a; },
   async hapusAturan(id) { const P = demoPantau(); P.aturan = P.aturan.filter((a) => a.id !== id); },
