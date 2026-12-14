@@ -53,7 +53,11 @@ const codeBox = (txt) => `<div class="codebox"><pre>${esc(txt)}</pre><button cla
 // cermin aturan golongan di database (wa_kunjungan_proses) untuk kotak "Coba aturan"
 const rapi = (x) => String(x || '').replace(/[*_~`]/g, '').replace(/\s+/g, ' ').toLowerCase();
 const kena = (teks, daftar) => daftar.find((k) => k.trim() && rapi(teks).includes(rapi(k.trim())));
-const adaTanggal = (s) => /(^|[^0-9])[0-3]?[0-9]\s*[/.-]\s*[01]?[0-9]([^0-9]|$)/i.test(s || '') || /(^|[^0-9])[0-3]?[0-9]\s*(jan|feb|mar|apr|mei|may|jun|jul|agu|agt|aug|sep|okt|oct|nov|des|dec)/i.test(s || '');
+// cermin ada_tanggal() di database (v1.39): 9/12, 2026-12-09, 9 Des, Des 9, des26, Desember 2026 …
+const BLN = '(jan|januari|january|feb|februari|february|mar|maret|march|apr|april|mei|may|jun|juni|june|jul|juli|july|agu|agt|ags|agus|agustus|aug|august|sep|sept|september|okt|oct|oktober|october|nov|nopember|november|des|dec|desember|december)';
+const RE_TGL = [/(^|[^0-9])[0-3]?[0-9] *[/.-] *[01]?[0-9]([^0-9]|$)/, /(^|[^0-9])(19|20)[0-9]{2}[/.-][01]?[0-9][/.-][0-3]?[0-9]([^0-9]|$)/,
+  new RegExp(`(^|[^0-9a-z])[0-3]?[0-9][ .,/-]*${BLN}([^a-z]|$)`), new RegExp(`(^|[^a-z])${BLN}[ .,/'-]*[0-9]{1,4}([^0-9]|$)`)];
+const adaTanggal = (s) => { const t = String(s || '').toLowerCase(); return RE_TGL.some((r) => r.test(t)); };
 export function golongan(pesan, nama, c) {
   let k;
   if ((k = kena(nama, c.abaikan_nama_kata)) || (k = kena(pesan, c.abaikan_kata))) return { cls: '', label: 'Tidak dihitung', alasan: `mengandung "${k}"` };
