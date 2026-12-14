@@ -140,7 +140,7 @@ export async function render(el, ctx) {
         <span class="ib-mid">
           <span class="ib-top"><b>${esc(c.lead?.nama || c.nama || hp(c.phone) || 'Tanpa nama')}</b><small>${waktuPendek(c.last_at)}</small></span>
           <span class="ib-last">${c.last_from_me ? '<i class="ib-me">Anda:</i> ' : ''}${c.last_tipe && c.last_tipe !== 'teks' ? `${icon((JENIS[c.last_tipe] || JENIS.lainnya)[0])}${(JENIS[c.last_tipe] || JENIS.lainnya)[1]}` : esc(c.last_text || '')}</span>
-          <span class="ib-tags">${c.kj?.[0]?.closing_at ? `<span class="tg tg-close">${icon('check')}Closing ${waktuPendek(c.kj[0].closing_at)}${c.kj[0].orderan > 1 ? ` · ${c.kj[0].orderan} order` : ''}</span>` : ''}${menunggu(c)}${state.wa.length > 1 && !fWa && waLbl[c.wa_number_id] ? `<span class="tg cab">${esc(waLbl[c.wa_number_id])}</span>` : ''}${mode === 'pantau' ? labelJenis(c) + (c.lead?.paid_at && !c.kj?.[0]?.closing_at ? tanda(c) : '') : tanda(c) + labelIklan(c)}</span>
+          <span class="ib-tags">${c.kj?.[0]?.closing_at && !(mode === 'leads' && c.lead?.paid_at) ? `<span class="tg tg-close">${icon('check')}Closing ${waktuPendek(c.kj[0].closing_at)}${c.kj[0].orderan > 1 ? ` · ${c.kj[0].orderan} order` : ''}</span>` : ''}${menunggu(c)}${state.wa.length > 1 && !fWa && waLbl[c.wa_number_id] ? `<span class="tg cab">${esc(waLbl[c.wa_number_id])}</span>` : ''}${mode === 'pantau' ? labelJenis(c) + (c.lead?.paid_at && !c.kj?.[0]?.closing_at ? tanda(c) : '') : tanda(c) + labelIklan(c)}</span>
         </span>
       </button>`).join('')
       + (chats.length && !habis ? '<button class="btn sm ib-more" id="ibMore">Muat 20 chat lagi</button>' : '')
