@@ -173,7 +173,11 @@ async function harga(el) {
     <p class="muted small">Link hanya muncul di tab Langganan pelanggan yang paketnya berhak. Pelanggan yang belum bayar tidak bisa melihatnya.</p>
     <div class="grid2">
       <div class="stack"><div class="field-lbl">Grup konsultasi tools & iklan (semua paket)</div>
-        <input name="grup_url" value="${esc(bonus.grup_url || '')}" placeholder="https://chat.whatsapp.com/…"><input name="grup_ket" value="${esc(bonus.grup_ket || '')}" placeholder="Keterangan, mis. Grup WhatsApp Aventra Leads"></div>
+        <select name="grup_jenis"><option value="telegram" ${bonus.grup_jenis === 'telegram' ? 'selected' : ''}>Telegram · keluar otomatis saat langganan habis</option><option value="wa" ${bonus.grup_jenis !== 'telegram' ? 'selected' : ''}>WhatsApp / link biasa (tanpa keluar otomatis)</option></select>
+        <input name="grup_tg_id" value="${esc(bonus.grup_tg_id || '')}" placeholder="ID grup Telegram, mis. -1001234567890" data-jenis="telegram">
+        <input name="grup_url" value="${esc(bonus.grup_url || '')}" placeholder="https://chat.whatsapp.com/… atau https://t.me/+…" data-jenis="wa">
+        <input name="grup_ket" value="${esc(bonus.grup_ket || '')}" placeholder="Keterangan, mis. Grup konsultasi Aventra Leads">
+        <small class="muted" data-jenis="telegram">Jadikan bot Aventra <b>admin</b> grup (izin: undang lewat link & blokir anggota), lalu ketik <b>/idgrup</b> di grup untuk melihat ID-nya.</small></div>
       <div class="stack"><div class="field-lbl">Dibantu pasang via Zoom (semua paket)</div>
         <input name="pasang_url" value="${esc(bonus.pasang_url || '')}" placeholder="https://wa.me/62… atau link booking"><input name="pasang_ket" value="${esc(bonus.pasang_ket || '')}" placeholder="Keterangan, mis. Chat admin untuk atur jadwal"></div>
       <div class="stack"><div class="field-lbl">Zoom teknik iklan Meta (Growth & Scale)</div>
@@ -182,9 +186,21 @@ async function harga(el) {
     <button class="btn primary">Simpan link bonus</button>
   </form>`;
   $$('[data-ubah]', el).forEach((b) => (b.onclick = () => ubah(tingkat.find((k) => k.kode === b.dataset.ubah))));
+  const jenisGrup = () => { const j = $('#bonF', el).grup_jenis.value; $$('#bonF [data-jenis]', el).forEach((x) => (x.hidden = x.dataset.jenis !== j)); };
+  $('#bonF', el).grup_jenis.onchange = jenisGrup; jenisGrup();
+  api.sa('sa_grup_anggota').then((list) => {
+    if (!list?.length) return;
+    const ST = { bergabung: 'ok', diundang: 'info', diminta: '', keluar: '', dikeluarkan: 'warn', kedaluwarsa: '' };
+    $('#bonF', el).insertAdjacentHTML('afterend', `<div class="card mt"><h3>${icon('team')}Anggota grup Telegram</h3>
+      <div class="table-wrap"><table class="tbl"><thead><tr><th>Bisnis</th><th>Email</th><th>Telegram</th><th>Status</th><th>Langganan</th></tr></thead><tbody>
+      ${list.map((g) => `<tr><td>${esc(g.bisnis || '-')}</td><td>${esc(g.email || '-')}</td><td>${esc(g.tg_nama || '-')}</td>
+        <td><span class="badge ${ST[g.status] || ''}">${esc(g.status)}</span>${g.catatan ? `<br><small class="muted">${esc(g.catatan)}</small>` : ''}</td>
+        <td>${g.aktif ? '<span class="badge ok">aktif</span>' : '<span class="badge">habis</span>'}</td></tr>`).join('')}</tbody></table></div></div>`);
+  }).catch(() => {});
   $('#bonF', el).onsubmit = async (e) => {
     e.preventDefault();
-    const f = e.target, v = Object.fromEntries(['grup_url', 'grup_ket', 'pasang_url', 'pasang_ket', 'zoom_url', 'zoom_ket'].map((k) => [k, f[k].value.trim()]));
+    const f = e.target, v = Object.fromEntries(['grup_jenis', 'grup_tg_id', 'grup_url', 'grup_ket', 'pasang_url', 'pasang_ket', 'zoom_url', 'zoom_ket'].map((k) => [k, f[k].value.trim()]));
+    if (v.grup_jenis === 'telegram' && !/^-?\d{5,}$/.test(v.grup_tg_id)) return toast('Isi ID grup Telegram (angka, dari /idgrup)', 'err');
     if (Object.entries(v).some(([k, x]) => k.endsWith('_url') && x && !/^https:\/\//.test(x))) return toast('Link harus diawali https://', 'err');
     try { await api.sa('sa_simpan_bonus', { p: v }); toast('Link bonus disimpan'); } catch (err) { toast(err.message, 'err'); }
   };

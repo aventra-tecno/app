@@ -2,6 +2,8 @@
 // cadangan: TELEGRAM_BOT_TOKEN di .env. Token dicek ulang tiap 1 menit (ganti token tanpa restart).
 // 1. Menghubungkan: pengguna/grup mengirim "/start KODE" ke bot (kode dari Pengaturan › Notifikasi)
 // 2. Mengirim: temuan Pantau, nomor WA terputus/tersambung lagi, chat belum dibalas > X menit
+// 3. Grup konsultasi (v1.8.0): /start G… → link undangan sekali pakai; langganan habis → dikeluarkan otomatis.
+//    Bot harus ADMIN di grup (izin: undang lewat link & blokir anggota). Ketik /idgrup di grup untuk melihat ID-nya.
 const API = 'https://api.telegram.org/bot';
 const h = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const potong = (s, n) => { s = String(s ?? '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
@@ -54,16 +56,21 @@ export function mulaiTelegram({ db, token: tokenEnv, say }) {
   // ---------------------------------------------------- menerima pesan ke bot
   async function terima() {
     try {
-      const upd = await tg('getUpdates', { offset, timeout: 25, allowed_updates: ['message'] });
+      const upd = await tg('getUpdates', { offset, timeout: 25, allowed_updates: ['message', 'chat_member'] });
       for (const u of upd) {
         offset = u.update_id + 1;
+        if (u.chat_member) { await anggotaBerubah(u.chat_member).catch((e) => say('Telegram grup:', e.message)); continue; }
         const m = u.message;
         if (!m?.text) continue;
         const chatId = String(m.chat.id);
         const nama = m.chat.title || [m.chat.first_name, m.chat.last_name].filter(Boolean).join(' ') || m.chat.username || chatId;
         const teks = m.text.trim();
         const kode = (teks.match(/^\/start(?:@\w+)?\s+(\S+)/i)?.[1] || teks.match(/^(AV[0-9A-F]{8})$/i)?.[1] || '').toUpperCase();
-        if (kode) {
+        if (/^\/idgrup/i.test(teks)) {
+          await kirim(chatId, m.chat.type === 'private' ? 'Ketik /idgrup di dalam grup, bukan di chat pribadi.' : `ID grup ini: <code>${h(chatId)}</code>\nTempel di Aventra › Super Admin › Paket & Harga › Link bonus.`);
+        } else if (/^G[0-9A-F]{10}$/.test(kode) && m.chat.type === 'private') {
+          await mintaGrup(kode, m.from).catch((e) => { say('Telegram grup:', e.message); kirim(chatId, '❌ Gagal membuat link grup, coba lagi beberapa menit lagi.'); });
+        } else if (kode) {
           const { data, error } = await db.rpc('tg_hubungkan', { p_kode: kode, p_chat_id: chatId, p_nama: nama });
           if (error) { say('Telegram: gagal menghubungkan:', error.message); continue; }
           tujuanCache.clear();
@@ -89,6 +96,77 @@ export function mulaiTelegram({ db, token: tokenEnv, say }) {
     if (token) setImmediate(terima); else menerima = false;
   }
   let menerima = false;
+
+  // ---------------------------------------------------- grup konsultasi (keluar otomatis)
+  async function cfgGrup() {
+    const { data } = await db.from('app_secrets').select('nilai').eq('kunci', 'bonus_cfg').maybeSingle();
+    let c = {}; try { c = JSON.parse(data?.nilai || '{}'); } catch { /* abaikan */ }
+    return c.grup_jenis === 'telegram' && c.grup_tg_id ? String(c.grup_tg_id).trim() : null;
+  }
+  const namaTg = (u) => [u?.first_name, u?.last_name].filter(Boolean).join(' ') || (u?.username ? '@' + u.username : String(u?.id || ''));
+
+  async function mintaGrup(kode, from) {
+    const grup = await cfgGrup();
+    const { data: g } = await db.from('grup_anggota').select('*').eq('kode', kode).maybeSingle();
+    if (!g) return kirim(from.id, '❌ Kode tidak dikenal. Klik lagi tombol <b>Gabung grup</b> di Aventra Leads › Pengaturan › Langganan.');
+    if (!grup) return kirim(from.id, '❌ Grup belum diatur admin Aventra.');
+    const { data: boleh } = await db.rpc('grup_boleh', { p_user: g.user_id });
+    if (!boleh) return kirim(from.id, '⛔ Langganan Aventra Leads Anda belum aktif atau paketnya belum termasuk grup konsultasi. Aktifkan di Pengaturan › Langganan.');
+    if (g.status === 'bergabung') return kirim(from.id, '✅ Anda sudah tergabung di grup.');
+    const r = await tg('createChatInviteLink', { chat_id: grup, name: ('Aventra ' + (g.email || '')).slice(0, 32), member_limit: 1, expire_date: Math.floor(Date.now() / 1000) + 86400 });
+    await db.from('grup_anggota').update({ status: 'diundang', link: r.invite_link, tg_user_id: from.id, tg_nama: namaTg(from), diundang_at: new Date().toISOString() }).eq('id', g.id);
+    await tg('sendMessage', { chat_id: from.id, parse_mode: 'HTML', text: '👥 <b>Grup konsultasi Aventra Leads</b>\nLink ini khusus untuk Anda, sekali pakai, berlaku 24 jam.\nAnda tetap di grup selama langganan aktif.',
+      reply_markup: { inline_keyboard: [[{ text: 'Gabung grup', url: r.invite_link }]] } });
+    say(`Telegram grup: link undangan dibuat untuk ${g.email || g.user_id}`);
+  }
+
+  async function anggotaBerubah(cm) {
+    const grup = await cfgGrup();
+    if (!grup || String(cm.chat.id) !== grup) return;
+    const u = cm.new_chat_member?.user; const st = cm.new_chat_member?.status;
+    if (!u || u.is_bot) return;
+    if (['member', 'administrator', 'creator', 'restricted'].includes(st)) {
+      const link = cm.invite_link?.invite_link;
+      let q = db.from('grup_anggota').select('id').in('status', ['diundang', 'diminta', 'keluar', 'dikeluarkan', 'kedaluwarsa']);
+      q = link ? q.eq('link', link) : q.eq('tg_user_id', u.id);
+      const { data } = await q.order('diminta_at', { ascending: false }).limit(1);
+      if (data?.[0]) await db.from('grup_anggota').update({ status: 'bergabung', tg_user_id: u.id, tg_nama: namaTg(u), gabung_at: new Date().toISOString(), keluar_at: null }).eq('id', data[0].id);
+    } else if (st === 'left' || st === 'kicked') {
+      await db.from('grup_anggota').update({ status: st === 'left' ? 'keluar' : 'dikeluarkan', keluar_at: new Date().toISOString() })
+        .eq('tg_user_id', u.id).eq('status', 'bergabung');
+    }
+  }
+
+  // langganan habis → keluarkan dari grup (dicek tiap 30 menit)
+  let rapih = false;
+  async function rapikanGrup() {
+    if (!token || rapih) return; rapih = true;
+    try {
+      const grup = await cfgGrup(); if (!grup) return;
+      const { data } = await db.from('grup_anggota').select('id, user_id, status, tg_user_id, link').in('status', ['diundang', 'bergabung']);
+      const cek = new Map();
+      for (const g of data || []) {
+        if (!cek.has(g.user_id)) { const { data: b } = await db.rpc('grup_boleh', { p_user: g.user_id }); cek.set(g.user_id, !!b); }
+        if (cek.get(g.user_id)) continue;
+        if (g.status === 'diundang') {
+          if (g.link) await tg('revokeChatInviteLink', { chat_id: grup, invite_link: g.link }).catch(() => {});
+          await db.from('grup_anggota').update({ status: 'kedaluwarsa', catatan: 'langganan habis sebelum bergabung' }).eq('id', g.id);
+          continue;
+        }
+        if (!g.tg_user_id) continue;
+        try {
+          await tg('banChatMember', { chat_id: grup, user_id: g.tg_user_id, until_date: Math.floor(Date.now() / 1000) + 60 });
+          await tg('unbanChatMember', { chat_id: grup, user_id: g.tg_user_id, only_if_banned: true });   // bisa gabung lagi setelah perpanjang
+          await db.from('grup_anggota').update({ status: 'dikeluarkan', keluar_at: new Date().toISOString(), catatan: 'langganan habis' }).eq('id', g.id);
+          await kirim(g.tg_user_id, '⏳ Langganan Aventra Leads Anda sudah berakhir, jadi Anda dikeluarkan dari grup konsultasi.\nPerpanjang di Pengaturan › Langganan, lalu klik <b>Gabung grup</b> lagi.');
+          say(`Telegram grup: ${g.tg_user_id} dikeluarkan (langganan habis)`);
+        } catch (e) {
+          await db.from('grup_anggota').update({ catatan: 'gagal mengeluarkan: ' + e.message }).eq('id', g.id);
+          say('Telegram grup: gagal mengeluarkan', g.tg_user_id, e.message, '(pastikan bot admin & boleh memblokir anggota)');
+        }
+      }
+    } catch (e) { say('Telegram grup:', e.message); } finally { rapih = false; }
+  }
 
   // ---------------------------------------------------- notifikasi
   const cfgOf = (t) => ({ pantau: true, putus: true, lambat_menit: 0, ...(t?.notif_cfg || {}) });
@@ -226,4 +304,6 @@ export function mulaiTelegram({ db, token: tokenEnv, say }) {
   // pemeriksa notifikasi selalu jalan (lonceng aplikasi tetap terisi walau bot Telegram belum diisi)
   setTimeout(periksa, 10000);
   setInterval(periksa, 60000);
+  setTimeout(rapikanGrup, 60000);
+  setInterval(rapikanGrup, 30 * 60000);
 }

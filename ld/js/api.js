@@ -111,6 +111,7 @@ const real = {
     return must(await c.from('wa_konversi').select('*').eq('tenant_id', tid)
       .or(`and(masuk_at.gte.${from},masuk_at.lt.${to}),and(closing_at.gte.${from},closing_at.lt.${to})`).limit(20000));
   },
+  async mintaGabungGrup(tid) { const c = await client(); return must(await c.rpc('minta_gabung_grup', { p_tenant: tid })); },
   async hitungUlangClosing(tid, hari = 30) { const c = await client(); return must(await c.rpc('hitung_ulang_closing', { p_tenant: tid, p_hari: hari })); },
   async lengkapiLeads(tid) { const c = await client(); return must(await c.rpc('lengkapi_leads', { p_tenant: tid })); },
   async hubungkanChatKlik(chatId, clickId) { const c = await client(); return must(await c.rpc('hubungkan_chat_klik', { p_chat: chatId, p_click: clickId })); },
@@ -572,7 +573,8 @@ const demo = {
   },
   async tingkatPaket() { return wait(D.tingkat.map((x) => ({ ...x }))); },
   async fitur() { const t = D.tingkat.find((x) => x.kode === D.tenant.tingkat); return { aktif: true, tingkat: D.tenant.tingkat, nama: t?.nama, api: !!t?.api, zoom_iklan: !!t?.zoom_iklan, grup: true, multi: (t?.batas_bisnis || 1) > 1, batas_bisnis: t?.batas_bisnis || 1 }; },
-  async bonus() { return { grup: { url: 'https://chat.whatsapp.com/contoh', ket: 'Grup WhatsApp konsultasi tools & iklan' }, pasang: { url: 'https://wa.me/6281234567890', ket: 'Jadwalkan bantuan pasang via Zoom' }, zoom: { url: 'https://zoom.us/j/123', ket: 'Kelas teknik iklan Meta · Kamis pekan ke-2, 19.30 WIB' } }; },
+  async mintaGabungGrup() { return wait({ url: 'https://t.me/AventraBot?start=G0123456789' }); },
+  async bonus() { return { grup: { jenis: 'telegram', tg: true, ket: 'Grup Telegram konsultasi tools & iklan' }, pasang: { url: 'https://wa.me/6281234567890', ket: 'Jadwalkan bantuan pasang via Zoom' }, zoom: { url: 'https://zoom.us/j/123', ket: 'Kelas teknik iklan Meta · Kamis pekan ke-2, 19.30 WIB' } }; },
   async tagihan() { return wait(D.tagihan.slice()); },
   async langganan(b) {
     await wait();
@@ -602,7 +604,9 @@ const demo = {
       case 'sa_buat_token_webhook': { const t = 'demo' + Math.random().toString(16).slice(2) + Math.random().toString(16).slice(2); Object.assign(S.rahasia[1], { terisi: true, akhir: '…' + t.slice(-4), updated_at: new Date().toISOString() }); return t; }
       case 'sa_paket': return (await demo.hargaPaket()).map((p) => ({ ...p, aktif: true }));
       case 'sa_tingkat': return D.tingkat.map((x) => ({ ...x }));
-      case 'sa_bonus': return S.bonusCfg || { grup_url: 'https://chat.whatsapp.com/contoh', grup_ket: 'Grup WhatsApp Aventra Leads' };
+      case 'sa_bonus': return S.bonusCfg || { grup_jenis: 'telegram', grup_tg_id: '-1001234567890', grup_ket: 'Grup konsultasi Aventra Leads' };
+      case 'sa_grup_anggota': return [{ id: 'g1', bisnis: 'Kilau Clean', email: 'budi@kilauclean.id', status: 'bergabung', tg_nama: 'Budi S', aktif: true },
+        { id: 'g2', bisnis: 'Cuci Sofa Malang', email: 'sofa@gmail.com', status: 'dikeluarkan', tg_nama: 'Sofa MLG', aktif: false, catatan: 'langganan habis' }];
       case 'sa_simpan_bonus': S.bonusCfg = a.p; return null;
       case 'sa_simpan_tingkat': Object.assign(D.tingkat.find((x) => x.kode === a.p_kode), { nama: a.p_nama, slogan: a.p_slogan, batas_wa: a.p_batas_wa, batas_bisnis: a.p_batas_bisnis, api: a.p_api, zoom_iklan: a.p_zoom, grup: a.p_grup, aktif: a.p_aktif }); return null;
       case 'sa_atur_tingkat': S.bisnis.find((b) => b.id === a.p_tenant).tingkat = a.p_tingkat || null; return null;

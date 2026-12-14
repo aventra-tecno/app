@@ -908,15 +908,20 @@ async function langgananTab(el, ctx) {
     [k.api, 'Akses API (ERP / sistem lain)'],
   ];
   const BONUS = [['grup', 'Grup konsultasi tools & iklan', 'Gabung grup', 'team'], ['pasang', 'Dibantu pasang via Zoom', 'Jadwalkan', 'chat'], ['zoom', 'Zoom teknik iklan Meta terbaru', 'Ikuti kelas', 'pulse']];
-  const adaBonus = BONUS.some(([k]) => bonus?.[k]?.url);
+  const adaBonus = BONUS.some(([k]) => bonus?.[k]?.url || bonus?.[k]?.tg);
+  const ST_GRUP = { bergabung: ['ok', 'Sudah bergabung'], diundang: ['info', 'Link terkirim di Telegram'], dikeluarkan: ['', 'Dikeluarkan (langganan habis)'], keluar: ['', 'Sudah keluar'] };
+  const tombolBonus = (k, b) => k === 'grup' && bonus.grup?.tg
+    ? `${bonus.grup.status && ST_GRUP[bonus.grup.status] ? `<span class="badge ${ST_GRUP[bonus.grup.status][0]}">${ST_GRUP[bonus.grup.status][1]}</span>` : ''}
+       ${bonus.grup.status === 'bergabung' ? '' : `<button type="button" class="btn sm primary" id="gabungTg">${icon('send')}Gabung grup Telegram</button>`}`
+    : `<a class="btn sm primary" href="${esc(bonus[k].url)}" target="_blank" rel="noopener">${b}</a>`;
   el.innerHTML = `<div class="stack">
     ${terkunci() ? `<div class="kunci-bisnis card">${icon('lock')}<h2>${t.plan_until && !t.perlu_aktivasi ? 'Perpanjang langganan' : 'Pilih paket langganan'}</h2><p>Minimal 1 bulan. Setelah pembayaran diterima, semua menu langsung terbuka.</p></div>` : ''}
     <div class="status-paket ${pro ? '' : 'free'}">${icon(pro ? 'award' : 'lock')}<div class="grow">
       <b>${pro ? `Paket ${esc(namaTk)}` : 'Belum berlangganan'}</b>
       <small>${pro ? (sisa != null ? `Aktif sampai ${new Date(t.plan_until).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })} · sisa ${sisa} hari` : 'Aktif tanpa batas waktu') : 'Pilih paket di bawah untuk membuka semua menu'}</small></div></div>
-    ${pro && adaBonus ? `<div class="card"><h3>${icon('award')}Bonus paket Anda</h3><div class="bonus-list">${BONUS.filter(([k]) => bonus[k]?.url).map(([k, l, b, ic]) => `
-      <div class="bonus-row"><span class="bonus-ic">${icon(ic)}</span><div class="grow"><b>${l}</b>${bonus[k].ket ? `<small>${esc(bonus[k].ket)}</small>` : ''}</div>
-        <a class="btn sm primary" href="${esc(bonus[k].url)}" target="_blank" rel="noopener">${b}</a></div>`).join('')}</div></div>` : ''}
+    ${pro && adaBonus ? `<div class="card"><h3>${icon('award')}Bonus paket Anda</h3><div class="bonus-list">${BONUS.filter(([k]) => bonus[k]?.url || bonus[k]?.tg).map(([k, l, b, ic]) => `
+      <div class="bonus-row"><span class="bonus-ic">${icon(ic)}</span><div class="grow"><b>${l}</b>${bonus[k].ket ? `<small>${esc(bonus[k].ket)}</small>` : ''}${k === 'grup' && bonus.grup?.tg ? '<small>Link pribadi dari bot, berlaku selama langganan aktif.</small>' : ''}</div>
+        ${tombolBonus(k, b)}</div>`).join('')}</div></div>` : ''}
     ${t.induk_id ? `<div class="note"><div>Bisnis ini termasuk langganan <b>${esc(namaTk)}</b> bisnis utama Anda. Masa aktifnya mengikuti bisnis utama, jadi perpanjang dari bisnis utama.</div></div>` : `
     <form class="card form" id="bf">
       <h3>${icon('card')}${pro ? 'Perpanjang / ganti paket' : 'Pilih paket'}</h3>
@@ -966,6 +971,12 @@ async function langgananTab(el, ctx) {
     } catch (e) { if (!diam) toast(e.message, 'err'); }
   };
   $$('[data-cek]', el).forEach((b) => (b.onclick = () => cek(b.dataset.cek)));
+  const gt = $('#gabungTg', el);
+  if (gt) gt.onclick = async () => {
+    const w = window.open('about:blank', '_blank');   // buka tab dulu supaya tidak diblokir popup
+    try { const r = await api.mintaGabungGrup(t.id); if (w) w.location = r.url; else location.href = r.url; toast('Tekan Start di bot Telegram untuk menerima link grup'); }
+    catch (err) { if (w) w.close(); toast(err.message, 'err'); }
+  };
   const bf = $('#bf', el);
   if (bf) bf.onsubmit = async (e) => {
     e.preventDefault();
