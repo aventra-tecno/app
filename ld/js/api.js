@@ -40,15 +40,21 @@ const real = {
   async waSessions(tid) { const c = await client(); return must(await c.from('wa_sessions').select('*').eq('tenant_id', tid).order('created_at')); },
   async addWaSession(tid, label, waNumberId = null) { const c = await client(); return must(await c.from('wa_sessions').insert({ tenant_id: tid, label, wa_number_id: waNumberId }).select('*').single()); },
   // ----- Inbox WA (hanya baca) -----
-  async inboxChats(tid, { wa = '', filter = '', q = '', offset = 0, iklan = null, mode = 'pantau', dari = null, sampai = null } = {}) {
+  async inboxChats(tid, { wa = '', filter = '', q = '', offset = 0, iklan = null, mode = 'pantau', dari = null, sampai = null, basis = 'mulai' } = {}) {
     const c = await client();
+    // v1.39.0: tanggal "mulai" = tanggal chat mulai (kunjungan), sama dengan menu Data Chat
+    const kjTgl = basis === 'mulai' && !!(dari || sampai);
     const LEAD = 'id, stage, alasan, paid_at, nilai, purchase_sent_at, nama, phone, sumber, click_id, created_at';
     // v1.37.0: tab Closing di Mode Pantau = chat yang closing menurut aturan format order (wa_kunjungan)
     const kjClose = filter === 'closing' && mode === 'pantau';
     // kunjungan terakhir ikut dimuat supaya label Closing tampil di semua tab
-    let r = c.from('wa_chats').select(`*, lead:leads${filter === 'closing' && !kjClose ? '!inner' : ''}(${LEAD}), kj:wa_kunjungan${kjClose ? '!inner' : ''}(id, jenis, mulai_at, closing_at, orderan)`).eq('tenant_id', tid)
+    let r = c.from('wa_chats').select(`*, lead:leads${filter === 'closing' && !kjClose ? '!inner' : ''}(${LEAD}), kj:wa_kunjungan${kjClose || kjTgl ? '!inner' : ''}(id, jenis, mulai_at, closing_at, orderan)`).eq('tenant_id', tid)
       .order('mulai_at', { referencedTable: 'kj', ascending: false }).limit(1, { referencedTable: 'kj' });
-    if (kjClose) {
+    if (kjTgl) {
+      if (dari) r = r.gte('kj.mulai_at', dari);
+      if (sampai) r = r.lt('kj.mulai_at', sampai);
+      if (kjClose) r = r.not('kj.closing_at', 'is', null);
+    } else if (kjClose) {
       r = r.not('kj.closing_at', 'is', null);
       if (dari) r = r.gte('kj.closing_at', dari);
       if (sampai) r = r.lt('kj.closing_at', sampai);
@@ -67,7 +73,7 @@ const real = {
     if (filter === 'belum') r = r.eq('last_from_me', false).gte('last_at', new Date(Date.now() - 24 * 3600e3).toISOString());
     if (iklan) r = r.in('iklan_id', iklan.length ? iklan : ['-']);
     if (mode === 'leads') r = r.or('lead_id.not.is.null,kode.not.is.null,ad_name.not.is.null,iklan_sumber.in.(ctwa,lp)');
-    if (['organik', 'iklan', 'lama'].includes(filter)) r = r.eq('jenis', filter);
+    if (['organik', 'iklan', 'lama'].includes(filter)) r = kjTgl ? r.eq('kj.jenis', filter) : r.eq('jenis', filter);
     const bersih = q.replace(/[^\p{L}\p{N} -]/gu, '').trim();
     if (bersih) {
       const d = bersih.replace(/\D/g, '').replace(/^0/, '');
@@ -616,7 +622,8 @@ const demo = {
   async klaimUndangan() { return 0; },
   async waSessions() { return D.wa_sessions.map((s) => { if (s.status === 'qr' && Date.now() - s._t > 7000) Object.assign(s, { status: 'terhubung', qr: null, phone: D.wa.find((w) => w.id === s.wa_number_id)?.phone || '6285778082138' }); return { ...s }; }); },
   async addWaSession(t, label, waNumberId = null) { const s = { id: 's' + Date.now(), label, wa_number_id: waNumberId, status: 'qr', qr: DEMO_QR, chat_tercatat: 0, _t: Date.now(), last_seen: new Date().toISOString() }; D.wa_sessions.push(s); return s; },
-  async inboxChats(t, { wa = '', filter = '', q = '', offset = 0, iklan = null, mode = 'pantau', dari = null, sampai = null } = {}) {
+  async inboxChats(t, { wa = '', filter = '', q = '', offset = 0, iklan = null, mode = 'pantau', dari = null, sampai = null, basis = 'mulai' } = {}) {
+    const kjTgl = basis === 'mulai' && !!(dari || sampai);
     const lead = (c) => D.leads.find((l) => l.id === c.lead_id) || null;
     const kjClose = filter === 'closing' && mode === 'pantau';
     const dalam = (x) => !!x && (!dari || x >= dari) && (!sampai || x < sampai);
@@ -624,7 +631,7 @@ const demo = {
     const list = demoChats().map((c) => ({ ...c, lead: lead(c) })).filter((c) => (!wa || c.wa_number_id === wa)
       && (filter !== 'kode' || c.kode) && (filter !== 'ctwa' || c.ad_name) && (filter !== 'tanpa' || (!c.kode && !c.ad_name && !c.lead_id))
       && (filter !== 'closing' || (kjClose ? demoKj(c.id)[0]?.closing_at : c.lead?.paid_at)) && (filter !== 'belum' || !c.last_from_me)
-      && (filter === 'closing' ? dalam(kjClose ? demoKj(c.id)[0]?.closing_at : c.lead?.paid_at) : (!dari && !sampai) || dalam(c.last_at)) && (!iklan || iklan.includes(c.iklan_id))
+      && (kjTgl ? dalam(demoKj(c.id)[0]?.mulai_at) : filter === 'closing' ? dalam(kjClose ? demoKj(c.id)[0]?.closing_at : c.lead?.paid_at) : (!dari && !sampai) || dalam(c.last_at)) && (!iklan || iklan.includes(c.iklan_id))
       && (mode !== 'leads' || c.lead_id || c.kode || c.ad_name || ['ctwa', 'lp'].includes(c.iklan_sumber))
       && (!['organik', 'iklan', 'lama'].includes(filter) || c.jenis === filter)
       && (!s || (c.nama || '').toLowerCase().includes(s) || (c.kode || '').toLowerCase().includes(s) || (d.length >= 3 && (c.phone || '').includes(d))));

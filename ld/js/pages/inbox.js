@@ -3,7 +3,7 @@ import { api } from '../api.js';
 import { esc, rp, tgl, jam, waktu, toast, icon, TAHAP, ALASAN, ymdLocal, petaIklan, opsiIklan, lolosIklan, $, $$ } from '../ui.js';
 import { openLeadModal, openPaidModal, openPelanggan } from './leads.js';
 
-let fWa = '', fTanda = '', fCari = '', fTgl = '', fDari = '', fSampai = '';
+let fWa = '', fTanda = '', fCari = '', fTgl = '', fDari = '', fSampai = '', fBasis = 'mulai';
 let bukaId = null;
 let selIk = { c: '', a: '', d: '' };
 let bukaFilter = false;
@@ -109,7 +109,7 @@ export async function render(el, ctx) {
   const { state } = ctx;
   const tid = state.tenant.id;
   clearInterval(timer);
-  let chats = [], habis = false, memuat = false;
+  let chats = [], habis = false, memuat = false, antre = false;
   // lompatan dari Kinerja CS: "menunggu balasan"
   try { const j = JSON.parse(sessionStorage.getItem('ib_filter') || 'null'); if (j) { sessionStorage.removeItem('ib_filter'); fTanda = j.tanda || ''; fWa = j.wa || ''; } } catch { /* abaikan */ }
 
@@ -121,7 +121,8 @@ export async function render(el, ctx) {
         ${state.wa.length > 1 ? `<select id="ibWa"><option value="">Semua nomor CS</option>${state.wa.map((w) => `<option value="${w.id}" ${fWa === w.id ? 'selected' : ''}>${esc(w.label)} · ${esc(w.phone)}</option>`).join('')}</select>` : ''}
         <div class="seg ib-mode" id="ibMode"><button data-m="leads" class="${mode === 'leads' ? 'on' : ''}">${icon('users')}Mode Leads</button><button data-m="pantau" class="${mode === 'pantau' ? 'on' : ''}">${icon('eye')}Mode Pantau</button></div>
         <div class="ib-tgl"><select id="ibTgl">${TGL.map(([k, v]) => `<option value="${k}" ${fTgl === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
-          <span id="ibTglPilih" ${fTgl === 'pilih' ? '' : 'hidden'}><input type="date" id="ibDari" value="${fDari}"><span>–</span><input type="date" id="ibSampai" value="${fSampai}"></span></div>
+          <span id="ibTglPilih" ${fTgl === 'pilih' ? '' : 'hidden'}><input type="date" id="ibDari" value="${fDari}"><span>–</span><input type="date" id="ibSampai" value="${fSampai}"></span>
+          <div class="seg ib-basis" id="ibBasis" ${fTgl ? '' : 'hidden'} title="Tanggal mulai chat = sama dengan Data Chat"><button data-b="mulai" class="${fBasis === 'mulai' ? 'on' : ''}">Tanggal chat mulai</button><button data-b="terakhir" class="${fBasis === 'terakhir' ? 'on' : ''}">Pesan terakhir</button></div></div>
         <div class="ib-chips" id="ibTanda">${TANDA_MODE[mode].map(([k, v]) => `<button class="chip ${fTanda === k ? 'on' : ''}" data-t="${k}">${v}</button>`).join('')}
           <button class="chip ib-fik ${selIk.c || selIk.a || selIk.d ? 'aktif' : ''}" id="ibFik">${icon('funnel')}Iklan${selIk.c || selIk.a || selIk.d ? ' •' : ''}</button></div>
         <div class="ib-iklan" id="ibIklan" ${bukaFilter ? '' : 'hidden'}><div class="loading small">Memuat iklan…</div></div>
@@ -149,16 +150,16 @@ export async function render(el, ctx) {
     if (more) more.onclick = () => muat(true);
   };
   const muat = async (lanjut = false) => {
-    if (memuat) return; memuat = true;
+    if (memuat) { if (!lanjut) antre = true; return; } memuat = true;
     try {
       const [dari, sampai] = rentang();
-      const baru = await api.inboxChats(tid, { wa: fWa, filter: fTanda, q: fCari, offset: lanjut ? chats.length : 0, iklan: idIklan(), mode, dari, sampai });
+      const baru = await api.inboxChats(tid, { wa: fWa, filter: fTanda, q: fCari, offset: lanjut ? chats.length : 0, iklan: idIklan(), mode, dari, sampai, basis: fBasis });
       chats = lanjut ? chats.concat(baru) : baru;
       habis = baru.length < 20;
       drawList();
     } catch (e) {
       rowsEl.innerHTML = `<div class="note bad" style="margin:12px"><div>${esc(e.message)}. Jalankan update-1.16.sql dulu.</div></div>`;
-    } finally { memuat = false; }
+    } finally { memuat = false; if (antre) { antre = false; muat(); } }
   };
 
   // ---------- panel chat ----------
@@ -344,7 +345,8 @@ export async function render(el, ctx) {
   rowsEl.onclick = (e) => { const b = e.target.closest('.ib-row'); if (b) buka(b.dataset.id); };
   let tunda = 0;
   $('#ibCari', el).oninput = (e) => { fCari = e.target.value; clearTimeout(tunda); tunda = setTimeout(() => muat(), 300); };
-  $('#ibTgl', el).onchange = (e) => { fTgl = e.target.value; $('#ibTglPilih', el).hidden = fTgl !== 'pilih'; if (fTgl !== 'pilih' || fDari || fSampai) muat(); };
+  $('#ibTgl', el).onchange = (e) => { fTgl = e.target.value; $('#ibTglPilih', el).hidden = fTgl !== 'pilih'; $('#ibBasis', el).hidden = !fTgl; if (fTgl !== 'pilih' || fDari || fSampai) muat(); };
+  $('#ibBasis', el).onclick = (e) => { const b = e.target.closest('[data-b]'); if (!b) return; fBasis = b.dataset.b; $$('#ibBasis button', el).forEach((x) => x.classList.toggle('on', x === b)); muat(); };
   $('#ibDari', el).onchange = (e) => { fDari = e.target.value; muat(); };
   $('#ibSampai', el).onchange = (e) => { fSampai = e.target.value; muat(); };
   const waSel = $('#ibWa', el);

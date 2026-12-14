@@ -1129,3 +1129,7 @@ mark.pemicu { background: #FFE58A; color: inherit; border-radius: 3px; padding: 
 .ib-info .ib-tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .ib-msgs { padding-top: 46px; }
 @media (prefers-reduced-motion: reduce) { .ib-panah .ic { animation: none !important; } }
+/* v1.39.0 · dasar tanggal inbox */
+.ib-basis { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; }
+.ib-basis[hidden] { display: none; }
+.ib-basis button { font-size: 12px; padding: 6px 8px; }
