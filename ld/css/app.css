@@ -1162,3 +1162,12 @@ mark.pemicu { background: #FFE58A; color: inherit; border-radius: 3px; padding: 
 .tut-img { cursor: zoom-in; }
 .tut-img.zoom { display: block; overflow: auto; cursor: zoom-out; -webkit-overflow-scrolling: touch; }
 .tut-img.zoom img { width: 230%; max-width: none; height: auto; }
+/* v1.40.1 · tombol Tutorial kuning, bergetar sebentar tiap 2 menit */
+.bantuan [data-tut] { background: #FACC15; border-color: #EAB308; color: #3D2E00; font-weight: 700; animation: tut-getar 120s 3s infinite; }
+.bantuan [data-tut]:hover { background: #FDE047; }
+@keyframes tut-getar {
+  0%, 0.9%, 100% { transform: none; }
+  0.15% { transform: rotate(-7deg) scale(1.06); } 0.3% { transform: rotate(7deg) scale(1.06); }
+  0.45% { transform: rotate(-5deg); } 0.6% { transform: rotate(4deg); } 0.75% { transform: rotate(-2deg); }
+}
+@media (prefers-reduced-motion: reduce) { .bantuan [data-tut] { animation: none; } }
