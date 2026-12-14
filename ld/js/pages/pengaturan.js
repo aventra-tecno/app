@@ -6,21 +6,38 @@ import { loadTenantData, terkunci } from '../app.js';
 import { lacak, cookieMeta } from '../pixel.js';
 
 let tab = 'bisnis';
-const TABS = { bisnis: 'Bisnis', pixel: 'Pixel & Token', meta: 'Meta Ads', wa: 'Nomor WA & Scan QR', pantau: 'Pantau & Closing ★', notif: 'Notifikasi', langganan: 'Langganan', pasang: 'Pasang di Landing Page', tes: 'Tes Pemasangan', ext: 'Ekstensi WhatsApp', api: 'API untuk ERP' };
+// v1.36.0: tab diringkas jadi 6, isi tab lama jadi bagian di dalamnya
+const TABS = { bisnis: 'Bisnis', wa: 'WhatsApp', meta: 'Meta & Pixel', pasang: 'Landing Page', pantau: 'Pantau & Closing', langganan: 'Langganan' };
+const ALIAS = { notif: 'bisnis', wagw: 'wa', ext: 'wa', pixel: 'meta', tes: 'pasang', api: 'pasang' };
+const BAGIAN = {
+  bisnis: [['bisnis', 'Profil bisnis', () => bisnis], ['notif', 'Notifikasi', () => notifTab]],
+  wa: [['wa', '', () => wa], ['ext', 'Ekstensi WhatsApp Web (cadangan)', () => extTab]],
+  meta: [['pixel', 'Pixel & Conversions API', () => pixel], ['meta', 'Data iklan Meta Ads', () => metaAds]],
+  pasang: [['pasang', 'Pasang di landing page', () => pasang], ['tes', 'Tes pemasangan', () => tes], ['api', 'API untuk ERP', () => apiTab, (st) => st.superadmin || !st.fitur || st.fitur.api]],
+  pantau: [['pantau', '', () => pantauTab]],
+  langganan: [['langganan', '', () => langgananTab]],
+};
 
 export async function render(el, ctx) {
-  try { const lompat = sessionStorage.getItem('ld_set_tab'); if (lompat && TABS[lompat]) { tab = lompat; sessionStorage.removeItem('ld_set_tab'); } } catch { /* abaikan */ }
+  let tuju = null;
+  const set = (k) => { if (!k) return; if (ALIAS[k]) { tuju = k; k = ALIAS[k]; } if (TABS[k]) tab = k; };
+  try { const lompat = sessionStorage.getItem('ld_set_tab'); if (lompat) { set(lompat); sessionStorage.removeItem('ld_set_tab'); } } catch { /* abaikan */ }
   const q = new URLSearchParams(location.hash.split('?')[1] || '');
-  if (TABS[q.get('tab')]) tab = q.get('tab');
-  if (terkunci()) tab = 'langganan';   // belum berlangganan / habis: hanya Langganan
+  set(q.get('tab'));
+  if (terkunci()) { tab = 'langganan'; tuju = null; }   // belum berlangganan / habis: hanya Langganan
   const tabs = terkunci() ? { langganan: TABS.langganan } : TABS;
   el.innerHTML = `<div class="tabs">${Object.entries(tabs).map(([k, v]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${v}</button>`).join('')}</div><div id="tabBody"></div>`;
   $('.tabs', el).onclick = (e) => {
     const b = e.target.closest('[data-t]'); if (!b) return;
-    tab = b.dataset.t; clearInterval(tesTimer); clearInterval(gwTimer); $$('.tabs button', el).forEach((x) => x.classList.toggle('on', x === b)); draw();
+    tab = b.dataset.t; tuju = null; clearInterval(tesTimer); clearInterval(gwTimer); $$('.tabs button', el).forEach((x) => x.classList.toggle('on', x === b)); draw();
   };
   const body = $('#tabBody', el);
-  const draw = () => ({ bisnis, pixel, meta: metaAds, wa, pantau: pantauTab, notif: notifTab, langganan: langgananTab, pasang, tes, ext: extTab, api: apiTab })[tab === 'wagw' ? (tab = 'wa') : tab](body, ctx);
+  const draw = async () => {
+    const list = BAGIAN[tab].filter((x) => !x[3] || x[3](ctx.state));
+    body.innerHTML = list.map(([k, judul]) => `<section class="set-bag" id="bag-${k}">${judul && list.length > 1 ? `<h2 class="set-judul">${judul}</h2>` : ''}<div></div></section>`).join('');
+    await Promise.all(list.map(([k, , fn]) => Promise.resolve(fn()(body.querySelector(`#bag-${k} > div`), ctx)).catch((e) => toast(e.message, 'err'))));
+    if (tuju) { const t = body.querySelector(`#bag-${tuju}`); tuju = null; if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  };
   draw();
 }
 
@@ -86,7 +103,7 @@ async function pixel(el, { state }) {
         <div class="pxev-row fixed"><span><b>Lead</b><small class="muted block">chat berkode tercatat · dari server</small></span><span class="badge ${t.lead_event !== false ? 'ok' : ''}">${t.lead_event !== false ? 'aktif' : 'mati'}</span></div>
         <div class="pxev-row fixed"><span><b>Purchase</b><small class="muted block">CS menandai lunas · dari server</small></span><span class="badge ok">selalu</span></div>
       </div>
-      <p class="muted small">Event pilihan dikirim dari browser pengunjung, tidak perlu disetel lagi di Events Manager. Event dengan <b>"Saat klik tombol khusus"</b> perlu atribut di tombolnya, lihat tab <b>Pasang di Landing Page</b>. Perubahan terasa di landing page paling lambat 5 menit.</p>
+      <p class="muted small">Event pilihan dikirim dari browser pengunjung, tidak perlu disetel lagi di Events Manager. Event dengan <b>"Saat klik tombol khusus"</b> perlu atribut di tombolnya, lihat tab <b>Landing Page</b>. Perubahan terasa di landing page paling lambat 5 menit.</p>
     </div>
     <label>Nama konten (content_name) untuk event Pixel<input name="vc_name" value="${esc(t.vc_name || '')}" placeholder="Pijat Panggilan Surabaya"></label>
     <label>Test event code (opsional)<input name="test_event_code" value="${esc(t.test_event_code || '')}" placeholder="TEST12345"></label>
@@ -166,7 +183,7 @@ async function metaAds(el, { state }) {
       <li>ID akun iklan: Ads Manager → pojok kiri atas, angka setelah <code>act=</code> di alamat browser.</li>
     </ol>
     <p class="muted small">Data yang ditarik: spend, impresi, klik link, landing page view, ViewContent, Contact, chat dimulai, Purchase per iklan per hari. Dipakai di menu <b>Funnel & Target</b>.</p>
-    <p class="muted small"><b>Sinkron otomatis</b> butuh jadwal di Supabase (file <code>jadwal-sinkron.sql</code>) dan secret <code>CRON_SECRET</code> di Edge Functions. Jadwal menarik data 3 hari terakhir supaya angka konversi yang telat masuk ikut diperbarui.</p>
+    <p class="muted small"><b>Sinkron otomatis</b> menarik data 3 hari terakhir setiap jam, supaya konversi yang telat masuk ikut diperbarui.</p>
   </div></div>`;
   const f = $('#f', el);
   const simpan = async () => {
@@ -215,11 +232,11 @@ function pasang(el, { state }) {
       ${t.pixel_browser ? `<p class="small ok-text">Event Pixel lewat script <b>aktif</b> (Pixel ${esc(t.pixel_id || '')}). Yang dikirim:</p>
         <ul class="small pxev-sum">${evAktif(t).map((x) => `<li><b>${esc(x.e)}</b> · ${x.e === 'PageView' ? 'saat halaman dibuka' : KAPAN[x.w].toLowerCase()}</li>`).join('')}<li><b>Contact</b> · saat klik tombol WA</li></ul>
         ${evAktif(t).filter((x) => x.w === 'klik').map((x) => `<p class="muted small">Tombol untuk <b>${esc(x.e)}</b>: tambahkan atribut ini di tombolnya</p>${codeBox(`<button data-aventra-event="${x.e}">${x.e === 'AddToCart' ? 'Pesan sekarang' : x.e === 'InitiateCheckout' ? 'Lanjut pesan' : 'Klik di sini'}</button>`)}`).join('')}
-        <p class="muted small">Ubah daftar event di tab <b>Pixel &amp; Token</b>. Tidak perlu kode tambahan selain script di langkah 1.</p>`
-        : `<p class="muted small">Pilih salah satu: nyalakan <b>Kirim event Pixel lewat script</b> di tab Pixel &amp; Token lalu pilih event-nya (paling mudah), atau tempel kode ini di &lt;head&gt;:</p>${codeBox(pixelCode(t))}`}
+        <p class="muted small">Ubah daftar event di tab <b>Meta &amp; Pixel</b>. Tidak perlu kode tambahan selain script di langkah 1.</p>`
+        : `<p class="muted small">Pilih salah satu: nyalakan <b>Kirim event Pixel lewat script</b> di tab Meta &amp; Pixel lalu pilih event-nya (paling mudah), atau tempel kode ini di &lt;head&gt;:</p>${codeBox(pixelCode(t))}`}
       <p class="muted small">Jangan menambahkan <code>fbq('track','Contact')</code> sendiri: Contact sudah dikirim script, tanpa dobel.</p></div>
     <div class="card"><h3><span class="num">5</span>Uji</h3>
-      <p class="small">Pakai <b>Cek pemasangan</b> di atas untuk memeriksa kodenya, lalu tab <b>Tes Pemasangan</b> untuk mencoba klik sungguhan dan melihat event yang masuk.</p></div>
+      <p class="small">Pakai <b>Cek pemasangan</b> di atas untuk memeriksa kodenya, lalu bagian <b>Tes pemasangan</b> di bawah untuk mencoba klik sungguhan dan melihat event yang masuk.</p></div>
   </div>`;
   bindCopy(el);
   $('#cekF', el).onsubmit = async (e) => {
@@ -237,7 +254,7 @@ function pasang(el, { state }) {
       box.innerHTML = `<div class="cek-skor ${r.skor}">${icon(IKON[r.skor])}<div><b>${JUDUL[r.skor]}</b>
           <small>${n('bad') ? `${n('bad')} masalah · ` : ''}${n('warn') ? `${n('warn')} peringatan · ` : ''}${n('ok')} beres · dicek ${jam(r.dicek)} · <a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.url.replace(/^https?:\/\//, '').slice(0, 60))}</a></small></div></div>
         <ul class="cek-list">${r.hasil.map((h) => `<li class="${h.status}">${icon(IKON[h.status])}<div><b>${esc(h.judul)}</b>${h.detail ? `<small>${esc(h.detail)}</small>` : ''}</div></li>`).join('')}</ul>
-        <p class="muted small">Pengecekan membaca kode halaman saja. Untuk memastikan event benar-benar masuk ke Meta, lanjutkan dengan tab <b>Tes Pemasangan</b>.</p>`;
+        <p class="muted small">Pengecekan membaca kode halaman saja. Untuk memastikan event benar-benar masuk ke Meta, lanjutkan ke bagian <b>Tes pemasangan</b> di bawah.</p>`;
     } catch (err) {
       box.innerHTML = `<div class="note bad"><div>${esc(err.message)}</div></div>`;
     }
@@ -399,27 +416,22 @@ async function extTab(el, { state }) {
   el.innerHTML = '<div class="loading">Memuat…</div>';
   let st;
   try { st = await api.extStatus(state.tenant.id); } catch (e) { el.innerHTML = `<div class="note bad"><div>${esc(e.message)}. Jalankan update-1.11.sql dulu.</div></div>`; return; }
-  const pro = st.plan === 'pro', pct = Math.min(100, Math.round(st.terpakai / st.kuota * 100));
-  const row = (f, g, p) => `<tr><td>${f}</td><td class="c">${g}</td><td class="c">${p}</td></tr>`;
-  const y = '<span class="ok-text">✓</span>', n = '<span class="muted">–</span>';
+  const pro = st.plan === 'pro';
+  const nama = state.fitur?.nama || 'Aktif';
   el.innerHTML = `<div class="grid2 g-top">
     <div class="stack">
       <div class="card ext-plan ${pro ? 'pro' : ''}">
-        <div class="ext-plan-top"><div><small>Paket bisnis ini</small><b>${pro ? 'Pro' : 'Gratis'}</b></div><span class="plan-badge ${pro ? 'pro' : ''}">${pro ? 'PRO' : 'GRATIS'}</span></div>
-        ${pro ? `<p class="muted">Catat otomatis tanpa batas${st.plan_until ? ` · aktif sampai <b>${new Date(st.plan_until).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</b>` : ''}.</p>`
-          : `<div class="ext-quota"><span>Chat tercatat otomatis bulan ini</span><b>${st.terpakai} / ${st.kuota}</b></div><div class="bar"><i style="width:${pct}%"></i></div>
-             <p class="muted small">Upgrade ke Pro: hubungi admin Aventra.</p>`}
+        <div class="ext-plan-top"><div><small>Paket bisnis ini</small><b>${pro ? esc(nama) : 'Belum berlangganan'}</b></div></div>
+        <p class="muted">${pro ? `Catat otomatis tanpa batas${st.plan_until ? ` · aktif sampai <b>${new Date(st.plan_until).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })}</b>` : ''}.` : 'Aktif setelah berlangganan.'}</p>
       </div>
-      <div class="card flush">
-        <div class="card-head"><h3>Gratis vs Pro</h3></div>
-        <table class="tbl ext-cmp"><thead><tr><th>Fitur</th><th class="c">Gratis</th><th class="c">Pro</th></tr></thead><tbody>
-          ${row('Deteksi kode promo di WhatsApp Web', y, y)}
-          ${row('Catat otomatis ke Leads (kode, nomor, nama, nomor CS)', `${st.kuota} chat/bulan`, 'Tanpa batas')}
-          ${row('Notifikasi "tercatat" di WhatsApp Web', y, y)}
-          ${row('Panel di samping chat: tahap A–D & alasan', n, y)}
-          ${row('Tandai Lunas + nilai → Purchase ke Meta dari chat', n, y)}
-          ${row('Panel muncul juga untuk chat tanpa kode (cari dari nomor)', n, y)}
-        </tbody></table>
+      <div class="card">
+        <h3>Yang bisa dilakukan ekstensi</h3>
+        <ul class="cek-list">
+          <li>Mengenali kode promo di WhatsApp Web</li>
+          <li>Mencatat chat berkode ke Leads otomatis</li>
+          <li>Panel di samping chat: ubah tahap & alasan</li>
+          <li>Tandai Lunas + nilai → Purchase ke Meta</li>
+        </ul>
       </div>
     </div>
     <div class="card help">
@@ -431,7 +443,7 @@ async function extTab(el, { state }) {
         <li>Klik ikon <b>Aventra Leads</b> di toolbar → masuk dengan akun Aventra → pilih bisnis.</li>
         <li>Buka <b>web.whatsapp.com</b> di Chrome yang sama dan biarkan tabnya terbuka. CS boleh tetap membalas dari HP.</li>
       </ol>
-      <div class="note warn"><div>Ekstensi hanya <b>membaca</b> chat yang tampil di WhatsApp Web dan tidak pernah mengirim pesan. Yang dikirim ke Aventra hanya chat berisi kode <b>${esc(st.prefix || state.tenant.prefix)}-…</b>. Bila tampilan WhatsApp Web berubah, pencatatan bisa berhenti sementara sampai ekstensi diperbarui. Selama itu CS tetap bisa mencatat manual.</div></div>
+      <p class="muted small">Ekstensi adalah cadangan bila nomor belum disambungkan lewat Scan QR.</p>
     </div>
   </div>`;
 }
@@ -506,13 +518,12 @@ async function wa(el, ctx) {
         <p class="muted small">Tambahkan nomor ini di daftar atas supaya chat-nya terhubung ke nomor CS yang benar.</p><div class="btn-row"><button class="btn sm" data-del="${s.id}">${icon('trash')}Hapus sambungan</button></div></div>`).join('')}</div>` : ''}
       <div class="card help wa-help"><h3>Cara kerja</h3><ol>
         <li><b>Nomor WA</b> dipakai tombol WhatsApp di landing page (template wajib memuat <code>{kode}</code>, <code>{promo}</code> diganti teks promo).</li>
-        <li><b>Scan QR</b> menyambungkan nomor itu ke WA Gateway di VPS, sama seperti WhatsApp Web. Chat berkode & chat dari iklan CTWA tercatat otomatis, dan semua chat tampil di menu <b>Inbox WA</b>.</li>
-        <li>Gateway hanya membaca: tidak pernah mengirim pesan dan tidak membuat pesan terbaca. CS tetap membalas dari HP.</li></ol>
+        <li><b>Scan QR</b> sama seperti membuka WhatsApp Web. Setelah tersambung, semua chat tampil di <b>Inbox WA</b> dan chat dari iklan ditandai otomatis. CS tetap membalas dari HP.</li></ol>
         <div class="note warn"><div>Gateway memakai API WhatsApp tidak resmi. Nomor yang memakainya bisa diblokir WhatsApp. Uji 1 nomor dulu selama 1–2 minggu.</div></div></div>
     </div>`;
 
     $('#add', el).onclick = (e) => {
-      if (e.currentTarget.dataset.penuh) return toast(`Batas paket ini ${batas} nomor WA. ${isPro(t) ? 'Hubungi admin Aventra untuk menambah.' : 'Upgrade ke Pro di tab Langganan untuk menambah.'}`, 'err');
+      if (e.currentTarget.dataset.penuh) return toast(`Batas paket ini ${batas} nomor WA. Naik paket di tab Langganan untuk menambah.`, 'err');
       ubah();
     };
     $('#simpan', el).onchange = async (e) => {
@@ -623,7 +634,7 @@ async function pantauTab(el, { state }) {
   const draw = () => {
     el.innerHTML = `<div class="grid2 g-top pantau-set">
         <div class="card">
-          <h3>${icon('eye')}Pantau teks <span class="pro-badge">PRO</span></h3>
+          <h3>${icon('eye')}Pantau teks</h3>
           <p class="muted small">Gateway memeriksa setiap pesan CS & pelanggan. Yang cocok masuk menu <b>Pantau Chat</b> (hanya owner/admin) dan tetap tersimpan walau pesannya dihapus.</p>
           <div class="pa-list">${aturan.map((a) => `<div class="pa-row ${a.aktif ? '' : 'off'}" data-id="${a.id}">
               <label class="switch"><input type="checkbox" data-a="aktif" ${a.aktif ? 'checked' : ''}><span></span></label>
@@ -642,7 +653,7 @@ async function pantauTab(el, { state }) {
         </form>
     </div>
       <form class="card form mt" id="cl">
-        <h3>${icon('award')}Aturan closing rate CS <span class="pro-badge">PRO</span></h3>
+        <h3>${icon('award')}Aturan closing rate CS</h3>
         <p class="muted small">Terpisah dari Leads. Hasilnya di menu <b>Kinerja CS</b>, <b>Data Chat</b>, dan tanda golongan di <b>Inbox WA</b>. Semua kata: cukup <b>mengandung</b>, huruf besar-kecil sama saja.</p>
         <fieldset><legend>1. Chat mulai dihitung (Kinerja CS) jika…</legend>
           <label class="check"><input type="checkbox" name="semua" ${cfg.semua ? 'checked' : ''}><span><b>Semua chat baru dari pelanggan</b><small class="muted block">setiap pelanggan yang chat dihitung</small></span></label>
@@ -804,8 +815,8 @@ async function notifTab(el, ctx) {
     <form class="card form" id="nf">
       <h3>${icon('bell')}Kirim notifikasi saat…</h3>
       <label class="check"><input type="checkbox" name="putus" ${cfg.putus ? 'checked' : ''}><span><b>Nomor WA terputus / tersambung lagi</b><small class="muted block">Chat tidak tercatat selama nomor terputus. Dikirim setelah 5 menit terputus.</small></span></label>
-      <label class="check ${pro ? '' : 'off'}"><input type="checkbox" name="pantau" ${cfg.pantau ? 'checked' : ''} ${pro ? '' : 'disabled'}><span><b>Ada temuan Pantau Chat</b> <span class="pro-badge">PRO</span><small class="muted block">mis. CS mengirim rekening asing atau menghapus pesan. Dicek tiap menit.</small></span></label>
-      <label class="${pro ? '' : 'off'}">Chat pelanggan belum dibalas lebih dari <span class="pro-badge">PRO</span>
+      <label class="check ${pro ? '' : 'off'}"><input type="checkbox" name="pantau" ${cfg.pantau ? 'checked' : ''} ${pro ? '' : 'disabled'}><span><b>Ada temuan Pantau Chat</b><small class="muted block">mis. CS mengirim rekening asing atau menghapus pesan. Dicek tiap menit.</small></span></label>
+      <label class="${pro ? '' : 'off'}">Chat pelanggan belum dibalas lebih dari
         <select name="lambat" ${pro ? '' : 'disabled'}>${[[0, 'Jangan kirim'], [10, '10 menit'], [15, '15 menit'], [30, '30 menit'], [60, '1 jam'], [120, '2 jam']].map(([v, l]) => `<option value="${v}" ${Number(cfg.lambat_menit) === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <p class="muted small">Satu chat hanya diingatkan sekali sampai pelanggan mengirim pesan baru.</p>
       <button class="btn primary">Simpan</button>
@@ -844,7 +855,7 @@ async function langgananTab(el, ctx) {
   const sisa = t.plan_until ? Math.ceil((Date.parse(t.plan_until) - Date.now()) / 864e5) : null;
   const rp = (n) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
   const STATUS = { menunggu: ['warn', 'Menunggu bayar'], lunas: ['ok', 'Lunas'], batal: ['', 'Batal'] };
-  const namaTk = tingkat.find((k) => k.kode === t.tingkat)?.nama || (pro ? 'Pro' : '');
+  const namaTk = tingkat.find((k) => k.kode === t.tingkat)?.nama || (pro ? 'Aktif' : '');
   const DUR = [[1, '1 bulan'], [3, '3 bulan'], [6, '6 bulan'], [12, '1 tahun']].filter(([b]) => paket.some((p) => p.bulan === b));
   let bulan = DUR.some(([b]) => b === 12) ? 12 : DUR[0]?.[0];
   let pilih = tingkat.some((k) => k.kode === t.tingkat) ? t.tingkat : (tingkat[1] || tingkat[0])?.kode;

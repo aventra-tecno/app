@@ -1,4 +1,5 @@
 // Aventra Leads · halaman login sederhana (v1.30.0): masuk, daftar, lupa password, password baru — tanpa animasi latar
+import { tombolInstall, pasangInstall } from './pwa.js';
 import { api } from './api.js';
 import { esc, icon, toast } from './ui.js';
 import { lacak } from './pixel.js';
@@ -19,7 +20,9 @@ const pesanError = (m) => ({
 
 export function showLogin(root, onDone, mode = 'masuk') {
   root.innerHTML = `<div class="login-pg"><div class="lg-box"><form class="lg-form" id="lf" novalidate></form>
+    ${tombolInstall('lg-install')}
     <p class="lg-foot">aventra · PT. Klinhome Indonesia</p></div></div>`;
+  pasangInstall(root);
   const f = root.querySelector('#lf');
   const head = (t, s) => `<div class="lg-brand">${logo}<h1>${t}</h1><p>${s}</p></div>`;
   const sibuk = (b, teks) => { b.disabled = !!teks; if (teks) { b.dataset.asli = b.textContent; b.textContent = teks; } else b.textContent = b.dataset.asli; };

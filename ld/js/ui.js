@@ -234,5 +234,5 @@ export function klikUnik(clicks, linked = new Set()) {
 
 // ---------------------------------------------------------------- v1.21.0: plan Pro (Premium)
 export const isPro = (t) => t?.plan === 'pro' && (!t.plan_until || Date.parse(t.plan_until) > Date.now());
-export const kunciPro = (judul) => `<div class="card pro-lock"><span class="pro-badge">PRO</span><h3>${judul}</h3>
-  <p class="muted">Fitur Premium. Aktifkan plan Pro untuk bisnis ini, lalu buka lagi halaman ini.</p></div>`;
+export const kunciPro = (judul) => `<div class="card pro-lock"><h3>${judul}</h3>
+  <p class="muted">Aktif setelah bisnis ini berlangganan. Pilih paket di Pengaturan › Langganan.</p></div>`;

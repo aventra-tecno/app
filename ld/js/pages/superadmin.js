@@ -31,7 +31,7 @@ async function ringkasan(el) {
   el.innerHTML = `
   <div class="kpis">
     <div class="kpi"><small>Bisnis terdaftar</small><b>${num(r.bisnis)}</b><span>${num(r.pengguna)} akun pengguna</span></div>
-    <div class="kpi"><small>Pro berbayar</small><b>${num(r.pro)}</b><span>${num(r.gratis)} belum / tidak aktif${r.uji_coba ? ` · ${num(r.uji_coba)} uji coba lama` : ''}</span></div>
+    <div class="kpi"><small>Berlangganan</small><b>${num(r.pro)}</b><span>${num(r.gratis)} belum / tidak aktif${r.uji_coba ? ` · ${num(r.uji_coba)} uji coba lama` : ''}</span></div>
     <div class="kpi"><small>Pendapatan bulan ini</small><b>${rp(r.pendapatan_bulan)}</b><span>total ${rp(r.pendapatan_total)}</span></div>
     <div class="kpi"><small>Chat masuk 7 hari</small><b>${num(r.chat_7hari)}</b><span>${num(r.nomor_wa)} nomor WA terhubung</span></div>
   </div>
@@ -62,14 +62,15 @@ async function bisnis(el) {
     const s = sisaHari(b.plan_until);
     if (b.aktif !== 'pro') return ['bad', b.plan === 'pro' ? 'Habis' : 'Belum bayar'];
     if (b.trial_mulai && !b.dibayar) return ['warn', `Uji coba · ${s} hr`];
-    return ['ok', s == null ? 'Pro ∞' : `Pro · ${s} hr`];
+    const tk = b.tingkat ? b.tingkat[0].toUpperCase() + b.tingkat.slice(1) : 'Aktif';
+    return ['ok', s == null ? `${tk} ∞` : `${tk} · ${s} hr`];
   };
   const draw = () => {
     const rows = list.filter((b) => (!q || `${b.nama} ${b.prefix} ${b.owner_email}`.toLowerCase().includes(q))
       && (!f || (f === 'pro' && b.aktif === 'pro' && !(b.trial_mulai && !b.dibayar)) || (f === 'uji' && b.aktif === 'pro' && b.trial_mulai && !b.dibayar) || (f === 'free' && b.aktif !== 'pro')));
     el.innerHTML = `<div class="toolbar">
       <label class="search grow sa-search">${icon('search')}<input id="saQ" placeholder="Cari nama bisnis, awalan, atau email owner" value="${esc(q)}"></label>
-      <select id="saF" class="mini"><option value="">Semua paket</option><option value="pro" ${f === 'pro' ? 'selected' : ''}>Pro berbayar</option><option value="uji" ${f === 'uji' ? 'selected' : ''}>Uji coba</option><option value="free" ${f === 'free' ? 'selected' : ''}>Belum bayar / habis</option></select>
+      <select id="saF" class="mini"><option value="">Semua paket</option><option value="pro" ${f === 'pro' ? 'selected' : ''}>Berlangganan</option><option value="uji" ${f === 'uji' ? 'selected' : ''}>Uji coba</option><option value="free" ${f === 'free' ? 'selected' : ''}>Belum bayar / habis</option></select>
     </div>
     <div class="card flush"><div class="tbl-wrap"><table class="tbl sa-tbl"><thead><tr><th>Bisnis</th><th>Owner</th><th>Paket</th><th class="r">Tim</th><th class="r">Nomor WA</th><th class="r">Klik 30h</th><th class="r">Chat 30h</th><th class="r">Dibayar</th><th>Daftar</th><th></th></tr></thead>
       <tbody>${rows.map((b) => { const [c, t] = status(b); return `<tr>
@@ -93,7 +94,7 @@ async function bisnis(el) {
     const m = modal(`Paket · ${b.nama}`, `<form class="form" id="pf">
       <p class="muted small">Sekarang: <b>${status(b)[1]}</b>${b.plan_until ? ` (sampai ${tglPendek(b.plan_until)})` : ''}. Owner: ${esc(b.owner_email || '-')}</p>
       <div class="role-pick">
-        <label class="role-opt"><input type="radio" name="plan" value="pro" ${b.plan === 'pro' ? 'checked' : ''}><span><b>Pro</b><small>Semua fitur</small></span></label>
+        <label class="role-opt"><input type="radio" name="plan" value="pro" ${b.plan === 'pro' ? 'checked' : ''}><span><b>Aktif</b><small>Berlangganan</small></span></label>
         <label class="role-opt"><input type="radio" name="plan" value="free" ${b.plan !== 'pro' ? 'checked' : ''}><span><b>Tidak aktif</b><small>Aplikasi terkunci</small></span></label>
       </div>
       <div id="proBox">
@@ -234,7 +235,7 @@ async function bayar(el) {
     </form>
     <div class="card form">
       <h3>${icon('send')}Webhook Mayar</h3>
-      <p class="muted small">Supaya Pro aktif otomatis setelah pelanggan bayar. Status pembayaran tetap dicek ulang ke Mayar, jadi webhook palsu tidak bisa mengaktifkan Pro.</p>
+      <p class="muted small">Supaya langganan aktif otomatis setelah pelanggan bayar. Status pembayaran tetap dicek ulang ke Mayar, jadi webhook palsu tidak bisa mengaktifkannya.</p>
       <div>${st(R.mayar_webhook_token)}</div>
       <div id="whBox">${R.mayar_webhook_token?.terisi ? `<p class="muted small">Alamat webhook sudah dibuat. Alamat lengkap hanya tampil sekali saat dibuat. Lupa atau mau ganti? Buat ulang, lalu tempel alamat barunya di Mayar.</p>` : ''}</div>
       <form class="form" id="tf">
@@ -394,7 +395,7 @@ async function email(el, ctx) {
       <label>Nama pengirim<input name="nama" value="${esc(cfg.nama)}"></label>
       <div class="field-lbl">Kirim email saat…</div>
       <label class="check"><input type="checkbox" name="tagihan" ${cfg.tagihan ? 'checked' : ''}><span><b>Tagihan dibuat</b><small class="muted block">berisi tombol Bayar sekarang (link Mayar)</small></span></label>
-      <label class="check"><input type="checkbox" name="lunas" ${cfg.lunas ? 'checked' : ''}><span><b>Pembayaran diterima</b><small class="muted block">bukti bayar + tanggal Pro aktif sampai</small></span></label>
+      <label class="check"><input type="checkbox" name="lunas" ${cfg.lunas ? 'checked' : ''}><span><b>Pembayaran diterima</b><small class="muted block">bukti bayar + tanggal aktif sampai</small></span></label>
       <label class="check"><input type="checkbox" name="salin_admin" ${cfg.salin_admin ? 'checked' : ''}><span>Kirim salinan (BCC) ke Gmail pengirim</span></label>
       <div class="btn-row"><button class="btn primary">Simpan</button><button type="button" class="btn" id="eTes">${icon('send')}Kirim email tes</button></div>
       <small class="muted">Email tes dikirim ke ${esc(ctx.state.user?.email || 'email Anda')}. Edge Function <b>langganan</b> versi terbaru harus sudah di-deploy.</small>

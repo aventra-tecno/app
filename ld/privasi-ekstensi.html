@@ -24,7 +24,7 @@
       <li><b>Isi chat yang tampil di layar WhatsApp Web</b> dibaca di perangkat pengguna untuk mencari kode promo. Isi percakapan tidak disimpan dan tidak dikirim.</li>
       <li>Hanya untuk chat yang berisi kode promo, ekstensi mengirim ke akun Aventra Leads milik bisnis: <b>kode promo, nomor WhatsApp dan nama profil pelanggan, nomor WhatsApp CS yang menerima, dan waktu</b>.</li>
       <li><b>Data akun</b>: email dan token login Aventra Leads, disimpan di penyimpanan lokal ekstensi untuk menjaga sesi login.</li>
-      <li>Bila pengguna (paket Pro) mengubah tahap, alasan, atau menandai Lunas dari panel, perubahan itu dan nilai order dikirim ke akun Aventra Leads.</li>
+      <li>Bila pengguna mengubah tahap, alasan, atau menandai Lunas dari panel, perubahan itu dan nilai order dikirim ke akun Aventra Leads.</li>
     </ul></section>
 
   <section><h2>Cara data digunakan</h2>
@@ -36,7 +36,7 @@
 
   <section><h2>Penyimpanan &amp; keamanan</h2>
     <ul>
-      <li>Data disimpan di database Aventra Leads (Supabase) dengan akses terbatas per bisnis (row level security). Hanya anggota bisnis tersebut yang dapat melihatnya.</li>
+      <li>Data disimpan di server Aventra Leads dengan akses terpisah untuk setiap bisnis. Hanya anggota bisnis tersebut yang dapat melihatnya.</li>
       <li>Semua pengiriman data memakai koneksi terenkripsi (HTTPS/TLS).</li>
       <li>Data lead disimpan selama akun bisnis aktif. Bisnis dapat menghapus data lead kapan saja dari dashboard, atau meminta penghapusan seluruh data melalui kontak di bawah.</li>
     </ul></section>

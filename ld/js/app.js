@@ -2,6 +2,7 @@
 import { api } from './api.js';
 import { pasangLonceng } from './lonceng.js';
 import { bukaMasukan } from './masukan.js';
+import { tombolInstall, pasangInstall } from './pwa.js';
 import { showLogin as loginPage, stopLogin } from './login.js';
 import { APP_VERSION, DEMO } from './config.js';
 import { esc, icon, toast, modal, isPro, $, $$, RANGE_LABEL, customLabel, range, ymdLocal, metaDates, tzBeda } from './ui.js';
@@ -112,17 +113,13 @@ function showOnboarding() {
 // ------------------------------------------------------------------ KERANGKA
 const link = (p) => `<a href="#/${p.id}" data-page="${p.id}"><i class="nav-ic">${icon(p.icon)}</i><span>${p.label}</span><em class="nav-go">${icon('chev')}</em></a>`;
 function navHtml(pages) {
-  const bukaSet = grupBuka();
   const lepas = pages.filter((p) => !p.grup).map(link).join('');
   const sa = state.superadmin ? `<a href="#/sa/ringkasan" class="nav-sa"><i class="nav-ic">${icon('shield')}</i><span>Panel Super Admin</span><em class="nav-go">${icon('out2')}</em></a>` : '';
+  // v1.36.0: semua menu langsung terlihat, dikelompokkan dengan judul kecil (tanpa dropdown)
   return lepas + GRUP.map((g) => {
     const isi = pages.filter((p) => p.grup === g.id);
     if (!isi.length) return '';
-    if (isi.length === 1) return link(isi[0]);
-    return `<div class="nav-grup ${bukaSet.has(g.id) ? 'buka' : ''}" data-grup="${g.id}">
-      <button type="button" class="nav-head" aria-expanded="${bukaSet.has(g.id)}"><i class="nav-ic">${icon(g.icon)}</i><span>${g.label}</span><em class="nav-car">${icon('chev')}</em></button>
-      <div class="nav-isi"><div>${isi.map(link).join('')}</div></div>
-    </div>`;
+    return `<div class="nav-lbl">${g.label}</div>${isi.map(link).join('')}`;
   }).join('') + (sa ? `<div class="nav-sep"></div>${sa}` : '');
 }
 // status paket di bawah nama (owner/admin)
@@ -131,7 +128,8 @@ function paketHtml() {
   const t = state.tenant;
   const pro = t.plan === 'pro' && (!t.plan_until || Date.parse(t.plan_until) > Date.now());
   const sisa = t.plan_until ? Math.ceil((Date.parse(t.plan_until) - Date.now()) / 864e5) : null;
-  const teks = !pro ? 'Belum berlangganan' : sisa != null ? `Pro · sisa ${sisa} hari` : 'Pro';
+  const nm = state.fitur?.nama && state.fitur.nama !== 'lama' ? state.fitur.nama : 'Aktif';
+  const teks = !pro ? 'Belum berlangganan' : sisa != null ? `${nm} · sisa ${sisa} hari` : nm;
   const tegas = !pro || (sisa != null && sisa <= 5);
   return `<a class="paket ${pro ? 'pro' : ''} ${tegas ? 'tegas' : ''}" href="#/pengaturan?tab=langganan">${icon(pro ? 'award' : 'lock')}<span>${teks}</span><b>${pro && !tegas ? 'Detail' : 'Bayar'}</b></a>`;
 }
@@ -158,7 +156,7 @@ function renderShell() {
           <b>${esc(state.nama || 'Tanpa nama')}</b><small>${esc(state.user?.email ?? '')}</small>
           <small class="me-role">${esc(state.jabatan || roleLbl)} · v${APP_VERSION}${DEMO ? ' · DEMO' : ''}</small></div></button>
         ${paketHtml()}
-        <button class="btn out block" id="logout">${icon('out')}Keluar</button>
+        <div class="side-aksi">${tombolInstall('sm side-install', 'Install')}<button class="btn out sm" id="logout">${icon('out')}Keluar</button></div>
       </div>
     </aside>
     <div class="scrim" id="scrim"></div>
@@ -209,6 +207,7 @@ function renderShell() {
   $('#menuBtn').onclick = () => toggle(true);
   scrim.onclick = () => toggle(false);
   $$('.side-nav a').forEach((a) => a.addEventListener('click', () => toggle(false)));
+  pasangInstall($('#side'));
   $$('.nav-head').forEach((b) => (b.onclick = () => {
     const g = b.parentElement, buka = !g.classList.contains('buka');
     g.classList.toggle('buka', buka); b.setAttribute('aria-expanded', buka);
@@ -323,6 +322,7 @@ function lainnyaBisnis(pages) {
       <button class="btn sm" data-a="nama">${icon('edit')}</button></div>
     <div class="mk-akun"><button class="btn" data-mk="fitur">${icon('spark')}Usul fitur</button><button class="btn" data-mk="bug">${icon('bug')}Lapor bug</button></div>
     ${paketHtml()}
+    ${tombolInstall('block sheet-install')}
     <div class="sheet-lbl">Bisnis</div>
     <div class="sheet-biz">${state.tenants.map((t) => `<button data-biz="${t.id}" class="${t.id === state.tenant.id ? 'on' : ''}">${icon('store')}<span>${esc(t.nama)}</span>${t.id === state.tenant.id ? icon('check') : ''}</button>`).join('')}
       <button data-a="tambah" class="tambah">${icon('plus')}<span>Tambah bisnis</span></button></div>
@@ -336,6 +336,7 @@ function lainnyaBisnis(pages) {
   sh.el.querySelector('[data-a=tambah]').onclick = () => { sh.tutup(); tambahBisnis(); };
   sh.el.querySelector('[data-a=nama]').onclick = () => { sh.tutup(); $('#meBtn').click(); };
   sh.el.querySelectorAll('[data-mk]').forEach((b) => (b.onclick = () => { sh.tutup(); bukaMasukan(state, b.dataset.mk); }));
+  pasangInstall(sh.el);
   sh.el.querySelector('[data-a=keluar]').onclick = async () => { sh.tutup(); await api.signOut(); location.hash = ''; boot(); };
 }
 function lainnyaSA() {

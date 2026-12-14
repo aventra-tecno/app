@@ -1069,3 +1069,23 @@ html.no-scroll, html.no-scroll body { overflow: hidden; }
 .mk-ua { display: block; margin-top: 4px; font-size: 11px; word-break: break-all; }
 .btn.ok { background: #0E9F4F; border-color: #0E9F4F; color: #fff; }
 @media (max-width: 760px) { .mk-filter .seg { width: 100%; overflow-x: auto; } .mk-card .btn-row .btn { flex: 1; } }
+
+/* ---- v1.36.0 · pengaturan diringkas ---- */
+.set-bag + .set-bag { margin-top: 26px; padding-top: 22px; border-top: 1px dashed var(--line, #E3EAE7); }
+.set-judul { font-size: 17px; margin: 0 0 12px; letter-spacing: -.01em; }
+.set-bag { scroll-margin-top: 80px; }
+
+/* ---- v1.36.0 · menu kiri datar + tombol install ---- */
+.nav-lbl { margin: 14px 12px 4px; font-size: 11px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: rgba(255, 255, 255, .45); }
+.side-nav > .nav-lbl:first-child { margin-top: 4px; }
+.side-install { margin-bottom: 8px; background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .18); color: #fff; justify-content: center; }
+.side-install:hover { background: rgba(255, 255, 255, .14); }
+.sheet-install { margin-top: 8px; justify-content: center; }
+.lg-install { display: flex; margin: 14px auto 0; justify-content: center; gap: 8px; background: #fff; border: 1px solid var(--line, #E3EAE7); color: var(--ink, #14201C); }
+.install-panduan ol { padding-left: 20px; margin: 10px 0 0; display: grid; gap: 8px; }
+.side-nav { gap: 2px; }
+.side-nav a { padding-top: 3px; padding-bottom: 3px; }
+.side-aksi { display: flex; gap: 8px; }
+.side-aksi > .btn { flex: 1 1 0; min-width: 0; width: auto; }
+.side-aksi .btn { justify-content: center; margin: 0; white-space: nowrap; }
+.side-install span { overflow: hidden; text-overflow: ellipsis; }

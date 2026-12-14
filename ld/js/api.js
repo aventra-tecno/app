@@ -383,25 +383,25 @@ const D = (() => {
       { id: 'u5', email: 'calon.user@gmail.com', dibuat: hari(-0.3), login_terakhir: null, terkonfirmasi: false, superadmin: false, bisnis: [] },
     ],
     rahasia: [{ kunci: 'mayar_api_key', terisi: true, akhir: '…9f2c', updated_at: hari(-2) }, { kunci: 'mayar_webhook_token', terisi: true, akhir: '…a81d', updated_at: hari(-2) }, { kunci: 'telegram_bot_token', terisi: true, akhir: '…kQ0s', updated_at: hari(-1) }, { kunci: 'mayar_webhook_teruskan', terisi: false, akhir: null, updated_at: null }, { kunci: 'smtp_user', terisi: true, akhir: 'aventra.leads@gmail.com', updated_at: hari(-1) }, { kunci: 'smtp_pass', terisi: false, akhir: null, updated_at: null }, { kunci: 'landing_capi_token', terisi: false, akhir: null, updated_at: null }],
-    paket: [{ kode: 'pro_1', nama: 'Pro 1 bulan', harga: 199000, hari: 30, catatan: 'Semua fitur Pro untuk 1 bisnis', urut: 1, aktif: true }, { kode: 'pro_3', nama: 'Pro 3 bulan', harga: 549000, hari: 90, catatan: 'Hemat ±8%', urut: 2, aktif: true }, { kode: 'pro_12', nama: 'Pro 12 bulan', harga: 1990000, hari: 365, catatan: 'Hemat ±17%', urut: 3, aktif: true }],
-    tagihan: [{ id: 't1', bisnis: 'KlinKlin', paket: 'Pro 12 bulan', harga: 1990000, hari: 365, status: 'lunas', created_at: hari(-12), lunas_at: hari(-12), mayar_id: 'df65d192' }, { id: 't2', bisnis: 'Cuci Sofa Malang', paket: 'Pro 1 bulan', harga: 199000, hari: 30, status: 'menunggu', created_at: hari(-1), lunas_at: null, mayar_id: 'a8c1e0b2' }],
+    paket: [{ kode: 'pro_1', nama: 'Growth 1 bulan', harga: 199000, hari: 30, catatan: 'Paket lama', urut: 1, aktif: true }, { kode: 'pro_3', nama: 'Growth 3 bulan', harga: 549000, hari: 90, catatan: 'Hemat ±8%', urut: 2, aktif: true }, { kode: 'pro_12', nama: 'Growth 1 tahun', harga: 1990000, hari: 365, catatan: 'Hemat ±17%', urut: 3, aktif: true }],
+    tagihan: [{ id: 't1', bisnis: 'KlinKlin', paket: 'Growth 1 tahun', harga: 1990000, hari: 365, status: 'lunas', created_at: hari(-12), lunas_at: hari(-12), mayar_id: 'df65d192' }, { id: 't2', bisnis: 'Cuci Sofa Malang', paket: 'Growth 1 bulan', harga: 199000, hari: 30, status: 'menunggu', created_at: hari(-1), lunas_at: null, mayar_id: 'a8c1e0b2' }],
     admin: ['akhmad.janni13@gmail.com'],
     tg: [{ chat_id: '7781', nama: 'Akhmad Janni', aktif: true, created_at: hari(-1) }],
     tgKode: 'SA4F19C0B2E7',
   };
   const mn = (m) => new Date(now - m * 60e3).toISOString();
   const notifSA = [
-    { id: 9, jenis: 'bayar', judul: 'Pembayaran masuk Rp199.000', isi: 'Cuci Sofa Malang · Pro 1 bulan', link: '#/sa/tagihan', created_at: mn(4) },
-    { id: 8, jenis: 'order', judul: 'Order baru · Pro 1 bulan Rp199.000', isi: 'Cuci Sofa Malang · menunggu pembayaran', link: '#/sa/tagihan', created_at: mn(9) },
+    { id: 9, jenis: 'bayar', judul: 'Pembayaran masuk Rp199.000', isi: 'Cuci Sofa Malang · Growth 1 bulan', link: '#/sa/tagihan', created_at: mn(4) },
+    { id: 8, jenis: 'order', judul: 'Order baru · Growth 1 bulan Rp199.000', isi: 'Cuci Sofa Malang · menunggu pembayaran', link: '#/sa/tagihan', created_at: mn(9) },
     { id: 7, jenis: 'putus', judul: 'KlinKlin · TBN terputus', isi: 'Perangkat dikeluarkan dari WhatsApp', link: '#/sa/bisnis', created_at: mn(50) },
     { id: 6, jenis: 'gateway', judul: 'Gateway WhatsApp menyala lagi', isi: 'Mati sekitar 6 menit. Versi 1.7.0.', link: '#/sa/ringkasan', created_at: mn(190) },
-    { id: 5, jenis: 'daftar', judul: 'Bisnis baru: Laundry Bersih', isi: 'laundry.bersih@gmail.com · uji coba Pro', link: '#/sa/bisnis', created_at: mn(60 * 26) },
+    { id: 5, jenis: 'daftar', judul: 'Bisnis baru: Laundry Bersih', isi: 'laundry.bersih@gmail.com · belum berlangganan', link: '#/sa/bisnis', created_at: mn(60 * 26) },
   ];
   const notifBisnis = [
     { id: 4, jenis: 'lambat', judul: '3 chat belum dibalas > 15 menit', isi: 'SBY · Mario, Nina, Erwin', link: '#/inbox', created_at: mn(6) },
     { id: 3, jenis: 'pantau', judul: 'Pantau: Transfer ke rekening pribadi', isi: 'Rina (CS) · "transfer ke saya aja kak 0812…"', link: '#/pantau', created_at: mn(35) },
     { id: 2, jenis: 'putus', judul: 'MLG terputus', isi: 'Perangkat dikeluarkan dari WhatsApp. Klik Scan ulang.', link: '#/pengaturan?tab=wa', created_at: mn(140) },
-    { id: 1, jenis: 'bayar', judul: 'Pembayaran berhasil', isi: 'Pro 1 bulan aktif · Pro bertambah 30 hari', link: '#/pengaturan?tab=langganan', created_at: mn(60 * 30) },
+    { id: 1, jenis: 'bayar', judul: 'Pembayaran berhasil', isi: 'Growth 1 bulan aktif · langganan bertambah 30 hari', link: '#/pengaturan?tab=langganan', created_at: mn(60 * 30) },
   ];
   const dibaca = { sa: mn(20), [tid]: mn(60) };
   const masukan = [
@@ -414,7 +414,7 @@ const D = (() => {
     { kode: 'growth', nama: 'Growth', slogan: 'Untuk tim CS sampai 5 orang', batas_wa: 5, batas_bisnis: 1, api: false, zoom_iklan: true, grup: true, urut: 2, aktif: true },
     { kode: 'scale', nama: 'Scale', slogan: 'Untuk banyak bisnis / cabang besar', batas_wa: 20, batas_bisnis: 10, api: true, zoom_iklan: true, grup: true, urut: 3, aktif: true }];
   const tg = [{ id: 'tg1', chat_id: '-100123', nama: 'Grup Owner Mahyra', aktif: true, created_at: new Date(now - 2 * 864e5).toISOString() }];
-  const tagihan = [{ id: 'g1', paket: 'pro_1', nama_paket: 'Pro 1 bulan', harga: 199000, hari: 30, status: 'lunas', created_at: new Date(now - 20 * 864e5).toISOString(), lunas_at: new Date(now - 20 * 864e5).toISOString() }];
+  const tagihan = [{ id: 'g1', paket: 'pro_1', nama_paket: 'Growth 1 bulan', harga: 199000, hari: 30, status: 'lunas', created_at: new Date(now - 20 * 864e5).toISOString(), lunas_at: new Date(now - 20 * 864e5).toISOString() }];
   return { tenant, wa, clicks, leads, events, keys, insights, team, wa_sessions, tg, tagihan, setting, sa, tingkat, notifSA, notifBisnis, dibaca, masukan, adsToken: new Date(now - 3 * 864e5).toISOString(), token: new Date(now - 5 * 864e5).toISOString(), session: { user: { email: 'akhmad@contoh.id' } } };
 })();
 const inRange = (iso, f, t) => iso >= f && iso < t;

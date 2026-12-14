@@ -129,7 +129,7 @@ async function kecepatanBalas(el, state, from, to) {
   const T = rows.reduce((a, r) => ({ k: a.k + r.kunjungan, d: a.d + r.dibalas, c: a.c + r.cepat_5mnt, w: a.w + r.menunggu }), { k: 0, d: 0, c: 0, w: 0 });
   const medTot = rows.length ? Math.round(rows.reduce((a, r) => a + (r.median_detik || 0) * r.dibalas, 0) / Math.max(1, T.d)) : null;
   el.innerHTML = `<div class="card flush">
-    <div class="card-head"><h3>Kecepatan balas CS <span class="pro-badge">PRO</span></h3>
+    <div class="card-head"><h3>Kecepatan balas CS</h3>
       <small class="muted">Dari pesan pertama pelanggan sampai balasan pertama CS · per kunjungan chat</small></div>
     <div class="kpis three cr-kpi">
       <div class="kpi"><small>Waktu balas (tengah)</small><b class="${kelasBalas(medTot)}">${dtk(medTot)}</b><span>separuh chat dibalas lebih cepat dari ini</span></div>
@@ -153,7 +153,7 @@ async function kecepatanBalas(el, state, from, to) {
 const SUMBER_CR = { teks: 'teks iklan', semua: 'semua chat', nama: 'nama bertanggal' };
 async function closingRateWa(el, state, from, to) {
   const t = state.tenant;
-  if (!isPro(t)) { el.innerHTML = '<div class="card pro-lock sm"><span class="pro-badge">PRO</span><b>Closing rate dari chat WA</b><span class="muted small">Hitung closing otomatis dari format order yang dikirim CS. Fitur Premium.</span></div>'; return; }
+  if (!isPro(t)) { el.innerHTML = '<div class="card pro-lock sm"><b>Closing rate dari chat WA</b><span class="muted small">Aktif setelah berlangganan.</span></div>'; return; }
   if (!t.closing_cfg) { el.innerHTML = '<div class="note warn"><div><b>Closing rate dari chat WA</b> belum diatur. Buka <b>Pengaturan → Pantau &amp; Closing</b>, isi kapan chat dihitung dan kata format order.</div></div>'; return; }
   el.innerHTML = '<div class="card"><div class="loading">Menghitung closing rate chat WA…</div></div>';
   let rows;
@@ -173,7 +173,7 @@ async function closingRateWa(el, state, from, to) {
   const T = list.reduce((a, x) => ({ masuk: a.masuk + x.masuk, close: a.close + x.close, luar: a.luar + x.luar }), { masuk: 0, close: 0, luar: 0 });
   const aktif = Object.keys(SUMBER_CR).filter((k) => (k === 'teks' ? t.closing_cfg.teks?.length : t.closing_cfg[k === 'nama' ? 'nama_tanggal' : 'semua']));
   el.innerHTML = `<div class="card flush">
-    <div class="card-head"><h3>Closing rate dari chat WA <span class="pro-badge">PRO</span></h3>
+    <div class="card-head"><h3>Closing rate dari chat WA</h3>
       <small class="muted">Closing = CS mengirim format order · dihitung dari: ${aktif.map((k) => SUMBER_CR[k]).join(', ') || '-'}</small></div>
     <div class="kpis three cr-kpi">
       <div class="kpi"><small>Closing rate</small><b>${pct(T.close, T.masuk)}</b><span>${num(T.close)} closing dari ${num(T.masuk)} chat terhitung</span></div>
