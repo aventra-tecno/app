@@ -1182,3 +1182,7 @@ mark.pemicu { background: #FFE58A; color: inherit; border-radius: 3px; padding: 
   padding: 8px 8px 8px 14px; border-radius: 14px; background: #0E1B24; color: #fff; box-shadow: 0 14px 34px rgba(0,0,0,.28); font-size: 13.5px; max-width: calc(100vw - 24px); }
 .ver-baru .ic { width: 16px; height: 16px; flex: none; }
 @media (max-width: 760px) { .ver-baru { bottom: calc(78px + env(safe-area-inset-bottom)); } }
+/* v1.43.1 · ringkasan filter inbox */
+.ib-ringkas { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; font-size: 12.5px; color: var(--muted, #64736D); background: #F6FAF8; border-bottom: 1px solid var(--line, #E3EAE7); }
+.ib-ringkas b { color: var(--ink, #14201C); }
+.ib-ringkas .link-btn { background: none; border: 0; color: #C62828; font-weight: 700; font-size: 12.5px; cursor: pointer; padding: 0; white-space: nowrap; }

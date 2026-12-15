@@ -74,7 +74,8 @@ const real = {
     if (filter === 'closing' && !kjClose) r = r.not('lead.paid_at', 'is', null);
     if (filter === 'belum') r = r.eq('last_from_me', false).gte('last_at', new Date(Date.now() - 24 * 3600e3).toISOString());
     if (iklan) r = r.in('iklan_id', iklan.length ? iklan : ['-']);
-    if (mode === 'leads') r = r.or('lead_id.not.is.null,kode.not.is.null,ad_name.not.is.null,iklan_sumber.in.(ctwa,lp)');
+    // v1.43.1: customer iklan dari teks iklan juga masuk Mode Leads
+    if (mode === 'leads') r = r.or('lead_id.not.is.null,kode.not.is.null,ad_name.not.is.null,iklan_sumber.in.(ctwa,lp),jenis.eq.iklan');
     if (['organik', 'iklan', 'lama'].includes(filter)) r = kjTgl ? r.eq('kj.jenis', filter) : r.eq('jenis', filter);
     const bersih = q.replace(/[^\p{L}\p{N} -]/gu, '').trim();
     if (bersih) {
@@ -639,7 +640,7 @@ const demo = {
       && (filter !== 'kode' || c.kode) && (filter !== 'ctwa' || c.ad_name) && (filter !== 'tanpa' || (!c.kode && !c.ad_name && !c.lead_id))
       && (filter !== 'closing' || (kjClose ? demoKj(c.id)[0]?.closing_at : c.lead?.paid_at)) && (filter !== 'belum' || !c.last_from_me)
       && (kjTgl ? dalam(demoKj(c.id)[0]?.mulai_at) : filter === 'closing' ? dalam(kjClose ? demoKj(c.id)[0]?.closing_at : c.lead?.paid_at) : (!dari && !sampai) || dalam(c.last_at)) && (!iklan || iklan.includes(c.iklan_id))
-      && (mode !== 'leads' || c.lead_id || c.kode || c.ad_name || ['ctwa', 'lp'].includes(c.iklan_sumber))
+      && (mode !== 'leads' || c.lead_id || c.kode || c.ad_name || ['ctwa', 'lp'].includes(c.iklan_sumber) || c.jenis === 'iklan')
       && (!['organik', 'iklan', 'lama'].includes(filter) || c.jenis === filter)
       && (!s || (c.nama || '').toLowerCase().includes(s) || (c.kode || '').toLowerCase().includes(s) || (d.length >= 3 && (c.phone || '').includes(d))));
     return wait(list.map((c) => ({ ...c, kj: demoKj(c.id) })).sort((a, b) => b.last_at.localeCompare(a.last_at)).slice(offset, offset + 20));

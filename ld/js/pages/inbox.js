@@ -136,8 +136,15 @@ export async function render(el, ctx) {
 
   const rowsEl = $('#ibRows', el);
   const waLbl = Object.fromEntries(state.wa.map((w) => [w.id, w.label]));
+  // ringkasan filter yang sedang aktif + jumlah hasil (supaya tidak tertukar dengan Data Chat)
+  const ringkasFilter = () => {
+    const nm = [fTanda && (TANDA_MODE[mode].find(([k]) => k === fTanda) || [])[1], fWa && (state.wa.find((w) => w.id === fWa)?.label || 'nomor'),
+      fTgl && `${(TGL.find(([k]) => k === fTgl) || [])[1]}${fBasis === 'mulai' ? ' (chat mulai)' : ' (pesan terakhir)'}`, fCari && `"${fCari}"`, idIklan() && 'iklan terpilih'].filter(Boolean);
+    const n = `${chats.length}${habis ? '' : '+'} chat`;
+    return `<div class="ib-ringkas"><span><b>${n}</b> · ${mode === 'leads' ? 'Mode Leads' : 'Mode Pantau'}${nm.length ? ` · ${nm.map(esc).join(' · ')}` : ''}</span>${nm.length ? '<button class="link-btn" id="ibReset">Hapus filter</button>' : ''}</div>`;
+  };
   const drawList = () => {
-    rowsEl.innerHTML = chats.map((c) => `
+    rowsEl.innerHTML = ringkasFilter() + chats.map((c) => `
       <button class="ib-row ${c.id === bukaId ? 'on' : ''}" data-id="${c.id}">
         <span class="ib-av ${c.lead?.paid_at ? 'close' : c.kode || c.ad_name ? 'tag' : ''}">${esc(inisial(c.nama || c.phone))}</span>
         <span class="ib-mid">
@@ -148,6 +155,9 @@ export async function render(el, ctx) {
       </button>`).join('')
       + (chats.length && !habis ? '<button class="btn sm ib-more" id="ibMore">Muat 20 chat lagi</button>' : '')
       || `<div class="ib-empty">${icon('chat')}<b>Belum ada chat</b><span>${fTanda === 'closing' && mode === 'pantau' && !fCari && !fWa ? 'Belum ada chat closing pada tanggal ini. Closing dihitung saat CS mengirim format order (atur di Pengaturan › Pantau & Closing).' : fCari || fTanda || fWa || fTgl ? 'Tidak ada chat yang cocok dengan filter.' : mode === 'leads' ? 'Belum ada chat dari iklan (kode promo / CTWA). Pindah ke Mode Pantau untuk melihat semua chat.' : 'Sambungkan nomor CS lewat Pengaturan → Nomor WA → Scan QR. Chat masuk akan muncul di sini.'}</span></div>`;
+    const rs = $('#ibReset', rowsEl);
+    if (rs) rs.onclick = () => { fTanda = ''; fWa = ''; fTgl = ''; fCari = ''; fDari = ''; fSampai = ''; 
+      selIk = { c: '', a: '', d: '' }; render(el, ctx); };
     const more = $('#ibMore', rowsEl);
     if (more) more.onclick = () => muat(true);
   };
