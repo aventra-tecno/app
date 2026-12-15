@@ -9,6 +9,7 @@ let fWa = '';
 let mode = localStorage.getItem('ld_dc_mode') || 'masuk';
 
 const persen = (a, b) => (b ? Math.round((a / b) * 100) : null);
+let pilihBaris = '';   // baris yang sedang disorot (tetap saat ganti bulan/cabang)
 const sel = (p) => (p == null ? '<span class="dc-na">-</span>' : `${p}%`);
 const panas = (p) => (p == null ? '' : p >= 50 ? 'h-hi' : p >= 30 ? 'h-mid' : 'h-lo');
 
@@ -88,6 +89,18 @@ export async function render(el, ctx) {
       <tr class="dc-gap"><td colspan="${D.length + 2}"></td></tr>
       ${PERSEN2.map(([lbl, f]) => `<tr class="dc-p"><th class="dc-lbl">${lbl}</th>${D.map((r) => cel(r, sel(f(r)))).join('')}${kolTotal(sel(f({ ...T })))}</tr>`).join('')}
     </tbody></table></div>`;
+  // v1.49.3: klik baris (mis. "Cust baru iklan") → seluruh baris disorot sampai kanan; klik lagi untuk lepas
+  const tbody = $('#dcBox tbody', el);
+  if (tbody) {
+    if (pilihBaris) { const tr = [...tbody.rows].find((r) => r.querySelector('.dc-lbl')?.textContent === pilihBaris); if (tr) tr.classList.add('dc-pilih'); }
+    tbody.onclick = (e) => {
+      const tr = e.target.closest('tr'); if (!tr || !tr.querySelector('.dc-lbl')) return;
+      const on = !tr.classList.contains('dc-pilih');
+      tbody.querySelectorAll('tr.dc-pilih').forEach((x) => x.classList.remove('dc-pilih'));
+      tr.classList.toggle('dc-pilih', on);
+      pilihBaris = on ? tr.querySelector('.dc-lbl').textContent : '';
+    };
+  }
   // gulir ke hari ini
   const td = $('#dcBox th.today', el);
   if (td) { const sc = $('.dc-scroll', el); sc.scrollLeft = Math.max(0, td.offsetLeft - sc.clientWidth / 2); }

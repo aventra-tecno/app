@@ -1272,3 +1272,10 @@ mark.pemicu { background: #FFE58A; color: inherit; border-radius: 3px; padding: 
 .pk-plus .btn { width: 100%; justify-content: center; margin: 0; }
 .pk-plus .btn.on { background: #E7F7EE; border-color: #25D366; color: #0B6E4F; }
 @media (max-width: 420px) { .pk-plus { grid-template-columns: repeat(2, 1fr); } }
+
+/* v1.49.3 · Data Chat: sorot satu baris penuh */
+.dc-tbl tbody tr:has(.dc-lbl) { cursor: pointer; }
+.dc-tbl tbody tr:has(.dc-lbl):hover > * { background-color: #F3F8F5; }
+.dc-tbl tbody tr.dc-pilih > td, .dc-tbl tbody tr.dc-pilih > th { background-color: #FFE9A8 !important; color: #3D2E00; }
+.dc-tbl tbody tr.dc-pilih > .dc-lbl { background-color: #F2B01E !important; color: #2B2000; box-shadow: 1px 0 0 #D99A0E, inset 3px 0 0 #B97F00; }
+.dc-tbl tbody tr.dc-pilih > td { border-top: 1px solid #F2B01E; border-bottom: 1px solid #F2B01E; font-weight: 800; }
