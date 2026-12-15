@@ -1,6 +1,6 @@
 // Aventra Leads · Inbox WA (v1.16.0) — hanya baca & tandai, data dari WA Gateway (scan QR)
 import { api } from '../api.js';
-import { esc, rp, tgl, jam, waktu, toast, icon, copyText, TAHAP, ALASAN, ymdLocal, petaIklan, opsiIklan, lolosIklan, $, $$ } from '../ui.js';
+import { esc, rp, tgl, jam, waktu, toast, icon, modal, copyText, TAHAP, ALASAN, ymdLocal, petaIklan, opsiIklan, lolosIklan, $, $$ } from '../ui.js';
 import { openLeadModal, openPaidModal, openPelanggan } from './leads.js';
 
 let fWa = '', fTanda = '', fCari = '', fTgl = '', fDari = '', fSampai = '', fBasis = 'mulai';
@@ -237,6 +237,7 @@ export async function render(el, ctx) {
           <small>${chat.phone ? `<a class="wa-link" href="https://wa.me/${esc(chat.phone)}" target="_blank" rel="noopener">${esc(hp(chat.phone))}</a><button class="ib-copy" data-salin="${esc(hp(chat.phone))}" title="Salin nomor" aria-label="Salin nomor">${icon('copy')}</button>` : 'nomor disamarkan WhatsApp'}${wa ? ` · masuk ke ${esc(wa.label)}` : ''}</small></div>
         ${chat.selesai ? `<button class="btn sm ib-selesai on" id="ibSelesai" title="Chat ini tidak dihitung menunggu balasan. Klik untuk membatalkan.">${icon('check')}Selesai</button>`
           : !chat.last_from_me ? `<button class="btn sm ib-selesai" id="ibSelesai" title="Pelanggan tidak perlu dibalas lagi">${icon('check')}Tandai selesai</button>` : ''}
+        ${['owner', 'admin'].includes(ctx.state.role) && !sebabAbaikan(chat) ? `<button class="btn sm ib-bukan" id="ibBukan" title="Teman, karyawan, kurir, supplier … tidak dihitung">${icon('eye')}Bukan pelanggan</button>` : ''}
       </header>
       <div class="ib-lead">
         ${l ? (l.paid_at ? '' : `<div class="ib-act">
@@ -272,6 +273,23 @@ export async function render(el, ctx) {
       try { await api.tandaiSelesai(chat.id, jadi); chat.selesai = jadi; const di = chats.find((x) => x.id === chat.id); if (di) di.selesai = jadi; drawChat(false); drawList();
         toast(jadi ? 'Ditandai selesai · tidak dihitung menunggu balasan' : 'Tanda selesai dibatalkan'); }
       catch (e) { bs.disabled = false; toast(/tandai_selesai|selesai/.test(e.message) ? 'Jalankan update-1.46.sql dulu' : e.message, 'err'); }
+    };
+    const bb = $('#ibBukan', chatEl);
+    if (bb) bb.onclick = () => {
+      const m = modal('Bukan pelanggan', `<form class="form" id="bpF">
+        <p class="muted small"><b>${esc(chat.nama || hp(chat.phone) || 'Chat ini')}</b> masuk daftar <b>Abaikan</b>: tidak dihitung di Data Chat, closing rate, waktu balas, dan notifikasi belum dibalas. Bisa dihapus lagi di Pengaturan › Pantau &amp; Closing.</p>
+        <label>Keterangan<input name="lbl" maxlength="40" placeholder="mis. Karyawan, Teman, Kurir JNE" value="${esc(chat.nama || '')}"></label>
+        <div class="btn-row"><button type="button" class="btn" data-close>Batal</button><button class="btn primary">Abaikan</button></div></form>`);
+      const f = m.el.querySelector('#bpF');
+      f.onsubmit = async (e) => {
+        e.preventDefault();
+        try {
+          const cfgBaru = await api.abaikanChat(chat.id, f.lbl.value.trim());
+          if (cfgBaru) { ctx.state.tenant.closing_cfg = cfgBaru; CFG_ABAIKAN = cfgBaru; }
+          chat.selesai = true; chat.kj = []; const di = chats.find((x) => x.id === chat.id); if (di) Object.assign(di, { selesai: true, kj: [] });
+          m.close(); drawChat(false); drawList(); toast('Diabaikan · tidak dihitung lagi');
+        } catch (err) { toast(/abaikan_chat/.test(err.message) ? 'Jalankan update-1.48.sql dulu' : err.message, 'err'); }
+      };
     };
     $$('[data-salin]', chatEl).forEach((b) => (b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); copyText(b.dataset.salin); }));
     const ib = $('#ibInfo', chatEl);

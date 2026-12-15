@@ -727,6 +727,12 @@ async function pantauTab(el, { state }) {
           <label>Abaikan juga balasan yang terkirim kurang dari … detik setelah pesan pelanggan
             <span class="inline-num"><input name="balas_auto_detik" type="number" min="0" max="120" value="${esc(cfg.balas_auto_detik || 0)}"> detik</span></label>
           <small class="muted">0 = mati. Saran 5 detik bila memakai salam otomatis.</small>
+          <label class="check"><input type="checkbox" name="jk_aktif" ${cfg.jam_kerja?.aktif ? 'checked' : ''}><span><b>Hitung waktu balas hanya di jam kerja CS</b><small class="muted block">chat jam 22.00 yang dibalas 08.05 dihitung 5 menit, bukan 10 jam</small></span></label>
+          <div class="jk-row">
+            <label>Mulai<input name="jk_mulai" type="time" value="${esc(cfg.jam_kerja?.mulai || '08:00')}"></label>
+            <label>Selesai<input name="jk_selesai" type="time" value="${esc(cfg.jam_kerja?.selesai || '21:00')}"></label>
+            <label>Zona waktu<select name="jk_zona">${[['Asia/Jakarta', 'WIB'], ['Asia/Makassar', 'WITA (Bali, Makassar)'], ['Asia/Jayapura', 'WIT']].map(([v, l]) => `<option value="${v}" ${(cfg.jam_kerja?.zona || 'Asia/Jakarta') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+          </div>
           <label>Pesan pelanggan yang artinya <b>chat sudah selesai</b> (tidak dihitung menunggu balasan)
             <textarea name="penutup" rows="4">${esc((cfg.penutup?.length ? cfg.penutup : PENUTUP).join('\n'))}</textarea></label>
           <small class="muted">Satu per baris. Cocok bila pesan terakhir pelanggan hanya berisi kata ini (+ "kak", emoji, dll.), tanpa tanda tanya. Stiker & emoji saja juga dianggap selesai. CS juga bisa menekan <b>Tandai selesai</b> di Inbox WA.</small>
@@ -778,10 +784,11 @@ async function pantauTab(el, { state }) {
           const lbl = m[2].replace(/\|/g, '/').trim();
           return n.length >= 8 ? (lbl ? `${n}|${lbl}` : n) : null;
         }).filter(Boolean),
-        balas_auto: baris(f.balas_auto.value), penutup: baris(f.penutup.value), contoh_nama: ($('#tglContoh', el)?.value || '').trim(), balas_auto_detik: Math.min(120, Math.max(0, Number(f.balas_auto_detik.value) || 0)),
+        balas_auto: baris(f.balas_auto.value), penutup: baris(f.penutup.value), jam_kerja: { aktif: f.jk_aktif.checked, mulai: f.jk_mulai.value || '08:00', selesai: f.jk_selesai.value || '21:00', zona: f.jk_zona.value }, contoh_nama: ($('#tglContoh', el)?.value || '').trim(), balas_auto_detik: Math.min(120, Math.max(0, Number(f.balas_auto_detik.value) || 0)),
         iklan_lanjut_hari: Math.min(120, Math.max(1, Number(f.iklan_lanjut_hari.value) || 30)) };
       baru.hitung_teks = f.pakai_teks.checked;   // teks iklan dipakai untuk "mulai dihitung" hanya bila dicentang
       if (f.pakai_teks.checked && !baru.teks.length) { toast('Isi kata iklan di kartu Iklan, atau hilangkan centang nomor 1', 'err'); return; }
+      if (baru.jam_kerja?.aktif && baru.jam_kerja.selesai <= baru.jam_kerja.mulai) { toast('Jam selesai harus lebih dari jam mulai', 'err'); return; }
       if (!baru.semua && !baru.hitung_teks && !baru.nama_tanggal) { toast('Pilih minimal satu cara chat dihitung (nomor 1)', 'err'); return; }
       if (!baru.order.length) { toast('Isi kata format order', 'err'); return; }
       try { await api.updateTenant(t.id, { closing_cfg: baru }); t.closing_cfg = baru; Object.assign(cfg, baru); toast('Aturan closing disimpan'); } catch (err) { toast(err.message, 'err'); }

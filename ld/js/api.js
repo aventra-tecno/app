@@ -120,6 +120,7 @@ const real = {
   async hubungkanChatKlik(chatId, clickId) { const c = await client(); return must(await c.rpc('hubungkan_chat_klik', { p_chat: chatId, p_click: clickId })); },
   // alasan chat dihitung iklan/organik/lama & pesan yang membuat closing
   async teleponChat(chatId) { const c = await client(); const { data, error } = await c.from('wa_panggilan').select('at, status, diangkat, video').eq('chat_id', chatId).order('at', { ascending: false }).limit(10); return error ? [] : data; },
+  async abaikanChat(chatId, label) { const c = await client(); return must(await c.rpc('abaikan_chat', { p_chat: chatId, p_label: label || null })); },
   async tandaiSelesai(chatId, selesai = true) { const c = await client(); must(await c.rpc('tandai_selesai', { p_chat: chatId, p_selesai: selesai })); },
   async alasanChat(chatId) {
     const c = await client();
@@ -650,6 +651,8 @@ const demo = {
   },
   async teleponChat(id) { return wait(id === 'cx3' ? [{ at: new Date(Date.now() - 3 * 3600e3).toISOString(), status: 'terminate', diangkat: false, video: false }, { at: new Date(Date.now() - 26 * 3600e3).toISOString(), status: 'terminate', diangkat: true, video: false }] : []); },
   async tandaiSelesai(id, s = true) { return wait(); },
+  async abaikanChat(id, label) { const c = demoChats().find((x) => x.id === id); const cfg = D.tenant.closing_cfg = { ...(D.tenant.closing_cfg || {}) };
+    if (c?.phone) cfg.abaikan_nomor = [...(cfg.abaikan_nomor || []), c.phone + (label ? '|' + label : '')]; return wait(cfg); },
   async alasanChat(id) { const kj = demoKj(id); const ms = demoMsgs(id); return wait({ kj, msg: Object.fromEntries(ms.map((m) => [m.id, m])) }); },
   async lengkapiLeads() { return wait(0); },
   async hitungUlangClosing() { return wait({ order: 2, closing_rate: 1 }); },
