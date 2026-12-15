@@ -1,7 +1,7 @@
 // Aventra Leads · service worker
 // v1.43.0: cache-first (aplikasi langsung terbuka dari HP), versi baru dipasang di latar
 // lalu aplikasi menawarkan "Muat ulang". Library dari esm.sh ikut disimpan.
-const VERSION = 'ld-1.50.1';
+const VERSION = 'ld-1.50.2';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'js/app.js', 'js/api.js', 'js/ui.js', 'js/config.js',
   'js/pages/ringkasan.js', 'js/pages/funnel.js', 'js/pages/leads.js', 'js/pages/klik.js', 'js/pages/log.js', 'js/pages/pengaturan.js', 'js/pages/tim.js', 'js/pages/kinerja.js', 'js/pages/inbox.js', 'js/pages/pantau.js', 'js/pages/datachat.js', 'js/pages/superadmin.js', 'js/lonceng.js', 'js/pixel.js', 'js/login.js', 'js/masukan.js', 'js/pwa.js', 'js/tutorial.js', 'js/bidang.js',
   'img/icon-192.png', 'img/icon-512.png', 'img/logo-full-light.png', 'img/logo-full.png', 'img/favicon.ico'];
@@ -10,7 +10,10 @@ const LIB = 'ld-lib-1';   // cache library pihak ketiga (tidak ikut terhapus saa
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const c = await caches.open(VERSION);
-    await Promise.all(SHELL.map((u) => c.add(new Request(u, { cache: 'reload' })).catch(() => {})));
+    // v1.50.2: ambil dengan ?v= agar CDN GitHub tidak memberi file versi lama (campuran versi = halaman gagal)
+    await Promise.all(SHELL.map(async (u) => {
+      try { const r = await fetch(new Request(u + (u.includes('?') ? '&' : '?') + 'v=' + VERSION, { cache: 'reload' })); if (r.ok) await c.put(u, r); } catch { /* abaikan */ }
+    }));
     // peralihan dari service worker lama (tanpa tombol "Muat ulang"): langsung aktif sekali ini saja
     if (!(await caches.has('ld-sw-v2'))) { await caches.open('ld-sw-v2'); self.skipWaiting(); }
   })());
@@ -42,7 +45,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   // file aplikasi & gambar: simpanan dulu, kalau belum ada ambil dari server lalu simpan
-  e.respondWith(caches.match(req, { ignoreSearch: true }).then((r) => r || fetch(req).then((res) => {
+  e.respondWith(caches.open(VERSION).then((c) => c.match(req, { ignoreSearch: true })).then((r) => r || caches.match(req, { ignoreSearch: true })).then((r) => r || fetch(req).then((res) => {
     if (res.ok && res.type === 'basic') { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
     return res;
   })));
