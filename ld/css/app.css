@@ -1220,3 +1220,45 @@ mark.pemicu { background: #FFE58A; color: inherit; border-radius: 3px; padding: 
 @media (max-width: 560px) { .jk-row { grid-template-columns: 1fr 1fr; } .jk-row label:last-child { grid-column: 1 / -1; } }
 .ib-bukan { white-space: nowrap; }
 .ib-head { flex-wrap: wrap; }
+
+/* v1.49.0 · inbox lebih rapi: filter simetris, header bersih, label nomor CS */
+.ib-tools { gap: 8px; }
+.ib-tgl { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.ib-tgl.dua { grid-template-columns: 1fr 1fr; }
+.ib-tgl select { width: 100%; min-width: 0; }
+.ib-tgl > span, .ib-tgl > .ib-basis { grid-column: 1 / -1; }
+.ib-chips, .ib-chips.k3, .ib-chips.k4 { display: grid; gap: 6px; overflow: visible; flex-wrap: nowrap; }
+.ib-chips.k3 { grid-template-columns: repeat(3, 1fr); }
+.ib-chips.k4 { grid-template-columns: repeat(4, 1fr); }
+.ib-chips .chip { width: 100%; min-width: 0; justify-content: center; text-align: center; padding: 6px 4px; font-size: 12px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; align-items: center; gap: 3px; height: 32px; }
+.ib-chips .ib-fik svg { width: 12px; height: 12px; }
+
+.ib-head { display: flex; flex-wrap: nowrap; align-items: center; gap: 10px; min-height: 62px; padding: 8px 14px; }
+.ib-who { flex: 1; min-width: 0; gap: 2px; }
+.ib-nm { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.ib-nm b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ib-who small { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.ib-copy { flex: none; }
+.ib-edit { margin-left: 2px; }
+.ib-wa-badge { flex: none; align-self: flex-start; margin-top: 2px; display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px;
+  border-radius: 999px; background: #E7F7EE; color: #0B6E4F; border: 1px solid #BFE9D2; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ib-wa-badge svg { width: 13px; height: 13px; flex: none; }
+
+.ib-lead { flex-wrap: nowrap; gap: 8px; padding: 8px 14px; }
+.ib-act { flex: 1; min-width: 0; }
+.ib-act2 { display: flex; gap: 6px; flex: none; margin-left: auto; }
+.ib-act2 .btn { white-space: nowrap; margin: 0; }
+.ib-selesai { margin-left: 0; }
+.ib-bukan { color: #5B6B64; }
+@media (max-width: 900px) {
+  .ib-lead { flex-wrap: wrap; }
+  .ib-act { flex: 1 1 100%; }
+  .ib-act2 { flex: 1 1 100%; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; margin-left: 0; }
+  .ib-act2 .btn { justify-content: center; }
+  .ib-head { padding: 8px 10px; gap: 8px; }
+  .ib-head .ib-av { width: 38px; height: 38px; }
+  .ib-wa-badge { font-size: 11px; padding: 4px 9px; }
+}
+.ib-head .ib-copy, .ib-head .ib-edit { width: 24px; height: 24px; min-height: 0; padding: 0; display: inline-grid; place-items: center; border-radius: 7px; }
+.ib-head .ib-copy svg, .ib-head .ib-edit svg { width: 12px; height: 12px; }

@@ -15,6 +15,9 @@ const TANDA_MODE = {
   leads: [['', 'Semua lead'], ['belum', 'Belum dibalas'], ['kode', 'Berkode'], ['ctwa', 'Iklan CTWA'], ['closing', 'Closing']],
   pantau: [['', 'Semua chat'], ['closing', 'Closing'], ['belum', 'Belum dibalas'], ['iklan', 'Iklan'], ['organik', 'Organik'], ['lama', 'Cust lama'], ['tanpa', 'Belum jadi lead']],
 };
+// label pendek untuk tombol filter (grid rapi); label panjang tetap dipakai di ringkasan
+const PENDEK = { 'Semua lead': 'Semua', 'Semua chat': 'Semua', 'Belum dibalas': 'Belum balas', 'Belum jadi lead': 'Belum lead', 'Iklan CTWA': 'CTWA'
+};
 const JENIS = { foto: ['image', 'Foto'], video: ['image', 'Video'], suara: ['mic', 'Pesan suara'], dokumen: ['file', 'Dokumen'], stiker: ['image', 'Stiker'], lokasi: ['file', 'Lokasi'], kontak: ['file', 'Kontak'], lainnya: ['file', 'Pesan'] };
 
 // pelanggan menunggu balasan (pesan terakhir dari pelanggan, < 24 jam)
@@ -135,13 +138,12 @@ export async function render(el, ctx) {
     <aside class="ib-list">
       <div class="ib-tools">
         <div class="search">${icon('search')}<input id="ibCari" placeholder="Cari nama, nomor, atau kode" value="${esc(fCari)}"></div>
-        ${state.wa.length > 1 ? `<select id="ibWa"><option value="">Semua nomor CS</option>${state.wa.map((w) => `<option value="${w.id}" ${fWa === w.id ? 'selected' : ''}>${esc(w.label)} · ${esc(w.phone)}</option>`).join('')}</select>` : ''}
         <div class="seg ib-mode" id="ibMode"><button data-m="leads" class="${mode === 'leads' ? 'on' : ''}">${icon('users')}Mode Leads</button><button data-m="pantau" class="${mode === 'pantau' ? 'on' : ''}">${icon('eye')}Mode Pantau</button></div>
-        <div class="ib-tgl"><select id="ibTgl">${TGL.map(([k, v]) => `<option value="${k}" ${fTgl === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+        <div class="ib-tgl ${state.wa.length > 1 ? 'dua' : ''}">${state.wa.length > 1 ? `<select id="ibWa" aria-label="Nomor CS"><option value="">Semua nomor</option>${state.wa.map((w) => `<option value="${w.id}" ${fWa === w.id ? 'selected' : ''}>${esc(w.label)}</option>`).join('')}</select>` : ''}<select id="ibTgl" aria-label="Tanggal">${TGL.map(([k, v]) => `<option value="${k}" ${fTgl === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
           <span id="ibTglPilih" ${fTgl === 'pilih' ? '' : 'hidden'}><input type="date" id="ibDari" value="${fDari}"><span>–</span><input type="date" id="ibSampai" value="${fSampai}"></span>
           <div class="seg ib-basis" id="ibBasis" ${fTgl ? '' : 'hidden'} title="Tanggal mulai chat = sama dengan Data Chat"><button data-b="mulai" class="${fBasis === 'mulai' ? 'on' : ''}">Tanggal chat mulai</button><button data-b="terakhir" class="${fBasis === 'terakhir' ? 'on' : ''}">Pesan terakhir</button></div></div>
-        <div class="ib-chips" id="ibTanda">${TANDA_MODE[mode].map(([k, v]) => `<button class="chip ${fTanda === k ? 'on' : ''}" data-t="${k}">${v}</button>`).join('')}
-          <button class="chip ib-fik ${selIk.c || selIk.a || selIk.d ? 'aktif' : ''}" id="ibFik">${icon('funnel')}Iklan${selIk.c || selIk.a || selIk.d ? ' •' : ''}</button></div>
+        <div class="ib-chips k${(TANDA_MODE[mode].length + 1) % 4 === 0 ? 4 : 3}" id="ibTanda">${TANDA_MODE[mode].map(([k, v]) => `<button class="chip ${fTanda === k ? 'on' : ''}" data-t="${k}" title="${esc(v)}">${esc(PENDEK[v] || v)}</button>`).join('')}
+          <button class="chip ib-fik ${selIk.c || selIk.a || selIk.d ? 'aktif' : ''}" id="ibFik" title="Saring per kampanye / iklan">${icon('funnel')}Per iklan${selIk.c || selIk.a || selIk.d ? ' •' : ''}</button></div>
         <div class="ib-iklan" id="ibIklan" ${bukaFilter ? '' : 'hidden'}><div class="loading small">Memuat iklan…</div></div>
       </div>
       <div class="ib-rows" id="ibRows"><div class="loading">Memuat…</div></div>
@@ -234,10 +236,8 @@ export async function render(el, ctx) {
         <button class="btn sm ib-back" id="ibBack">${icon('back')}</button>
         <span class="ib-av ${l?.paid_at ? 'close' : chat.kode || chat.ad_name ? 'tag' : ''}">${esc(inisial(chat.nama || chat.phone))}</span>
         <div class="ib-who"><span class="ib-nm"><b>${esc(l?.nama || chat.nama || hp(chat.phone) || 'Tanpa nama')}</b>${l?.nama || chat.nama ? `<button class="ib-copy" data-salin="${esc(l?.nama || chat.nama)}" title="Salin nama" aria-label="Salin nama">${icon('copy')}</button>` : ''}${l ? `<button class="btn sm ib-edit" id="ibEdit" title="Ubah nama & nomor">${icon('edit')}</button>` : ''}</span>
-          <small>${chat.phone ? `<a class="wa-link" href="https://wa.me/${esc(chat.phone)}" target="_blank" rel="noopener">${esc(hp(chat.phone))}</a><button class="ib-copy" data-salin="${esc(hp(chat.phone))}" title="Salin nomor" aria-label="Salin nomor">${icon('copy')}</button>` : 'nomor disamarkan WhatsApp'}${wa ? ` · masuk ke ${esc(wa.label)}` : ''}</small></div>
-        ${chat.selesai ? `<button class="btn sm ib-selesai on" id="ibSelesai" title="Chat ini tidak dihitung menunggu balasan. Klik untuk membatalkan.">${icon('check')}Selesai</button>`
-          : !chat.last_from_me ? `<button class="btn sm ib-selesai" id="ibSelesai" title="Pelanggan tidak perlu dibalas lagi">${icon('check')}Tandai selesai</button>` : ''}
-        ${['owner', 'admin'].includes(ctx.state.role) && !sebabAbaikan(chat) ? `<button class="btn sm ib-bukan" id="ibBukan" title="Teman, karyawan, kurir, supplier … tidak dihitung">${icon('eye')}Bukan pelanggan</button>` : ''}
+          <small>${chat.phone ? `<a class="wa-link" href="https://wa.me/${esc(chat.phone)}" target="_blank" rel="noopener">${esc(hp(chat.phone))}</a><button class="ib-copy" data-salin="${esc(hp(chat.phone))}" title="Salin nomor" aria-label="Salin nomor">${icon('copy')}</button>` : 'nomor disamarkan WhatsApp'}</small></div>
+        ${wa ? `<span class="ib-wa-badge" title="Masuk ke nomor CS ${esc(wa.label)} · ${esc(wa.phone || '')}">${icon('chat')}${esc(wa.label)}</span>` : ''}
       </header>
       <div class="ib-lead">
         ${l ? (l.paid_at ? '' : `<div class="ib-act">
@@ -245,6 +245,10 @@ export async function render(el, ctx) {
             <select class="mini" data-f="alasan"><option value="">Alasan –</option>${Object.entries(ALASAN).map(([k, v]) => `<option value="${k}" ${String(l.alasan) === k ? 'selected' : ''}>${k} · ${v}</option>`).join('')}</select>
             <button class="btn green sm" id="ibLunas">${icon('check')}Lunas</button></div>`)
           : '<div class="ib-act"><button class="btn sm primary" id="ibCatat">' + icon('plus') + 'Catat sebagai lead</button></div>'}
+        ${(() => { const a = (chat.selesai ? `<button class="btn sm ib-selesai on" id="ibSelesai" title="Chat ini tidak dihitung menunggu balasan. Klik untuk membatalkan.">${icon('check')}Selesai</button>`
+          : !chat.last_from_me ? `<button class="btn sm ib-selesai" id="ibSelesai" title="Pelanggan tidak perlu dibalas lagi">${icon('check')}Tandai selesai</button>` : '')
+          + (['owner', 'admin'].includes(ctx.state.role) && !sebabAbaikan(chat) ? `<button class="btn sm ib-bukan" id="ibBukan" title="Teman, karyawan, kurir, supplier … tidak dihitung">${icon('eye')}Bukan pelanggan</button>` : '');
+          return a ? `<div class="ib-act2">${a}</div>` : ''; })()}
       </div>
       ${infoHtml(l)}
       ${!l ? '<div id="ibSaran"></div>' : ''}
