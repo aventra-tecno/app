@@ -1176,3 +1176,9 @@ mark.pemicu { background: #FFE58A; color: inherit; border-radius: 3px; padding: 
 .ib-copy:hover, .ib-copy:active { color: var(--teal, #128C7E); border-color: var(--teal, #128C7E); }
 .ib-copy .ic, .ib-copy svg { width: 13px; height: 13px; }
 .ib-nm b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- v1.43.0 · pemberitahuan versi baru ---- */
+.ver-baru { position: fixed; z-index: 9000; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px;
+  padding: 8px 8px 8px 14px; border-radius: 14px; background: #0E1B24; color: #fff; box-shadow: 0 14px 34px rgba(0,0,0,.28); font-size: 13.5px; max-width: calc(100vw - 24px); }
+.ver-baru .ic { width: 16px; height: 16px; flex: none; }
+@media (max-width: 760px) { .ver-baru { bottom: calc(78px + env(safe-area-inset-bottom)); } }

@@ -30,8 +30,10 @@ const real = {
   async createTenant(nama, prefix) { const c = await client(); return must(await c.rpc('buat_tenant', { p_nama: nama, p_prefix: prefix })); },
   async updateTenant(id, patch) { const c = await client(); must(await c.from('tenants').update(patch).eq('id', id)); },
   async myRole(tid) { return (await this.myMember(tid)).role; },
+  // satu panggilan untuk semua data awal (update-1.41.sql); null = pakai cara lama
+  async bootData(tid) { const c = await client(); const { data, error } = await c.rpc('boot_data', { p_tenant: tid || null }); return error ? null : data; },
   async myMember(tid) {
-    const c = await client(); const uid = (await c.auth.getUser()).data.user?.id;
+    const c = await client(); const uid = (await c.auth.getSession()).data.session?.user?.id;   // tanpa panggilan jaringan
     const r = must(await c.from('members').select('*').eq('tenant_id', tid).eq('user_id', uid).maybeSingle());
     return { role: r?.role ?? 'cs', nama: r?.nama ?? null, jabatan: r?.jabatan ?? null, menus: r?.menus ?? null, wa_ids: r?.wa_ids ?? null };
   },
@@ -556,6 +558,7 @@ const demo = {
   async createTenant() { return D.tenant.id; },
   async updateTenant(id, p) { Object.assign(D.tenant, p); },
   async myRole() { return 'owner'; },
+  async bootData() { return null; },
   async myMember() { const m = D.team[0]; return { role: 'owner', nama: m.nama, jabatan: m.jabatan, menus: null, wa_ids: null }; },
   async aturCabang(t, uid, ids) { D.team.find((m) => m.user_id === uid).wa_ids = ids.length ? ids : null; },
   async aturCabangUndangan(t, id, ids) { D.team.find((m) => m.undangan_id === id).wa_ids = ids.length ? ids : null; },

@@ -5,16 +5,28 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Aventra Leads</title>
   <meta name="theme-color" content="#075E54">
+  <meta name="description" content="Lacak chat WhatsApp dari iklan sampai closing.">
   <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Aventra Leads">
+  <link rel="preconnect" href="https://ydpyiwrznodxskpcwfcr.supabase.co" crossorigin>
+  <link rel="preconnect" href="https://esm.sh" crossorigin>
+  <link rel="modulepreload" href="https://esm.sh/@supabase/supabase-js@2" crossorigin>
+  <link rel="modulepreload" href="js/api.js">
+  <link rel="modulepreload" href="js/ui.js">
+  <link rel="modulepreload" href="js/config.js">
+  <link rel="modulepreload" href="js/lonceng.js">
+  <link rel="modulepreload" href="js/pages/ringkasan.js">
   <link rel="icon" href="img/favicon.ico">
-  <link rel="stylesheet" href="css/app.css?v=1.42.0">
+  <link rel="stylesheet" href="css/app.css?v=1.43.0">
 </head>
 <body>
   <div id="app"><div class="center-screen"><div class="loading">Memuat…</div></div></div>
-  <script type="module" src="js/app.js?v=1.42.0"></script>
+  <script type="module" src="js/app.js?v=1.43.0"></script>
   <script>
     addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__bip = e; });
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then((reg) => { window.__swReg = reg; }).catch(() => {});
   </script>
 </body>
 </html>

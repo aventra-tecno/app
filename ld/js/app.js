@@ -53,6 +53,28 @@ const root = document.getElementById('app');
 const RECOVERY = /type=recovery/.test(location.hash);
 let recoveryShown = false;
 
+// ------------------------------------------------------------------ versi baru (service worker v1.43.0)
+if ('serviceWorker' in navigator) {
+  const adaPengendali = !!navigator.serviceWorker.controller;
+  let dimuatUlang = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!adaPengendali || dimuatUlang) return; dimuatUlang = true; location.reload(); });
+  const tawarkan = (w) => {
+    if (document.getElementById('verBaru')) return;
+    const d = document.createElement('div'); d.id = 'verBaru'; d.className = 'ver-baru';
+    d.innerHTML = `${icon('sync')}<span>Versi baru Aventra Leads siap</span><button class="btn sm primary">Muat ulang</button>`;
+    d.querySelector('button').onclick = () => { d.querySelector('button').disabled = true; w.postMessage({ type: 'PASANG_VERSI_BARU' }); setTimeout(() => location.reload(), 3000); };
+    document.body.append(d);
+  };
+  navigator.serviceWorker.ready.then((reg) => {
+    if (reg.waiting && navigator.serviceWorker.controller) tawarkan(reg.waiting);
+    reg.addEventListener('updatefound', () => {
+      const w = reg.installing;
+      w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) tawarkan(w); });
+    });
+    setInterval(() => reg.update().catch(() => {}), 30 * 60000);
+  }).catch(() => {});
+}
+
 async function boot() {
   try {
     const s = await api.session();
@@ -64,16 +86,23 @@ async function boot() {
     if (!s) return showLogin();
     stopLogin();
     state.user = s.user;
-    await api.klaimUndangan();
-    [state.superadmin, state.setting] = await Promise.all([api.isSuperadmin(), api.appSetting()]);
-    state.tenants = await api.tenants();
+    // v1.43.0: data awal dalam satu panggilan (cadangan: cara lama bila database belum diupdate)
+    const awal = await api.bootData(localStorage.getItem('ld_tenant'));
+    if (awal) {
+      Object.assign(state, { superadmin: awal.superadmin, setting: awal.setting || {}, tenants: awal.tenants || [] });
+    } else {
+      await api.klaimUndangan();
+      [state.superadmin, state.setting] = await Promise.all([api.isSuperadmin(), api.appSetting()]);
+      state.tenants = await api.tenants();
+    }
     // super admin: panel sendiri, tidak butuh bisnis
     if (state.superadmin && (modeSA() || !state.tenants.length)) { if (!modeSA()) location.hash = '#/sa/ringkasan'; renderSA(); return routeSA(); }
     if (modeSA()) history.replaceState(null, '', location.pathname + location.search + '#/ringkasan');
     if (!state.tenants.length) return showOnboarding();
     const saved = localStorage.getItem('ld_tenant');
     state.tenant = state.tenants.find((t) => t.id === saved) || state.tenants[0];
-    await loadTenantData();
+    if (awal && awal.tenant_id === state.tenant.id) terapkanTenant(awal.member, awal.wa, awal.fitur);
+    else await loadTenantData();
     renderShell();
     route();
   } catch (e) {
@@ -85,6 +114,12 @@ async function boot() {
 export async function loadTenantData() {
   localStorage.setItem('ld_tenant', state.tenant.id);
   const [me, wa, fitur] = await Promise.all([api.myMember(state.tenant.id), api.waNumbers(state.tenant.id), api.fitur(state.tenant.id)]);
+  terapkanTenant(me, wa, fitur);
+}
+function terapkanTenant(r, wa, fitur) {
+  localStorage.setItem('ld_tenant', state.tenant.id);
+  const me = { role: r?.role ?? 'cs', nama: r?.nama ?? null, jabatan: r?.jabatan ?? null, menus: r?.menus ?? null, wa_ids: r?.wa_ids ?? null };
+  wa = wa || [];
   state.fitur = fitur;
   // CS yang dibatasi cabangnya hanya melihat nomor WA cabangnya
   const batas = me.role === 'cs' && Array.isArray(me.wa_ids) ? me.wa_ids : null;
