@@ -98,9 +98,9 @@ async function bisnis(el) {
         <label class="role-opt"><input type="radio" name="plan" value="pro" ${b.plan === 'pro' ? 'checked' : ''}><span><b>Aktif</b><small>Berlangganan</small></span></label>
         <label class="role-opt"><input type="radio" name="plan" value="free" ${b.plan !== 'pro' ? 'checked' : ''}><span><b>Tidak aktif</b><small>Aplikasi terkunci</small></span></label>
       </div>
-      <div id="proBox">
+      <div id="proBox" class="pk-box">
         <div class="field-lbl">Tambah masa aktif dari ${b.plan_until && Date.parse(b.plan_until) > Date.now() ? 'tanggal berakhir' : 'hari ini'}</div>
-        <div class="btn-row">${[[7, '+7 hari'], [30, '+1 bulan'], [90, '+3 bulan'], [365, '+1 tahun']].map(([n, l]) => `<button type="button" class="btn sm" data-plus="${plus(n)}">${l}</button>`).join('')}</div>
+        <div class="pk-plus">${[[7, '+7 hari'], [30, '+1 bulan'], [90, '+3 bulan'], [365, '+1 tahun']].map(([n, l]) => `<button type="button" class="btn sm" data-plus="${plus(n)}" title="sampai ${tglPendek(plus(n))}">${l}</button>`).join('')}</div>
         <label>Aktif sampai<input type="date" name="sampai" value="${b.plan_until ? b.plan_until.slice(0, 10) : plus(30)}"></label>
         <label class="check"><input type="checkbox" name="selamanya" ${b.plan === 'pro' && !b.plan_until ? 'checked' : ''}><span>Tanpa batas waktu (mis. bisnis sendiri)</span></label>
       </div>
@@ -114,7 +114,7 @@ async function bisnis(el) {
     const fm = m.el.querySelector('#pf');
     const sync = () => { m.el.querySelector('#proBox').hidden = fm.plan.value !== 'pro'; fm.sampai.disabled = fm.selamanya.checked; };
     fm.onchange = sync; sync();
-    m.el.querySelectorAll('[data-plus]').forEach((x) => (x.onclick = () => { fm.sampai.value = x.dataset.plus; fm.selamanya.checked = false; sync(); }));
+    m.el.querySelectorAll('[data-plus]').forEach((x) => (x.onclick = () => { fm.sampai.value = x.dataset.plus; fm.selamanya.checked = false; m.el.querySelectorAll('[data-plus]').forEach((y) => y.classList.toggle('on', y === x)); sync(); }));
     fm.onsubmit = async (e) => {
       e.preventDefault();
       const pro = fm.plan.value === 'pro';
