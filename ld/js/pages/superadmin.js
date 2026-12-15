@@ -84,7 +84,7 @@ async function bisnis(el) {
         <td class="r" data-l="Chat 30h">${num(b.chat_30)}</td>
         <td class="r" data-l="Dibayar">${b.dibayar ? rp(b.dibayar) : '<span class="muted">–</span>'}</td>
         <td data-l="Daftar">${tglPendek(b.created_at)}</td>
-        <td><button class="btn sm" data-paket="${b.id}">${icon('edit')}Paket</button></td></tr>`; }).join('') || '<tr><td colspan="10" class="empty">Tidak ada bisnis yang cocok.</td></tr>'}</tbody></table></div></div>`;
+        <td class="act"><button class="btn sm" data-paket="${b.id}">${icon('edit')}Paket</button></td></tr>`; }).join('') || '<tr><td colspan="10" class="empty">Tidak ada bisnis yang cocok.</td></tr>'}</tbody></table></div></div>`;
     const qi = $('#saQ', el); qi.oninput = () => { q = qi.value.trim().toLowerCase(); const pos = qi.selectionStart; draw(); const n = $('#saQ', el); n.focus(); n.setSelectionRange(pos, pos); };
     $('#saF', el).onchange = (e) => { f = e.target.value; draw(); };
     $$('[data-paket]', el).forEach((btn) => (btn.onclick = () => ubahPaket(list.find((b) => b.id === btn.dataset.paket))));

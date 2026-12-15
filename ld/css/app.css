@@ -1328,3 +1328,59 @@ mark.pemicu { background: #FFE58A; color: inherit; border-radius: 3px; padding: 
   .tbl.leads td.ad { max-width: none; white-space: normal; }
   .tbl td.ad small { display: block; }
 }
+
+/* v1.50.1 · HP: semua halaman simetris */
+@media (max-width: 760px) {
+  /* tab Pengaturan: 3 × 2, tidak ada yang tersembunyi di samping */
+  .page .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; overflow: visible; border-bottom: 0; background: var(--bg); padding: 4px; border-radius: 12px; }
+  .page .tabs button { border-bottom: 0; border-radius: 9px; padding: 9px 4px; font-size: 13px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .page .tabs button.on { background: #fff; color: var(--navy); box-shadow: 0 1px 4px rgba(0, 0, 0, .1); }
+  .page .tabs:has(> :nth-child(2):last-child) { grid-template-columns: 1fr 1fr; }
+  .page .tabs:has(> :only-child) { grid-template-columns: 1fr; }
+
+  /* pilihan segmen selebar layar, tombol sama besar */
+  .page .seg { display: flex; width: 100%; }
+  .page .seg button { flex: 1 1 0; min-width: 0; text-align: center; padding-left: 4px; padding-right: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* deretan chip filter: kotak sama besar */
+  .page .chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(78px, 1fr)); gap: 6px; }
+  .page .chips > * { justify-content: center; text-align: center; margin: 0; }
+
+  /* kartu angka: yang sisa sendirian di baris terakhir dibuat selebar penuh */
+  .kpis > :last-child:nth-child(odd), .fn-sum > :last-child:nth-child(odd), .grid2 > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .fn-sum { grid-template-columns: 1fr 1fr !important; }
+
+  /* tombol di dalam kartu: sama lebar */
+  .card .btn-row > .btn, .card .btn-row > a.btn, .pt-card .btn-row > .btn { flex: 1 1 0; justify-content: center; min-width: 0; }
+
+  /* bonus paket: teks lega, tombol di bawah selebar kartu */
+  .bonus-row { flex-wrap: wrap; align-items: flex-start; }
+  .bonus-row > .grow { flex: 1 1 calc(100% - 60px); min-width: 0; }
+  .bonus-row > .btn, .bonus-row > a.btn { flex: 1 1 100%; justify-content: center; }
+  .bonus-row > .badge { margin-left: 52px; }
+
+  /* judul + tombol Tutorial sejajar rapi */
+  .set-head { align-items: center; min-height: 36px; }
+  .set-head .set-judul { font-size: 16px; }
+}
+@media (max-width: 760px) {
+  .page .chips { width: 100%; flex: 1 1 100%; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); }
+  .page .chips > * { padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+}
+@media (max-width: 760px) { .page .chips > .chip { font-size: 12.5px; gap: 4px; } .page .chips > .chip b { padding: 0 5px; } }
+@media (max-width: 760px) {
+  .tk-sa-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .tk-sa-head b { flex: 1; font-size: 16px; }
+  .tk-harga-tbl { display: table !important; width: 100%; border-collapse: collapse; margin: 6px 0; }
+  .tk-harga-tbl tbody { display: table-row-group !important; }
+  .tk-harga-tbl tr { display: table-row !important; }
+  .tk-harga-tbl td { display: table-cell !important; padding: 5px 0 !important; border-bottom: 1px dashed var(--line); }
+  .tk-harga-tbl td.r { text-align: right; }
+  .page .toolbar > select.mini, .page .toolbar select#saF, #saF { width: 100%; max-width: none; flex: 1 1 100%; }
+  .tbl td.act { display: flex; gap: 8px; justify-content: stretch; }
+  .tbl td.act > .btn, .tbl td.act > a.btn { flex: 1 1 0; justify-content: center; }
+}
+@media (max-width: 760px) {
+  .page .chips { display: flex !important; flex-wrap: wrap; }
+  .page .chips > * { flex: 1 1 auto; min-width: max-content; }
+}
