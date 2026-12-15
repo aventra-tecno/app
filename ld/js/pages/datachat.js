@@ -52,7 +52,7 @@ export async function render(el, ctx) {
   const hariIni = wib().toISOString().slice(0, 10);
   const D = rows.map((r) => ({ ...r, nanti: r.tanggal > hariIni }));
   const sum = (k) => D.reduce((a, r) => a + (r[k] || 0), 0);
-  const tot = Object.fromEntries(['baru_organik', 'baru_iklan', 'lama', 'closing_organik', 'closing_iklan', 'closing_lama', 'orderan', 'telepon'].map((k) => [k, sum(k)]));
+  const tot = Object.fromEntries(['baru_organik', 'baru_iklan', 'lama', 'closing_organik', 'closing_iklan', 'closing_lama', 'orderan', 'telepon', 'telepon_tak', 'telepon_chat'].map((k) => [k, sum(k)]));
   const chatT = tot.baru_organik + tot.baru_iklan + tot.lama;
   const closeT = tot.closing_organik + tot.closing_iklan + tot.closing_lama;
   $('#dcTM', el).textContent = num(chatT);
@@ -61,7 +61,7 @@ export async function render(el, ctx) {
   const BARIS = [
     ['Cust baru organik', 'baru_organik'], ['Cust baru iklan', 'baru_iklan'], ['Cust lama', 'lama'],
     ['Closing organik', 'closing_organik'], ['Closing iklan', 'closing_iklan'], ['Closing cust lama', 'closing_lama'],
-    ['Jumlah orderan', 'orderan'], ['Telepon', 'telepon'],
+    ['Jumlah orderan', 'orderan'], ['Telepon', 'telepon'], ['· tak terjawab', 'telepon_tak'], ['· dari pelanggan yang chat', 'telepon_chat'],
   ];
   const chatOf = (r) => r.baru_organik + r.baru_iklan + r.lama;
   const closeOf = (r) => r.closing_organik + r.closing_iklan + r.closing_lama;

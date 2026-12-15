@@ -14,6 +14,7 @@ Setiap chat masuk dibaca otomatis:
 - **(v1.7.0)** Notifikasi super admin ke Telegram (order, pembayaran, bisnis baru, nomor terputus) dan isi lonceng notifikasi di aplikasi.
 - **(v1.7.1)** Notifikasi Telegram super admin untuk usul fitur / lapor bug dari pengguna.
 - **(v1.8.0)** Grup konsultasi Telegram: link undangan sekali pakai dari bot & anggota yang langganannya habis dikeluarkan otomatis (bot harus admin grup).
+- **(v1.8.1)** Telepon WhatsApp dicocokkan ke chat pelanggan (termasuk ID samaran) + status diangkat / tak terjawab. Butuh update-1.43.sql.
 - **(v1.6.0)** Update otomatis: gateway mengunduh versi terbaru sendiri lalu menyala ulang. Tidak perlu lagi buka VPS untuk update.
 - **(v1.5.1)** Token bot Telegram bisa diatur dari menu Super Admin.
 - **(v1.5.0)** Notifikasi Telegram: temuan Pantau, nomor WA terputus/tersambung, chat belum dibalas lebih dari X menit.
@@ -39,7 +40,7 @@ Butuh **Node.js 20 atau lebih baru**. Unduh dari <https://nodejs.org> (pilih ver
 3. Jalankan:
    - **Windows:** klik dua kali `start-windows.bat`. Pemasangan pertama butuh beberapa menit. Biarkan jendelanya terbuka.
    - **Linux:** `bash start-linux.sh`. Gateway berjalan di PM2 dan otomatis menyala lagi setelah VPS reboot (jalankan `npx pm2 startup` sekali).
-4. Kalau berhasil, muncul tulisan `Aventra WA Gateway v1.8.0 berjalan`.
+4. Kalau berhasil, muncul tulisan `Aventra WA Gateway v1.8.1 berjalan`.
 
 Opsional di Windows, supaya gateway menyala otomatis setelah VPS restart: buat **Task Scheduler** dengan pemicu "At startup" yang menjalankan `start-windows.bat`.
 

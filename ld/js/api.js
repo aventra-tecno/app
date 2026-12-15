@@ -119,6 +119,7 @@ const real = {
   async lengkapiLeads(tid) { const c = await client(); return must(await c.rpc('lengkapi_leads', { p_tenant: tid })); },
   async hubungkanChatKlik(chatId, clickId) { const c = await client(); return must(await c.rpc('hubungkan_chat_klik', { p_chat: chatId, p_click: clickId })); },
   // alasan chat dihitung iklan/organik/lama & pesan yang membuat closing
+  async teleponChat(chatId) { const c = await client(); const { data, error } = await c.from('wa_panggilan').select('at, status, diangkat, video').eq('chat_id', chatId).order('at', { ascending: false }).limit(10); return error ? [] : data; },
   async alasanChat(chatId) {
     const c = await client();
     const { data: kj, error } = await c.from('wa_kunjungan').select('id, jenis, alasan, pemicu, mulai_at, closing_at, orderan, mulai_msg, closing_msg').eq('chat_id', chatId).order('mulai_at', { ascending: false }).limit(5);
@@ -645,6 +646,7 @@ const demo = {
       && (!s || (c.nama || '').toLowerCase().includes(s) || (c.kode || '').toLowerCase().includes(s) || (d.length >= 3 && (c.phone || '').includes(d))));
     return wait(list.map((c) => ({ ...c, kj: demoKj(c.id) })).sort((a, b) => b.last_at.localeCompare(a.last_at)).slice(offset, offset + 20));
   },
+  async teleponChat(id) { return wait(id === 'cx3' ? [{ at: new Date(Date.now() - 3 * 3600e3).toISOString(), status: 'terminate', diangkat: false, video: false }, { at: new Date(Date.now() - 26 * 3600e3).toISOString(), status: 'terminate', diangkat: true, video: false }] : []); },
   async alasanChat(id) { const kj = demoKj(id); const ms = demoMsgs(id); return wait({ kj, msg: Object.fromEntries(ms.map((m) => [m.id, m])) }); },
   async lengkapiLeads() { return wait(0); },
   async hitungUlangClosing() { return wait({ order: 2, closing_rate: 1 }); },
@@ -665,7 +667,7 @@ const demo = {
       const org = rnd(i, 1, 1, 14) * skala, ikl = rnd(i, 2, 1, 14) * skala, lama = rnd(i, 3, 1, 11) * skala;
       const co = Math.min(org, rnd(i, 4, 0, 6) * skala), ci = Math.min(ikl, rnd(i, 5, 0, 5) * skala), cl = Math.min(lama, rnd(i, 6, 1, 9) * skala);
       out.push({ tanggal: `${dari.slice(0, 8)}${String(d).padStart(2, '0')}`, baru_organik: org, baru_iklan: ikl, lama,
-        closing_organik: co, closing_iklan: ci, closing_lama: cl, orderan: co + ci + cl + rnd(i, 7, 0, 3), telepon: rnd(i, 8, 0, 3) === 3 ? 1 : 0 });
+        closing_organik: co, closing_iklan: ci, closing_lama: cl, orderan: co + ci + cl + rnd(i, 7, 0, 3), telepon: rnd(i, 8, 0, 3) === 3 ? 2 : 0, telepon_tak: rnd(i, 8, 0, 3) === 3 ? 1 : 0, telepon_chat: rnd(i, 8, 0, 3) === 3 ? 1 : 0 });
     }
     return wait(out);
   },

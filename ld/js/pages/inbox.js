@@ -191,7 +191,7 @@ export async function render(el, ctx) {
 
   // ---------- panel chat ----------
   const chatEl = $('#ibChat', el);
-  let pesan = [], chat = null, adaLebih = false, alasan = null;
+  let pesan = [], chat = null, adaLebih = false, alasan = null, telepon = [];
   const cfg = state.tenant.closing_cfg || {};
   const kataIklan = (k) => (k?.alasan === 'teks iklan' || k?.alasan === 'kode promo' || k?.alasan?.startsWith('kata: ')) && k.pemicu ? [k.pemicu] : [];
   // v1.38.0: label & alasan dilipat jadi satu tombol di tengah atas chat
@@ -199,14 +199,16 @@ export async function render(el, ctx) {
   const infoHtml = (l) => {
     const tags = labelAbaikan(chat) + (mode === 'pantau' ? labelJenis(chat, true) + labelIklan(chat, true) : tanda(chat, true) + labelIklan(chat, true));
     const why = mode === 'pantau' || alasan?.kj?.[0]?.closing_at ? alasanHtml() : '';
-    if (!tags && !why) return '';
+    const tel = telepon.length ? `<div class="ib-tel">${icon('phone')}<div><b>${telepon.length} telepon WhatsApp</b>${telepon.filter((x) => !x.diangkat).length ? ` · ${telepon.filter((x) => !x.diangkat).length} tak terjawab` : ''}
+      <small>${telepon.slice(0, 4).map((x) => `${waktu(x.at)}${x.video ? ' (video)' : ''} · ${x.diangkat ? 'diangkat' : 'tak terjawab'}`).join('<br>')}</small></div></div>` : '';
+    if (!tags && !why && !telepon.length) return '';
     const k = alasan?.kj?.[0];
     const jn = k?.jenis || chat.jenis;
     const ringkas = sebabAbaikan(chat) ? `Diabaikan · ${sebabAbaikan(chat)}` : [jn ? NAMA_JENIS[jn] : chat.kode || chat.ad_name ? 'Dari iklan' : l ? 'Lead' : 'Info chat',
-      k?.closing_at || l?.paid_at ? 'Closing' : null].filter(Boolean).join(' · ');
+      k?.closing_at || l?.paid_at ? 'Closing' : null, telepon.length ? `${telepon.length} telepon` : null].filter(Boolean).join(' · ');
     return `<div class="ib-info-wrap"><button type="button" class="ib-info-btn ${k?.closing_at || l?.paid_at ? 'close' : jn ? 'jn-' + jn : ''}" id="ibInfo" aria-expanded="${infoBuka}">
         <span>${esc(ringkas)}</span><i class="ib-panah ${infoBuka ? 'naik' : ''}">${icon('chev')}</i></button>
-      <div class="ib-info" ${infoBuka ? '' : 'hidden'}>${tags ? `<div class="ib-tags">${tags}</div>` : ''}${why}</div></div>`;
+      <div class="ib-info" ${infoBuka ? '' : 'hidden'}>${tags ? `<div class="ib-tags">${tags}</div>` : ''}${why}${tel}</div></div>`;
   };
   const alasanHtml = () => {
     const k = alasan?.kj?.[0];
@@ -360,7 +362,8 @@ export async function render(el, ctx) {
     $$('.ib-row', rowsEl).forEach((b) => b.classList.toggle('on', b.dataset.id === id));
     if (!segar) chatEl.innerHTML = '<div class="loading">Memuat chat…</div>';
     try {
-      const [c, m, a] = await Promise.all([api.inboxChat(id), api.inboxMessages(id), api.alasanChat(id).catch(() => null)]);
+      const [c, m, a, tl] = await Promise.all([api.inboxChat(id), api.inboxMessages(id), api.alasanChat(id).catch(() => null), api.teleponChat(id).catch(() => [])]);
+      telepon = tl || [];
       if (bukaId !== id) return;
       if (chat?.id !== id) infoBuka = false;
       chat = c; pesan = m; adaLebih = m.length >= 30; alasan = a;

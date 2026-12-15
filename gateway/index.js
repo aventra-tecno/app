@@ -14,7 +14,7 @@ import { mulaiTelegram } from './telegram.js';
 import { mulaiUpdater } from './updater.js';
 import { teksPesan, iklanCtwa, nomorPengirim, bukanChatPribadi, jenisPesan, cariKode, nomorSaya, kontakDariBaileys, perubahanPesan } from './proses.js';
 
-const VERSI = '1.8.0';
+const VERSI = '1.8.1';
 
 // ---------------------------------------------------------------- pengaturan (.env)
 try {
@@ -196,9 +196,17 @@ async function mulai(row) {
       if (!k?.id || k.isGroup) continue;
       const from = String(k.from || k.chatId || '');
       const phone = from.endsWith('@s.whatsapp.net') ? from.split('@')[0].split(':')[0] : '';
-      const { error } = await db.rpc('wa_telepon', { p_session: ent.id, p_call_id: k.id, p_phone: phone || from.split('@')[0], p_video: !!k.isVideo,
-        p_status: k.status || null, p_at: new Date(k.date || Date.now()).toISOString() });
-      if (error) say('Catat telepon gagal:', error.message);
+      // v1.8.1: ID samaran (LID) ikut dikirim supaya panggilan bisa dicocokkan ke chat pelanggan
+      const jid = from.includes('@') ? from.replace(/:\d+@/, '@') : null;
+      const pn = phone ? '' : await nomorDariLid(ent, jid);
+      const { error } = await db.rpc('wa_telepon', { p_session: ent.id, p_call_id: k.id, p_phone: phone || from.split('@')[0].split(':')[0], p_video: !!k.isVideo,
+        p_status: k.status || null, p_at: new Date(k.date || Date.now()).toISOString(), p_jid: jid, p_pn: pn || null });
+      let err = error;
+      if (err && /p_jid|p_pn|function|schema cache/i.test(err.message)) {   // database belum update-1.43 → cara lama
+        ({ error: err } = await db.rpc('wa_telepon', { p_session: ent.id, p_call_id: k.id, p_phone: phone || from.split('@')[0].split(':')[0], p_video: !!k.isVideo,
+          p_status: k.status || null, p_at: new Date(k.date || Date.now()).toISOString() }));
+      }
+      if (err) say('Catat telepon gagal:', err.message);
     }
   });
   // sebagian penghapusan datang sebagai pembaruan status pesan (REVOKE)

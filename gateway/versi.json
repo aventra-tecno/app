@@ -1,11 +1,11 @@
 {
- "versi": "1.8.0",
+ "versi": "1.8.1",
  "files": {
-  "index.js": "30f664027c72242aa87f737558d5eb525fdf333cb8478117d33ec41273b28f79",
+  "index.js": "39147c10f8aa2b0ea185baf5fb6b3e945fe69d08d3ebf984bdbb35dde7a44c9a",
   "proses.js": "53fa9249b01b1e33d7355cb577c46b53e120c65a5adf407cfaa05ad1f75b1a85",
   "telegram.js": "7259a08ecbbb8af3e92d937138620e91b321123ada1d1953861db627f38fc401",
   "updater.js": "f2b009e7fec06bc72d327a357928efd2a0c7c2b03685ebf62ce4cb8a9fbb2e89",
-  "package.json": "62844e83c78b93cd5b7f1a13098cc0980d810be2f116ae327df96889564249f8",
+  "package.json": "2b5adb354d75082b330548eb53598b69c2efd8217be324d4c31909998514cfcb",
   "start-linux.sh": "a9b3789a84acaea838df37a00e48d49561020934ce27f60571f37beb7a3487fd",
   "test-proses.js": "e1b83456f2723c68d2c95bf68ffe263158342fb64d075722b7687ec377f8ceb5"
  }

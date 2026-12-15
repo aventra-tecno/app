@@ -1189,3 +1189,7 @@ mark.pemicu { background: #FFE58A; color: inherit; border-radius: 3px; padding: 
 /* v1.43.2 · label chat diabaikan */
 .tg.tg-abaikan { background: #EEF1F3; color: #4B5563; border: 1px dashed #C7CED4; }
 .tg.tg-abaikan .ic { width: 11px; height: 11px; }
+/* v1.44.0 · telepon di info chat */
+.ib-tel { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: #F3F6FF; border: 1px solid #DCE4FB; font-size: 13px; }
+.ib-tel > .ic { width: 16px; height: 16px; color: #1D4ED8; margin-top: 2px; flex: none; }
+.ib-tel small { display: block; color: var(--muted); margin-top: 3px; line-height: 1.5; }
