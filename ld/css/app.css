@@ -1384,3 +1384,14 @@ mark.pemicu { background: #FFE58A; color: inherit; border-radius: 3px; padding: 
   .page .chips { display: flex !important; flex-wrap: wrap; }
   .page .chips > * { flex: 1 1 auto; min-width: max-content; }
 }
+
+/* v1.50.3 · super admin: biru tua + emas sampai bilah bawah */
+html.mode-sa, html.mode-sa body { background: #EEF1F6; }
+@media (max-width: 900px) {
+  .shell.sa .botnav { background: linear-gradient(180deg, #172B4D, #0F1E38); border-top-color: #0B1830; box-shadow: 0 -6px 22px rgba(8, 20, 45, .3); }
+  .shell.sa .botnav a, .shell.sa .botnav button { color: #9FB0CC; }
+  .shell.sa .botnav .on { color: #F6C548; } .shell.sa .botnav .on i { background: rgba(242, 176, 30, .16); color: #F6C548; }
+  .shell.sa .botnav > a:nth-child(3) i { box-shadow: 0 8px 18px rgba(0, 0, 0, .35), 0 0 0 5px #172B4D; color: #13233F; }
+  .shell.sa .botnav > a:nth-child(3).on i { background: linear-gradient(145deg, #FFD66B, #E0A21A); color: #13233F; box-shadow: 0 10px 22px rgba(0, 0, 0, .4), 0 0 0 5px #172B4D; }
+  .shell.sa .botnav > a:nth-child(3) span { color: #F6C548; }
+}

@@ -184,6 +184,7 @@ function renderShell() {
   const pages = PAGES.filter(allowed);
   const initial = (state.nama || state.user?.email || '?').trim()[0].toUpperCase();
   const roleLbl = { owner: 'Owner', admin: 'Admin', cs: 'CS' }[state.role] || state.role;
+  warnaTema(false);
   root.innerHTML = `<div class="shell">
     <aside class="side" id="side">
       <div class="side-brand">
@@ -333,6 +334,15 @@ function tambahBisnis() {
   }
 }
 
+
+// warna bilah status & bilah navigasi HP: hijau (bisnis) / biru tua (super admin)
+function warnaTema(sa) {
+  const warna = sa ? '#13233F' : '#075E54';
+  let m = document.querySelector('meta[name="theme-color"]');
+  if (!m) { m = document.createElement('meta'); m.name = 'theme-color'; document.head.appendChild(m); }
+  m.content = warna;
+  document.documentElement.classList.toggle('mode-sa', sa);
+}
 
 // ------------------------------------------------------------------ TAMPILAN HP: menu bawah + lembar bawah
 const BAWAH = ['ringkasan', 'leads', 'inbox', 'datachat', 'kinerja', 'klik', 'funnel', 'pantau', 'log'];
@@ -515,6 +525,7 @@ const SA_MENU = [
 ];
 function renderSA() {
   const initial = (state.user?.email || '?').trim()[0].toUpperCase();
+  warnaTema(true);
   root.innerHTML = `<div class="shell sa">
     <aside class="side" id="side">
       <div class="side-brand">
