@@ -336,7 +336,7 @@ function tambahBisnis() {
 
 // ------------------------------------------------------------------ TAMPILAN HP: menu bawah + lembar bawah
 const BAWAH = ['ringkasan', 'leads', 'inbox', 'datachat', 'kinerja', 'klik', 'funnel', 'pantau', 'log'];
-const PENDEK = { ringkasan: 'Ringkasan', leads: 'Leads', inbox: 'Inbox', datachat: 'Data Chat', kinerja: 'Kinerja', klik: 'Klik WA', funnel: 'Funnel', pantau: 'Pantau', log: 'Log' };
+const PENDEK = { ringkasan: 'Ringkasan', leads: 'Leads', inbox: 'Inbox', datachat: 'Data Chat', kinerja: 'Kinerja', klik: 'Klik WA', funnel: 'Funnel', pantau: 'Pantau', log: 'Log Meta', tim: 'Tim & Akses', pengaturan: 'Pengaturan' };
 const labelPeriode = (p) => (String(p).startsWith('custom:') ? customLabel(p) : RANGE_LABEL[p] || p);
 function botnavHtml(items, sa = false) {
   return `<nav class="botnav" id="botnav">${items.map((p) => `<a href="#/${sa ? 'sa/' : ''}${p.id}" data-page="${p.id}"><i>${icon(p.icon)}</i><span>${esc(p.pendek || PENDEK[p.id] || p.label)}</span></a>`).join('')}
@@ -360,7 +360,7 @@ export function lembar(judul, html) {
 function lainnyaBisnis(pages) {
   const id = (location.hash.replace(/^#\/?/, '').split('?')[0]) || 'ringkasan';
   const roleLbl = { owner: 'Owner', admin: 'Admin', cs: 'CS' }[state.role] || state.role;
-  const item = (p) => `<a class="sheet-item ${p.id === id ? 'on' : ''}" href="#/${p.id}"><i>${icon(p.icon)}</i><span>${p.label}</span>${icon('chev')}</a>`;
+  const item = (p) => `<a class="ik-item ${p.id === id ? 'on' : ''}" href="#/${p.id}"><i>${icon(p.icon)}</i><span>${esc(PENDEK[p.id] || p.pendek || p.label)}</span></a>`;
   const lepas = pages.filter((p) => !p.grup);
   const html = `
     <div class="sheet-akun"><span class="avatar">${esc((state.nama || state.user?.email || '?').trim()[0].toUpperCase())}</span>
@@ -372,9 +372,9 @@ function lainnyaBisnis(pages) {
     <div class="sheet-lbl">Bisnis</div>
     <div class="sheet-biz">${state.tenants.map((t) => `<button data-biz="${t.id}" class="${t.id === state.tenant.id ? 'on' : ''}">${icon('store')}<span>${esc(t.nama)}</span>${t.id === state.tenant.id ? icon('check') : ''}</button>`).join('')}
       <button data-a="tambah" class="tambah">${icon('plus')}<span>Tambah bisnis</span></button></div>
-    ${lepas.length ? `<div class="sheet-grup">${lepas.map(item).join('')}</div>` : ''}
-    ${GRUP.map((g) => { const isi = pages.filter((p) => p.grup === g.id); return isi.length ? `<div class="sheet-lbl">${g.label}</div><div class="sheet-grup">${isi.map(item).join('')}</div>` : ''; }).join('')}
-    ${state.superadmin ? `<div class="sheet-grup"><a class="sheet-item sa" href="#/sa/ringkasan"><i>${icon('shield')}</i><span>Panel Super Admin</span>${icon('chev')}</a></div>` : ''}
+    <div class="sheet-lbl">Menu</div>
+    <div class="ik-grid">${lepas.map(item).join('')}${GRUP.map((g) => pages.filter((p) => p.grup === g.id).map(item).join('')).join('')}
+      ${state.superadmin ? `<a class="ik-item sa" href="#/sa/ringkasan"><i>${icon('shield')}</i><span>Super Admin</span></a>` : ''}</div>
     <button class="btn out-red block mt" data-a="keluar">${icon('out')}Keluar</button>
     <p class="sheet-ver">Aventra Leads v${APP_VERSION}${DEMO ? ' · DEMO' : ''}</p>`;
   const sh = lembar('Menu lainnya', html);
@@ -387,11 +387,11 @@ function lainnyaBisnis(pages) {
 }
 function lainnyaSA() {
   const id = location.hash.replace(/^#\/sa\/?/, '').split('?')[0] || 'ringkasan';
-  const item = (m) => `<a class="sheet-item ${m.id === id ? 'on' : ''}" href="#/sa/${m.id}"><i>${icon(m.icon)}</i><span>${m.label}</span>${icon('chev')}</a>`;
+  const item = (m) => `<a class="ik-item ${m.id === id ? 'on' : ''}" href="#/sa/${m.id}"><i>${icon(m.icon)}</i><span>${esc(m.pendek || m.label)}</span></a>`;
   const sh = lembar('Menu lainnya', `
     <div class="sheet-akun"><span class="avatar">${esc((state.user?.email || '?')[0].toUpperCase())}</span><div class="grow"><b>Super Admin</b><small>${esc(state.user?.email || '')}</small></div></div>
-    <div class="sheet-grup">${SA_MENU.map(item).join('')}</div>
-    ${state.tenants?.length ? `<div class="sheet-grup"><a class="sheet-item" href="#/ringkasan"><i>${icon('store')}</i><span>Buka aplikasi bisnis</span>${icon('chev')}</a></div>` : ''}
+    <div class="ik-grid">${SA_MENU.map(item).join('')}
+      ${state.tenants?.length ? `<a class="ik-item" href="#/ringkasan"><i>${icon('store')}</i><span>Aplikasi bisnis</span></a>` : ''}</div>
     <button class="btn out-red block mt" data-a="keluar">${icon('out')}Keluar</button>
     <p class="sheet-ver">Aventra Leads v${APP_VERSION}${DEMO ? ' · DEMO' : ''}</p>`);
   sh.el.querySelector('[data-a=keluar]').onclick = async () => { sh.tutup(); await api.signOut(); location.hash = ''; boot(); };

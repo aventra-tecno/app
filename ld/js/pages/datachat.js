@@ -24,12 +24,12 @@ export async function render(el, ctx) {
 
   el.innerHTML = `<div class="dc-head">
       <div>
-        <div class="dc-title"><b>Laporan Matriks:</b>
+        <div class="dc-title"><b class="dc-judul">Laporan Matriks:</b>
           <select id="dcWa" class="dc-chip"><option value="">Semua cabang</option>${state.wa.map((w) => `<option value="${w.id}" ${fWa === w.id ? 'selected' : ''}>${esc(w.label)}</option>`).join('')}</select>
           <span class="dc-month"><button class="btn sm" id="dcPrev" aria-label="Bulan sebelumnya">‹</button><b>${BLN[m - 1]} ${y}</b><button class="btn sm" id="dcNext" aria-label="Bulan berikutnya">›</button></span>
-          <span class="muted small">(${hariCount} hari)</span></div>
+          <span class="muted small dc-hari">(${hariCount} hari)</span></div>
         <div class="dc-sub">
-          <div class="seg sm" id="dcMode"><button data-m="masuk" class="${mode === 'masuk' ? 'on' : ''}">Closing per tanggal chat masuk</button><button data-m="closing" class="${mode === 'closing' ? 'on' : ''}">per tanggal format order</button></div>
+          <div class="seg sm" id="dcMode"><button data-m="masuk" class="${mode === 'masuk' ? 'on' : ''}">Per tanggal chat masuk</button><button data-m="closing" class="${mode === 'closing' ? 'on' : ''}">Per tanggal format order</button></div>
           <button class="btn sm" id="dcCsv">${icon('download')}Unduh CSV</button>
           <a class="small" href="#/pengaturan" id="dcAtur">Atur cara menghitung →</a>
         </div>
