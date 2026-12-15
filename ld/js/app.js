@@ -62,8 +62,8 @@ if ('serviceWorker' in navigator) {
   const tawarkan = (w) => {
     if (document.getElementById('verBaru')) return;
     const d = document.createElement('div'); d.id = 'verBaru'; d.className = 'ver-baru';
-    d.innerHTML = `${icon('sync')}<span>Versi baru Aventra Leads siap</span><button class="btn sm primary">Muat ulang</button>`;
-    d.querySelector('button').onclick = () => { d.querySelector('button').disabled = true; w.postMessage({ type: 'PASANG_VERSI_BARU' }); setTimeout(() => location.reload(), 3000); };
+    d.innerHTML = `<i class="vb-ic">${icon('sync')}</i><div class="vb-teks"><b>Versi baru siap</b><small>Ketuk untuk memperbarui aplikasi</small></div><button class="btn sm primary">Muat ulang</button>`;
+    d.querySelector('button').onclick = () => { d.querySelector('button').disabled = true; d.querySelector('button').textContent = 'Memuat…'; w.postMessage({ type: 'PASANG_VERSI_BARU' }); setTimeout(() => location.reload(), 3000); };
     document.body.append(d);
   };
   navigator.serviceWorker.ready.then((reg) => {

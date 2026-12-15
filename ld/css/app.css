@@ -1395,3 +1395,17 @@ html.mode-sa, html.mode-sa body { background: #EEF1F6; }
   .shell.sa .botnav > a:nth-child(3).on i { background: linear-gradient(145deg, #FFD66B, #E0A21A); color: #13233F; box-shadow: 0 10px 22px rgba(0, 0, 0, .4), 0 0 0 5px #172B4D; }
   .shell.sa .botnav > a:nth-child(3) span { color: #F6C548; }
 }
+
+/* v1.50.4 · pemberitahuan versi baru: kartu melebar di HP */
+.ver-baru { min-width: 340px; padding: 10px 10px 10px 12px !important; border-radius: 16px !important; }
+.ver-baru .vb-ic { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: rgba(37, 211, 102, .18); color: #25D366; flex: none; font-style: normal; }
+.ver-baru .vb-ic .ic { width: 18px; height: 18px; animation: vbPutar 2.4s linear infinite; }
+.ver-baru .vb-teks { flex: 1; min-width: 0; display: grid; gap: 1px; line-height: 1.25; }
+.ver-baru .vb-teks b { font-size: 14px; } .ver-baru .vb-teks small { font-size: 12px; opacity: .75; }
+.ver-baru .btn { flex: none; height: 38px; padding: 0 16px; border-radius: 11px; font-weight: 800; }
+@keyframes vbPutar { to { transform: rotate(360deg); } }
+@keyframes vbMasuk { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@media (max-width: 760px) {
+  .ver-baru { left: 12px !important; right: 12px !important; transform: none !important; min-width: 0; width: auto !important;
+    bottom: calc(100px + env(safe-area-inset-bottom)) !important; animation: vbMasuk .3s ease-out; box-shadow: 0 12px 30px rgba(5, 30, 25, .35) !important; }
+}
