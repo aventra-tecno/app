@@ -32,6 +32,20 @@ const waktuPendek = (iso) => {
 };
 // golongan chat (dari aturan Data Chat): organik / iklan / lama + alasannya
 const ALASAN_JENIS = { 'pernah closing': 'pernah closing', 'pernah closing (Leads)': 'pernah lunas di Leads', ctwa: 'dari iklan CTWA', 'kode promo': 'kode promo landing page', 'teks iklan': 'teks iklan', 'pernah chat': 'pernah chat sebelumnya', 'ada di Leads': 'ada di Leads', 'nama kontak bertanggal': 'nama kontak bertanggal' };
+// v1.43.2: chat dari nomor / nama kontak yang diabaikan (Pengaturan › Pantau & Closing) diberi label
+let CFG_ABAIKAN = {};
+const rapiNo = (x) => { const d = String(x || '').replace(/\D/g, ''); return d.startsWith('0') ? '62' + d.slice(1) : d.startsWith('8') ? '62' + d : d; };
+function sebabAbaikan(c) {
+  const no = rapiNo(c.phone);
+  if (no) for (const x of CFG_ABAIKAN.abaikan_nomor || []) {
+    const [n, ...lbl] = String(x).split('|');
+    if (rapiNo(n).length >= 8 && rapiNo(n) === no) return lbl.join('|').trim() || 'nomor diabaikan';
+  }
+  const nm = String(c.nama || '').toLowerCase();
+  if (nm) for (const k of CFG_ABAIKAN.abaikan_nama_kata || []) if (k && nm.includes(String(k).toLowerCase().trim())) return k.trim();
+  return null;
+}
+const labelAbaikan = (c) => { const a = sebabAbaikan(c); return a ? `<span class="tg tg-abaikan" title="Tidak dihitung di Data Chat & closing">${icon('eye')}Diabaikan · ${esc(a)}</span>` : ''; };
 function labelJenis(c, besar = false) {
   if (!c.jenis) return '';
   const nm = { organik: 'Organik', iklan: 'Iklan', lama: 'Cust lama' }[c.jenis];
@@ -108,6 +122,7 @@ function isiPesan(m, kode) {
 }
 
 export async function render(el, ctx) {
+  CFG_ABAIKAN = ctx.state.tenant?.closing_cfg || {};
   const { state } = ctx;
   const tid = state.tenant.id;
   clearInterval(timer);
@@ -150,7 +165,7 @@ export async function render(el, ctx) {
         <span class="ib-mid">
           <span class="ib-top"><b>${esc(c.lead?.nama || c.nama || hp(c.phone) || 'Tanpa nama')}</b><small>${waktuPendek(c.last_at)}</small></span>
           <span class="ib-last">${c.last_from_me ? '<i class="ib-me">Anda:</i> ' : ''}${c.last_tipe && c.last_tipe !== 'teks' ? `${icon((JENIS[c.last_tipe] || JENIS.lainnya)[0])}${(JENIS[c.last_tipe] || JENIS.lainnya)[1]}` : esc(c.last_text || '')}</span>
-          <span class="ib-tags">${c.kj?.[0]?.closing_at && !(mode === 'leads' && c.lead?.paid_at) ? `<span class="tg tg-close">${icon('check')}Closing ${waktuPendek(c.kj[0].closing_at)}${c.kj[0].orderan > 1 ? ` · ${c.kj[0].orderan} order` : ''}</span>` : ''}${menunggu(c)}${state.wa.length > 1 && !fWa && waLbl[c.wa_number_id] ? `<span class="tg cab">${esc(waLbl[c.wa_number_id])}</span>` : ''}${mode === 'pantau' ? labelJenis(c) + (c.lead?.paid_at && !c.kj?.[0]?.closing_at ? tanda(c) : '') : tanda(c) + labelIklan(c)}</span>
+          <span class="ib-tags">${c.kj?.[0]?.closing_at && !(mode === 'leads' && c.lead?.paid_at) ? `<span class="tg tg-close">${icon('check')}Closing ${waktuPendek(c.kj[0].closing_at)}${c.kj[0].orderan > 1 ? ` · ${c.kj[0].orderan} order` : ''}</span>` : ''}${menunggu(c)}${state.wa.length > 1 && !fWa && waLbl[c.wa_number_id] ? `<span class="tg cab">${esc(waLbl[c.wa_number_id])}</span>` : ''}${labelAbaikan(c)}${mode === 'pantau' ? labelJenis(c) + (c.lead?.paid_at && !c.kj?.[0]?.closing_at ? tanda(c) : '') : tanda(c) + labelIklan(c)}</span>
         </span>
       </button>`).join('')
       + (chats.length && !habis ? '<button class="btn sm ib-more" id="ibMore">Muat 20 chat lagi</button>' : '')
@@ -182,12 +197,12 @@ export async function render(el, ctx) {
   // v1.38.0: label & alasan dilipat jadi satu tombol di tengah atas chat
   let infoBuka = false;
   const infoHtml = (l) => {
-    const tags = mode === 'pantau' ? labelJenis(chat, true) + labelIklan(chat, true) : tanda(chat, true) + labelIklan(chat, true);
+    const tags = labelAbaikan(chat) + (mode === 'pantau' ? labelJenis(chat, true) + labelIklan(chat, true) : tanda(chat, true) + labelIklan(chat, true));
     const why = mode === 'pantau' || alasan?.kj?.[0]?.closing_at ? alasanHtml() : '';
     if (!tags && !why) return '';
     const k = alasan?.kj?.[0];
     const jn = k?.jenis || chat.jenis;
-    const ringkas = [jn ? NAMA_JENIS[jn] : chat.kode || chat.ad_name ? 'Dari iklan' : l ? 'Lead' : 'Info chat',
+    const ringkas = sebabAbaikan(chat) ? `Diabaikan · ${sebabAbaikan(chat)}` : [jn ? NAMA_JENIS[jn] : chat.kode || chat.ad_name ? 'Dari iklan' : l ? 'Lead' : 'Info chat',
       k?.closing_at || l?.paid_at ? 'Closing' : null].filter(Boolean).join(' · ');
     return `<div class="ib-info-wrap"><button type="button" class="ib-info-btn ${k?.closing_at || l?.paid_at ? 'close' : jn ? 'jn-' + jn : ''}" id="ibInfo" aria-expanded="${infoBuka}">
         <span>${esc(ringkas)}</span><i class="ib-panah ${infoBuka ? 'naik' : ''}">${icon('chev')}</i></button>

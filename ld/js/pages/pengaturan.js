@@ -680,7 +680,7 @@ async function pantauTab(el, { state }) {
               <small class="muted">Kurir, supplier, lamaran kerja, spam…</small>
               <label>Pesan pelanggan mengandung<textarea name="abaikan_kata" rows="3" placeholder="paket untuk&#10;kurir&#10;lowongan">${esc(cfg.abaikan_kata.join('\n'))}</textarea></label>
               <label>Nama kontak di HP CS mengandung<textarea name="abaikan_nama_kata" rows="2" placeholder="kurir&#10;supplier">${esc(cfg.abaikan_nama_kata.join('\n'))}</textarea></label>
-              <label>Nomor HP (satu per baris)<textarea name="abaikan_nomor" rows="2" inputmode="tel" placeholder="0812 3456 7890&#10;6285712345678">${esc((cfg.abaikan_nomor || []).join('\n'))}</textarea></label>
+              <label>Nomor HP (satu per baris, boleh diberi nama)<textarea name="abaikan_nomor" rows="3" placeholder="0812 3456 7890 = Kurir JNE&#10;6285712345678 = Supplier kain">${esc((cfg.abaikan_nomor || []).map((x) => { const [n, ...l] = String(x).split('|'); return l.length ? `${n} = ${l.join('|')}` : n; }).join('\n'))}</textarea></label>
             </div>
             <div class="kw-card">
               <h4><i class="kw-dot" style="background:#7C5CE0"></i>Cust lama</h4>
@@ -755,7 +755,13 @@ async function pantauTab(el, { state }) {
       const baru = { semua: f.semua.checked, teks: baris(f.teks.value), nama_tanggal: f.nama_tanggal.checked, order: baris(f.order.value), order_mode: f.order_mode.value,
         jeda_hari: Math.min(60, Math.max(1, Number(f.jeda_hari.value) || 3)), lama_leads: f.lama_leads.checked, lama_nama_tanggal: f.lama_nama_tanggal.checked, iklan_teks: f.iklan_teks.checked,
         lama_kata: baris(f.lama_kata.value), lama_nama_kata: baris(f.lama_nama_kata.value), abaikan_kata: baris(f.abaikan_kata.value), abaikan_nama_kata: baris(f.abaikan_nama_kata.value),
-        abaikan_nomor: baris(f.abaikan_nomor.value).map((x) => x.replace(/\D/g, '').replace(/^0/, '62').replace(/^8/, '628')).filter((x) => x.length >= 8),
+        abaikan_nomor: baris(f.abaikan_nomor.value).map((x) => {
+          const m = x.match(/^\s*([+\d][\d\s().-]*\d)\s*(?:[=|:]\s*|-\s+|\s+)?(.*)$/);
+          if (!m) return null;
+          const n = m[1].replace(/\D/g, '').replace(/^0/, '62').replace(/^8/, '628');
+          const lbl = m[2].replace(/\|/g, '/').trim();
+          return n.length >= 8 ? (lbl ? `${n}|${lbl}` : n) : null;
+        }).filter(Boolean),
         balas_auto: baris(f.balas_auto.value), balas_auto_detik: Math.min(120, Math.max(0, Number(f.balas_auto_detik.value) || 0)),
         iklan_lanjut_hari: Math.min(120, Math.max(1, Number(f.iklan_lanjut_hari.value) || 30)) };
       baru.hitung_teks = f.pakai_teks.checked;   // teks iklan dipakai untuk "mulai dihitung" hanya bila dicentang
