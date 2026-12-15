@@ -700,6 +700,8 @@ async function pantauTab(el, { state }) {
               <h4><i class="kw-dot" style="background:#16A34A"></i>Closing (format order dari CS)</h4>
               <small class="muted">Dihitung closing & 1 orderan setiap CS mengirim pesan ini.</small>
               <label>Pesan CS mengandung<textarea name="order" rows="3" placeholder="FORMAT ORDER&#10;Nama&#10;Alamat">${esc(cfg.order.join('\n'))}</textarea></label>
+              <label>Penanda nomor order (satu per baris)<textarea name="order_ref" rows="2" placeholder="No. Order">${esc((cfg.order_ref || ['No. Order', 'No Order', 'Nomor Order', 'Order ID', 'No. Invoice', 'Invoice']).join('\n'))}</textarea></label>
+              <small class="muted">Format order dengan nomor order yang sama (kirim ulang, reschedule, ubah layanan) tetap dihitung 1 orderan.</small>
               <label>Cocok jika<select name="order_mode"><option value="semua" ${cfg.order_mode === 'semua' ? 'selected' : ''}>Semua kata ada di pesan</option><option value="salah_satu" ${cfg.order_mode === 'salah_satu' ? 'selected' : ''}>Salah satu kata ada</option></select></label>
             </div>
           </div>
@@ -752,7 +754,7 @@ async function pantauTab(el, { state }) {
     $('#cl', el).onsubmit = async (e) => {
       e.preventDefault();
       const f = e.target;
-      const baru = { semua: f.semua.checked, teks: baris(f.teks.value), nama_tanggal: f.nama_tanggal.checked, order: baris(f.order.value), order_mode: f.order_mode.value,
+      const baru = { semua: f.semua.checked, teks: baris(f.teks.value), nama_tanggal: f.nama_tanggal.checked, order: baris(f.order.value), order_ref: baris(f.order_ref.value), order_mode: f.order_mode.value,
         jeda_hari: Math.min(60, Math.max(1, Number(f.jeda_hari.value) || 3)), lama_leads: f.lama_leads.checked, lama_nama_tanggal: f.lama_nama_tanggal.checked, iklan_teks: f.iklan_teks.checked,
         lama_kata: baris(f.lama_kata.value), lama_nama_kata: baris(f.lama_nama_kata.value), abaikan_kata: baris(f.abaikan_kata.value), abaikan_nama_kata: baris(f.abaikan_nama_kata.value),
         abaikan_nomor: baris(f.abaikan_nomor.value).map((x) => {

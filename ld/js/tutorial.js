@@ -71,7 +71,7 @@ export const TUTORIAL = {
     { sel: '@Abaikan (tidak dihitung)', teks: 'Isi kata, nama kontak, atau <b>nomor HP</b> yang <b>bukan pelanggan</b> (kurir, supplier, karyawan, lamaran) supaya tidak ikut dihitung.' },
     { sel: '@Cust lama', teks: '<b>Cust lama</b> = pernah <b>closing</b> sebelumnya (otomatis), atau nama kontak / kata tertentu (mis. nama bertanggal, "order lagi"). Sekadar pernah chat tidak dihitung cust lama.' },
     { sel: '@Cust baru iklan', teks: 'Isi <b>teks iklan</b>, yaitu kalimat pesan otomatis dari tombol / template iklan (mis. "saya mau cuci sofa"). Chat berisi kalimat ini dihitung customer iklan.' },
-    { sel: '@Closing (format order', teks: 'Isi kata dari <b>pesan format order</b> yang dikirim CS saat closing (mis. "No. Order :", "Berikut Rinciannya"). Pilih <b>Semua kata</b> atau <b>Salah satu</b>. Tanda *tebal* diabaikan.' },
+    { sel: '@Closing (format order', teks: 'Isi kata dari <b>pesan format order</b> yang dikirim CS saat closing (mis. "No. Order :", "Berikut Rinciannya"). Isi juga <b>penanda nomor order</b> (mis. "No. Order"): format yang dikirim ulang dengan nomor order sama tetap 1 orderan. Tanda *tebal* diabaikan.' },
     { sel: '#bag-pantau [name=iklan_lanjut_hari]', teks: 'Chat iklan yang <b>belum closing</b> lalu chat lagi tetap dihitung <b>iklan</b> selama jumlah hari ini, supaya CPA iklan tidak tercampur organik.' },
     { sel: '#bag-pantau [name=balas_auto]', teks: 'Isi kalimat <b>salam otomatis / balas cepat</b> WhatsApp Business, atau isi detik (mis. 5). Balasan otomatis tidak dihitung di kecepatan balas CS.' },
     { sel: '#bag-pantau #kwPesan', teks: 'Coba aturan dengan contoh pesan & nama kontak sebelum disimpan.' },

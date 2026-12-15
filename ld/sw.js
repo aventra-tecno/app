@@ -1,7 +1,7 @@
 // Aventra Leads · service worker
 // v1.43.0: cache-first (aplikasi langsung terbuka dari HP), versi baru dipasang di latar
 // lalu aplikasi menawarkan "Muat ulang". Library dari esm.sh ikut disimpan.
-const VERSION = 'ld-1.44.0';
+const VERSION = 'ld-1.44.1';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'js/app.js', 'js/api.js', 'js/ui.js', 'js/config.js',
   'js/pages/ringkasan.js', 'js/pages/funnel.js', 'js/pages/leads.js', 'js/pages/klik.js', 'js/pages/log.js', 'js/pages/pengaturan.js', 'js/pages/tim.js', 'js/pages/kinerja.js', 'js/pages/inbox.js', 'js/pages/pantau.js', 'js/pages/datachat.js', 'js/pages/superadmin.js', 'js/lonceng.js', 'js/pixel.js', 'js/login.js', 'js/masukan.js', 'js/pwa.js', 'js/tutorial.js',
   'img/icon-192.png', 'img/icon-512.png', 'img/logo-full-light.png', 'img/logo-full.png', 'img/favicon.ico'];
