@@ -317,6 +317,7 @@ const D = (() => {
   const tid = 'demo-tenant';
   const now = Date.now();
   const tenant = { id: tid, nama: 'Mahyra Relaksia (contoh)', prefix: 'MR', teks_promo: 'bonus 15 menit',
+    profil: { bidang: 'jasa_rumah', cara: 'booking', petugas: 'terapis', layanan: 'pijat panggilan' },
     plan: 'pro', tingkat: 'growth', plan_until: new Date(now + 11 * 864e5).toISOString(), trial_mulai: new Date(now - 3 * 864e5).toISOString(), notif_cfg: { pantau: true, putus: true, lambat_menit: 15 }, rekening_resmi: ['7350441111'], closing_cfg: { semua: false, teks: ['saya mau pijat', 'kode promo'], nama_tanggal: true, order: ['FORMAT ORDER', 'Alamat'], order_mode: 'semua' },
     public_key: 'pk_demo1234567890abcdef', pixel_id: '123456789012345', test_event_code: 'TEST40462', pixel_browser: true, vc_name: 'Pijat Panggilan Surabaya', created_at: new Date(now - 30 * 864e5).toISOString() };
   const wa = [

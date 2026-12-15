@@ -14,7 +14,7 @@ export const TAHAP = {
 };
 export const ALASAN = {
   1: 'Tidak membalas', 2: 'Merasa mahal', 3: 'Di luar area', 4: 'Jadwal penuh',
-  5: 'Di luar menu', 6: 'Nanti dulu', 7: 'Minta terapis tertentu', 8: 'Lainnya',
+  5: 'Tidak tersedia', 6: 'Nanti dulu', 7: 'Permintaan khusus', 8: 'Lainnya',
 };
 
 export const icon = (name) => {

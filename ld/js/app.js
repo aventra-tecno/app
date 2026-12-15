@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { pasangLonceng } from './lonceng.js';
 import { bukaMasukan } from './masukan.js';
 import { tombolInstall, pasangInstall } from './pwa.js';
+import { terapkanBidang, bukaKuisBidang } from './bidang.js';
 import { showLogin as loginPage, stopLogin } from './login.js';
 import { APP_VERSION, DEMO } from './config.js';
 import { esc, icon, toast, modal, isPro, $, $$, RANGE_LABEL, customLabel, range, ymdLocal, metaDates, tzBeda } from './ui.js';
@@ -105,6 +106,7 @@ async function boot() {
     else await loadTenantData();
     renderShell();
     route();
+    tanyaBidang();
   } catch (e) {
     root.innerHTML = `<div class="center-screen"><div class="auth-card"><h2>Gagal memuat</h2><p class="muted">${esc(e.message)}</p>
       <button class="btn primary" onclick="location.reload()">Coba lagi</button></div></div>`;
@@ -121,9 +123,18 @@ function terapkanTenant(r, wa, fitur) {
   const me = { role: r?.role ?? 'cs', nama: r?.nama ?? null, jabatan: r?.jabatan ?? null, menus: r?.menus ?? null, wa_ids: r?.wa_ids ?? null };
   wa = wa || [];
   state.fitur = fitur;
+  terapkanBidang(state.tenant.profil);   // istilah, alasan & saran mengikuti lini bisnis
   // CS yang dibatasi cabangnya hanya melihat nomor WA cabangnya
   const batas = me.role === 'cs' && Array.isArray(me.wa_ids) ? me.wa_ids : null;
   Object.assign(state, { role: me.role, nama: me.nama, jabatan: me.jabatan, menus: me.menus, waIds: batas, wa: batas ? wa.filter((w) => batas.includes(w.id)) : wa });
+}
+
+// kuis lini bisnis: muncul sekali setelah berlangganan bila belum diisi (owner/admin)
+function tanyaBidang() {
+  const t = state.tenant;
+  if (!t || t.profil?.bidang || terkunci() || !['owner', 'admin'].includes(state.role) || DEMO) return;
+  try { const n = Number(localStorage.getItem('ld_kuis_nanti_' + t.id) || 0); if (Date.now() - n < 24 * 3600e3) return; } catch { /* abaikan */ }
+  setTimeout(() => bukaKuisBidang(t, async (profil) => { await api.updateTenant(t.id, { profil }); t.profil = profil; }).then((p) => { if (p) route(); }), 600);
 }
 
 // ------------------------------------------------------------------ LOGIN (lihat login.js)
@@ -134,8 +145,8 @@ function showOnboarding() {
   root.innerHTML = `<div class="center-screen hero-bg">
     <form class="auth-card" id="f">
       <div class="brand-row">${logo(LOGO_COLOR, 'auth-logo')}<div><b>Daftarkan bisnis</b><small>Satu akun bisa punya beberapa bisnis</small></div></div>
-      <label>Nama bisnis<input name="nama" required placeholder="Mahyra Relaksia"></label>
-      <label>Awalan kode promo (2–4 huruf)<input name="prefix" required pattern="[A-Za-z]{2,4}" maxlength="4" placeholder="MR"></label>
+      <label>Nama bisnis<input name="nama" required placeholder="mis. Kilau Clean"></label>
+      <label>Awalan kode promo (2–4 huruf)<input name="prefix" required pattern="[A-Za-z]{2,4}" maxlength="4" placeholder="mis. KC"></label>
       <button class="btn primary block">Simpan</button>
     </form></div>`;
   const f = $('#f');

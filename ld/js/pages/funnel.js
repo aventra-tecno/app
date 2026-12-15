@@ -1,6 +1,7 @@
 // Aventra Leads · Funnel & Target (v1.3.0)
 // Rumus inti:  CPA = CPM ÷ (1000 × CTR × OCLP × Contact × Chat × Purchase)   (iklan ke website)
 //              CPA = CPM ÷ (1000 × CTR × Chat × Purchase)                    (iklan CTWA)
+import { KATA } from '../bidang.js';
 import { api } from '../api.js';
 import { esc, rp, num, range, metaDates, tzBeda, toast, icon, klikUnik, $ } from '../ui.js';
 
@@ -12,7 +13,7 @@ export const DEF = {
 };
 const BIZ = [
   ['harga', 'Harga rata-rata order', 'Rp', 'Pakai rata-rata nilai closing, bukan harga termurah.'],
-  ['margin', 'Margin kotor sebelum iklan', '%', 'Sisa setelah bagi hasil terapis/teknisi, bahan, transport.'],
+  ['margin', 'Margin kotor sebelum iklan', '%', 'Sisa setelah bagi hasil petugas, bahan, transport.'],
   ['porsi', 'Porsi laba untuk iklan', '%', '50–70%: sisanya laba bersih. 100% = impas.'],
   ['budget', 'Budget iklan per hari', 'Rp', 'Untuk perkiraan closing & laba per hari.'],
   ['cpm', 'Perkiraan CPM', 'Rp', 'Biaya per 1.000 tayangan. Jasa lokal Indonesia umumnya Rp15–35 rb.'],
@@ -23,7 +24,7 @@ const STEPS = {
     ['oclp', 'OCLP', 'landing page view ÷ klik link', '60–80%. Di bawah 50% = halaman lambat atau klik nyasar (Audience Network).'],
     ['contact', 'Contact', 'klik tombol WA ÷ landing page view', '15–30%. Halaman 1 tujuan dengan harga jelas bisa 25%+.'],
     ['chat', 'Chat masuk', 'chat tercatat ÷ klik WA', '70–90%. Sisanya batal kirim di WhatsApp.'],
-    ['purchase', 'Purchase', 'closing ÷ chat', 'Pijat 20–35%, mesin cuci 15–25%. Tergantung CS.'],
+    ['purchase', 'Purchase', 'closing ÷ chat', 'Umumnya 10–30%. Tergantung CS.'],
   ],
   ctwa: [
     ['wctr', 'CTR link', 'klik ÷ impresi', '1–2,5%. CTWA biasanya sedikit lebih tinggi dari iklan web.'],
@@ -55,6 +56,7 @@ const fmt = (v, u) => (u === 'Rp' ? (Number(v) ? Number(v).toLocaleString('id-ID
 let sel = { c: '', a: '', d: '' };
 
 export async function render(el, ctx) {
+  { const p = STEPS.web.find((x) => x[0] === 'purchase'); if (p && KATA.benchmark) p[3] = KATA.benchmark; }
   const { state } = ctx;
   const t = state.tenant;
   const old = t.target || {};
@@ -226,7 +228,7 @@ export async function render(el, ctx) {
       OCLP: 'OCLP rendah → halaman lambat di HP atau klik nyasar. Kompres gambar, cek placement Audience Network.',
       Contact: 'Contact rendah → isi halaman/penawaran kurang meyakinkan. Perjelas harga, testimoni, tombol WA di atas.',
       Chat: isCtwa ? 'Chat dimulai rendah → pesan sambutan/ice breaker kurang menarik.' : 'Chat rendah → pelanggan batal kirim di WA, atau CS belum mencatat semua chat di Aventra.',
-      Purchase: 'Purchase rendah → CS: kecepatan balas, script, follow up, dan ketersediaan jadwal.',
+      Purchase: 'Purchase rendah → CS: kecepatan balas, script, follow up, dan ketersediaan jadwal/stok.',
     };
     const fx = $('#fx', el);
     if (fx) {

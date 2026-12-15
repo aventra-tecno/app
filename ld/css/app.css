@@ -1193,3 +1193,17 @@ mark.pemicu { background: #FFE58A; color: inherit; border-radius: 3px; padding: 
 .ib-tel { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: #F3F6FF; border: 1px solid #DCE4FB; font-size: 13px; }
 .ib-tel > .ic { width: 16px; height: 16px; color: #1D4ED8; margin-top: 2px; flex: none; }
 .ib-tel small { display: block; color: var(--muted); margin-top: 3px; line-height: 1.5; }
+
+/* v1.45.0 · lini bisnis */
+.kuis-bd .field-lbl { font-weight: 600; font-size: 13px; margin-top: 6px; }
+.kb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.kb-opsi { display: flex; gap: 8px; align-items: flex-start; border: 1px solid var(--line, #e3e6ec); border-radius: 10px; padding: 9px 10px; cursor: pointer; font-weight: 400; }
+.kb-opsi:has(input:checked) { border-color: var(--pri, #16a34a); background: color-mix(in srgb, var(--pri, #16a34a) 8%, transparent); }
+.kb-opsi input { margin-top: 3px; width: auto; }
+.kb-opsi span { display: flex; flex-direction: column; gap: 2px; }
+.kb-opsi small { color: var(--muted, #6b7280); font-size: 12px; line-height: 1.35; }
+.bd-card .bd-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.bd-card .bd-top > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.saran-list { margin: 4px 0 0; padding-left: 18px; color: var(--muted, #6b7280); font-size: 13px; }
+.saran-list li { margin: 2px 0; }
+.saran-list .saran-al { color: inherit; }

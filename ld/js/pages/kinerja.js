@@ -1,6 +1,7 @@
 // Aventra Leads · Kinerja CS (v1.12.0)
 import { api } from '../api.js';
 import { esc, rp, num, range, TAHAP, ALASAN, isPro, $ } from '../ui.js';
+import { KATA } from '../bidang.js';
 import { api as _api } from '../api.js';
 
 let mode = localStorage.getItem('ld_kinerja_mode') || 'cs';
@@ -95,7 +96,10 @@ export async function render(el, { state }) {
       <h3>Saran latihan</h3>
       <div class="saran">${rows.filter((x) => x.chat >= 3 && x.gagal).map((x) => {
         const [s, n] = x.stuck;
-        return `<div class="saran-row"><span class="tag t${s}">${s}</span><div><b>${esc(label(x.k).n)}</b>: ${pct(n, x.chat)} chat berhenti di tahap <b>${TAHAP[s]}</b>.<br><span class="muted">${SARAN[s]}</span></div></div>`;
+        const tips = KATA.saran?.[s]?.length ? KATA.saran[s] : [SARAN[s]];
+        const alK = x.topAl?.[0]?.[0];
+        return `<div class="saran-row"><span class="tag t${s}">${s}</span><div><b>${esc(label(x.k).n)}</b>: ${pct(n, x.chat)} chat berhenti di tahap <b>${esc(TAHAP[s])}</b>.
+          <ul class="saran-list">${tips.map((t) => `<li>${esc(t)}</li>`).join('')}${alK && KATA.saranAlasan?.[alK] ? `<li class="saran-al"><b>${esc(ALASAN[alK])}:</b> ${esc(KATA.saranAlasan[alK].split(': ').slice(1).join(': ') || KATA.saranAlasan[alK])}</li>` : ''}</ul></div></div>`;
       }).join('') || '<p class="muted">Belum cukup data (minimal 3 chat per orang).</p>'}</div>
     </div>
     <div class="card">

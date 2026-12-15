@@ -5,6 +5,7 @@ import { esc, num, waktu, jam, modal, toast, icon, copyText, metaDates, isPro, k
 import { loadTenantData, terkunci } from '../app.js';
 import { lacak, cookieMeta } from '../pixel.js';
 import { tombolBantuan, bukaTutorial, bukaVideo } from '../tutorial.js';
+import { KATA, bukaKuisBidang, ringkasBidang } from '../bidang.js';
 
 let tab = 'bisnis';
 // v1.36.0: tab diringkas jadi 6, isi tab lama jadi bagian di dalamnya
@@ -80,7 +81,12 @@ function bisnis(el, { state }) {
     </div>
     <p class="muted small">Contoh kode: <code>${esc(t.prefix)}-8X4YSH</code>. Jadikan kode sebagai <b>kode promo</b> supaya pelanggan tidak menghapusnya dari pesan.</p>
     <button class="btn primary">Simpan</button>
-  </form>`;
+  </form>
+  <div class="card narrow mt bd-card"><div class="bd-top"><div><small class="muted">Lini bisnis</small><b>${esc(ringkasBidang(t.profil))}</b></div>
+    <button class="btn sm" id="bdUbah">${icon('edit')}${t.profil?.bidang ? 'Ubah' : 'Isi sekarang'}</button></div>
+    <p class="muted small">Menyesuaikan istilah tahap & alasan di Leads, saran pelatihan di Kinerja CS, dan contoh-contoh di Pengaturan.</p></div>`;
+  $('#bdUbah', el).onclick = () => bukaKuisBidang(t, async (profil) => { await api.updateTenant(t.id, { profil }); t.profil = profil; }, { bisaNanti: false })
+    .then((p) => { if (p) bisnis(el, { state }); });
   const f = $('#f', el);
   f.onsubmit = async (e) => {
     e.preventDefault();
@@ -117,7 +123,7 @@ async function pixel(el, { state }) {
       </div>
       <p class="muted small">Event pilihan dikirim dari browser pengunjung, tidak perlu disetel lagi di Events Manager. Event dengan <b>"Saat klik tombol khusus"</b> perlu atribut di tombolnya, lihat tab <b>Landing Page</b>. Perubahan terasa di landing page paling lambat 5 menit.</p>
     </div>
-    <label>Nama konten (content_name) untuk event Pixel<input name="vc_name" value="${esc(t.vc_name || '')}" placeholder="Pijat Panggilan Surabaya"></label>
+    <label>Nama konten (content_name) untuk event Pixel<input name="vc_name" value="${esc(t.vc_name || '')}" placeholder="mis. ${esc(KATA.layanan || 'Layanan')} ${esc(state.wa[0]?.label || '')}"></label>
     <label>Test event code (opsional)<input name="test_event_code" value="${esc(t.test_event_code || '')}" placeholder="TEST12345"></label>
     <p class="muted small">Isi hanya saat uji coba, lalu kosongkan lagi. Selama terisi, event hanya muncul di tab <b>Test events</b> Events Manager dan tidak dipakai untuk optimasi iklan.</p>
     <div class="btn-row"><button class="btn primary">Simpan</button>${ts ? '<button type="button" class="btn danger-ghost" id="hapus">Hapus token</button>' : ''}</div>
@@ -407,7 +413,7 @@ async function apiTab(el, { state }) {
   </div>`;
   bindCopy(el);
   $('#new', el).onclick = async () => {
-    const nama = prompt('Nama kunci (mis. ERP Mahyra)', 'ERP'); if (nama === null) return;
+    const nama = prompt('Nama kunci (mis. ERP kantor)', 'ERP'); if (nama === null) return;
     try {
       const key = await api.createKey(state.tenant.id, nama);
       const m = modal('Kunci API baru', `<p>Simpan sekarang. Kunci ini <b>tidak akan ditampilkan lagi</b>.</p>${codeBox(key)}`);
@@ -693,7 +699,7 @@ async function pantauTab(el, { state }) {
             <div class="kw-card">
               <h4><i class="kw-dot" style="background:#2563EB"></i>Cust baru iklan</h4>
               <small class="muted">Otomatis: chat dari iklan CTWA atau membawa kode promo landing page. Chat organik yang kemudian membawa tanda iklan ikut jadi iklan.</small>
-              <label>Pesan pertama mengandung (teks iklan)<textarea name="teks" rows="3" placeholder="Halo, saya mau tanya promo&#10;Saya mau pesan cuci AC">${esc(cfg.teks.join('\n'))}</textarea></label>
+              <label>Pesan pertama mengandung (teks iklan)<textarea name="teks" rows="3" placeholder="${esc(KATA.teksIklan || 'Halo, saya mau tanya promo')}">${esc(cfg.teks.join('\n'))}</textarea></label>
               <label class="check"><input type="checkbox" name="iklan_teks" ${cfg.iklan_teks ? 'checked' : ''}><span>Pakai kata di atas untuk golongan <b>Iklan</b></span></label>
             </div>
             <div class="kw-card">
