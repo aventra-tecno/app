@@ -633,7 +633,7 @@ async function masukan(el) {
 }
 
 // ---------------------------------------------------------------- Video tutorial per bagian Pengaturan (v1.40.0)
-async function tutorial(el) {
+async function tutorial(el, { state } = {}) {
   const set = await api.appSetting();
   const v = { ...(set.tutorial_video || {}) };
   el.innerHTML = `<form class="card form" id="vf">
@@ -654,14 +654,21 @@ async function tutorial(el) {
     e.target.classList.toggle('err', !!e.target.value.trim() && !id);
   };
   $$('[data-lihat]', el).forEach((b) => (b.onclick = () => bukaVideo(f[b.dataset.lihat].value, TUTORIAL[b.dataset.lihat].judul)));
-  f.onsubmit = async (e) => {
-    e.preventDefault();
+  // v1.49.2: tersimpan otomatis begitu link ditempel (tidak perlu menekan Simpan)
+  const simpan = async (diam = false) => {
     const nilai = {};
     for (const k of Object.keys(TUTORIAL)) {
       const u = f[k].value.trim();
-      if (u && !ytId(u)) return toast(`Link ${TUTORIAL[k].judul} bukan link YouTube`, 'err');
+      if (u && !ytId(u)) { if (!diam) toast(`Link ${TUTORIAL[k].judul} bukan link YouTube`, 'err'); return false; }
       if (u) nilai[k] = u;
     }
-    try { await api.sa('sa_simpan_setting', { p_kunci: 'tutorial_video', p_nilai: nilai }); toast('Tersimpan'); } catch (err) { toast(/tidak dikenal/i.test(err.message) ? 'Jalankan update-1.37.sql dulu' : err.message, 'err'); }
+    try {
+      await api.sa('sa_simpan_setting', { p_kunci: 'tutorial_video', p_nilai: nilai });
+      if (state?.setting) state.setting.tutorial_video = nilai;
+      toast('Video tersimpan · tombol Video muncul di Pengaturan');
+      return true;
+    } catch (err) { toast(/tidak dikenal/i.test(err.message) ? 'Jalankan update-1.37.sql dulu' : err.message, 'err'); return false; }
   };
+  f.addEventListener('change', (e) => { if (e.target.name && (!e.target.value.trim() || ytId(e.target.value))) simpan(true); });
+  f.onsubmit = async (e) => { e.preventDefault(); await simpan(); };
 }
