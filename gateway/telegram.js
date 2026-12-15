@@ -254,10 +254,10 @@ export function mulaiTelegram({ db, token: tokenEnv, say }) {
         if (menit < 5 || !pro(t)) continue;
         const batas = new Date(Date.now() - menit * 60e3).toISOString();
         const { data: chats } = await db.from('wa_chats')
-          .select('id, nama, phone, wa_number_id, last_text, last_at, notif_lambat_at')
+          .select('*')   // v1.8.2: termasuk kolom selesai (bila update-1.46 sudah dijalankan)
           .eq('tenant_id', t.id).eq('last_from_me', false).lt('last_at', batas)
           .gte('last_at', new Date(Date.now() - 24 * 3600e3).toISOString()).order('last_at').limit(100);
-        const baru = (chats || []).filter((c) => !c.notif_lambat_at || new Date(c.notif_lambat_at) < new Date(c.last_at));
+        const baru = (chats || []).filter((c) => c.selesai !== true).filter((c) => !c.notif_lambat_at || new Date(c.notif_lambat_at) < new Date(c.last_at));
         if (!baru.length) continue;
         const baris = baru.slice(0, 10).map((c) =>
           `• ${h(c.nama || c.phone || 'tanpa nama')} · ${h(label.get(c.wa_number_id) || '-')} · sejak ${jam(c.last_at)}\n  “${h(potong(c.last_text, 80))}”`);

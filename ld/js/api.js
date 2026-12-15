@@ -72,7 +72,7 @@ const real = {
     if (filter === 'ctwa') r = r.not('ad_name', 'is', null);
     if (filter === 'tanpa') r = r.is('kode', null).is('ad_name', null).is('lead_id', null);
     if (filter === 'closing' && !kjClose) r = r.not('lead.paid_at', 'is', null);
-    if (filter === 'belum') r = r.eq('last_from_me', false).gte('last_at', new Date(Date.now() - 24 * 3600e3).toISOString());
+    if (filter === 'belum') r = r.eq('last_from_me', false).eq('selesai', false).gte('last_at', new Date(Date.now() - 24 * 3600e3).toISOString());
     if (iklan) r = r.in('iklan_id', iklan.length ? iklan : ['-']);
     // v1.43.1: customer iklan dari teks iklan juga masuk Mode Leads
     if (mode === 'leads') r = r.or('lead_id.not.is.null,kode.not.is.null,ad_name.not.is.null,iklan_sumber.in.(ctwa,lp),jenis.eq.iklan');
@@ -120,6 +120,7 @@ const real = {
   async hubungkanChatKlik(chatId, clickId) { const c = await client(); return must(await c.rpc('hubungkan_chat_klik', { p_chat: chatId, p_click: clickId })); },
   // alasan chat dihitung iklan/organik/lama & pesan yang membuat closing
   async teleponChat(chatId) { const c = await client(); const { data, error } = await c.from('wa_panggilan').select('at, status, diangkat, video').eq('chat_id', chatId).order('at', { ascending: false }).limit(10); return error ? [] : data; },
+  async tandaiSelesai(chatId, selesai = true) { const c = await client(); must(await c.rpc('tandai_selesai', { p_chat: chatId, p_selesai: selesai })); },
   async alasanChat(chatId) {
     const c = await client();
     const { data: kj, error } = await c.from('wa_kunjungan').select('id, jenis, alasan, pemicu, mulai_at, closing_at, orderan, mulai_msg, closing_msg').eq('chat_id', chatId).order('mulai_at', { ascending: false }).limit(5);
@@ -640,7 +641,7 @@ const demo = {
     const s = q.trim().toLowerCase(), d = s.replace(/\D/g, '').replace(/^0/, '');
     const list = demoChats().map((c) => ({ ...c, lead: lead(c) })).filter((c) => (!wa || c.wa_number_id === wa)
       && (filter !== 'kode' || c.kode) && (filter !== 'ctwa' || c.ad_name) && (filter !== 'tanpa' || (!c.kode && !c.ad_name && !c.lead_id))
-      && (filter !== 'closing' || (kjClose ? demoKj(c.id)[0]?.closing_at : c.lead?.paid_at)) && (filter !== 'belum' || !c.last_from_me)
+      && (filter !== 'closing' || (kjClose ? demoKj(c.id)[0]?.closing_at : c.lead?.paid_at)) && (filter !== 'belum' || (!c.last_from_me && !c.selesai))
       && (kjTgl ? dalam(demoKj(c.id)[0]?.mulai_at) : filter === 'closing' ? dalam(kjClose ? demoKj(c.id)[0]?.closing_at : c.lead?.paid_at) : (!dari && !sampai) || dalam(c.last_at)) && (!iklan || iklan.includes(c.iklan_id))
       && (mode !== 'leads' || c.lead_id || c.kode || c.ad_name || ['ctwa', 'lp'].includes(c.iklan_sumber) || c.jenis === 'iklan')
       && (!['organik', 'iklan', 'lama'].includes(filter) || c.jenis === filter)
@@ -648,6 +649,7 @@ const demo = {
     return wait(list.map((c) => ({ ...c, kj: demoKj(c.id) })).sort((a, b) => b.last_at.localeCompare(a.last_at)).slice(offset, offset + 20));
   },
   async teleponChat(id) { return wait(id === 'cx3' ? [{ at: new Date(Date.now() - 3 * 3600e3).toISOString(), status: 'terminate', diangkat: false, video: false }, { at: new Date(Date.now() - 26 * 3600e3).toISOString(), status: 'terminate', diangkat: true, video: false }] : []); },
+  async tandaiSelesai(id, s = true) { return wait(); },
   async alasanChat(id) { const kj = demoKj(id); const ms = demoMsgs(id); return wait({ kj, msg: Object.fromEntries(ms.map((m) => [m.id, m])) }); },
   async lengkapiLeads() { return wait(0); },
   async hitungUlangClosing() { return wait({ order: 2, closing_rate: 1 }); },

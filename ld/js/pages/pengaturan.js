@@ -71,6 +71,7 @@ export function golongan(pesan, nama, c) {
 const bindCopy = (el) => $$('[data-copy]', el).forEach((b) => { b.onclick = () => copyText(b.dataset.copy); });
 
 // ---------------------------------------------------------------- Bisnis
+const PENUTUP = ['makasih', 'terima kasih', 'terimakasih', 'trimakasih', 'makasi', 'mksh', 'thanks', 'thank you', 'thx', 'tq', 'ok', 'oke', 'okay', 'okey', 'okee', 'siap', 'sip', 'baik', 'noted', 'mantap', 'ditunggu', 'sama sama'];
 function bisnis(el, { state }) {
   const t = state.tenant;
   el.innerHTML = `<form class="card form narrow" id="f">
@@ -646,7 +647,7 @@ async function pantauTab(el, { state }) {
   let aturan;
   try { aturan = await api.pantauAturan(t.id); }
   catch (e) { el.innerHTML = `<div class="note bad"><div>${esc(e.message)}. Jalankan update-1.20.sql dulu.</div></div>`; return; }
-  const cfg = { semua: false, teks: [], nama_tanggal: false, order: [], order_mode: 'semua', jeda_hari: 3, lama_leads: true, lama_nama_tanggal: true, iklan_teks: true,
+  const cfg = { semua: false, teks: [], nama_tanggal: false, order: [], order_mode: 'semua', jeda_hari: 3, lama_leads: true, lama_nama_tanggal: false, iklan_teks: true,
     lama_kata: [], lama_nama_kata: [], abaikan_kata: [], abaikan_nama_kata: [], abaikan_nomor: [], balas_auto: [], balas_auto_detik: 0, iklan_lanjut_hari: 30, ...(t.closing_cfg || {}) };
 
   const draw = () => {
@@ -676,7 +677,11 @@ async function pantauTab(el, { state }) {
         <fieldset><legend>1. Chat mulai dihitung (Kinerja CS) jika…</legend>
           <label class="check"><input type="checkbox" name="semua" ${cfg.semua ? 'checked' : ''}><span><b>Semua chat baru dari pelanggan</b><small class="muted block">setiap pelanggan yang chat dihitung</small></span></label>
           <label class="check"><input type="checkbox" name="pakai_teks" ${cfg.teks.length && cfg.hitung_teks !== false ? 'checked' : ''}><span><b>Pesan pelanggan mengandung kata iklan</b><small class="muted block">daftar kata di kartu <b>Iklan</b> di bawah</small></span></label>
-          <label class="check"><input type="checkbox" name="nama_tanggal" ${cfg.nama_tanggal ? 'checked' : ''}><span><b>Nama kontak mengandung tanggal</b><small class="muted block">mis. "Budi Gubeng 9/12" atau "Rina 12 Des"</small></span></label>
+          <label class="check"><input type="checkbox" name="nama_tanggal" ${cfg.nama_tanggal ? 'checked' : ''}><span><b>Nama kontak mengandung tanggal</b><small class="muted block">centang hanya bila CS menyimpan kontak pelanggan dengan tanggal</small></span></label>
+          <div class="tgl-contoh" id="tglBox" ${cfg.nama_tanggal || cfg.lama_nama_tanggal ? '' : 'hidden'}>
+            <label>Contoh nama kontak di HP CS Anda<input id="tglContoh" value="${esc(cfg.contoh_nama || '')}" placeholder="ketik seperti CS menyimpan kontak"></label>
+            <small id="tglHasil" class="muted"></small>
+          </div>
         </fieldset>
         <fieldset><legend>2. Kata kunci golongan chat</legend>
           <div class="kw-urut"><small class="muted">Diperiksa berurutan:</small><span style="background:#F3F4F6;color:#374151">1 Abaikan</span>→<span class="tg jn-lama">2 Cust lama (pernah closing)</span>→<span class="tg jn-iklan">3 Iklan</span>→<span class="tg jn-organik">4 Organik (sisanya)</span></div>
@@ -692,7 +697,7 @@ async function pantauTab(el, { state }) {
               <h4><i class="kw-dot" style="background:#7C5CE0"></i>Cust lama</h4>
               <small class="muted">Otomatis: <b>pernah closing</b> sebelumnya (dari iklan maupun organik).</small>
               <label class="check"><input type="checkbox" name="lama_leads" ${cfg.lama_leads ? 'checked' : ''}><span>Pernah <b>lunas</b> di menu Leads</span></label>
-              <label class="check"><input type="checkbox" name="lama_nama_tanggal" ${cfg.lama_nama_tanggal ? 'checked' : ''}><span>Nama kontak <b>mengandung tanggal</b></span></label>
+              <label class="check"><input type="checkbox" name="lama_nama_tanggal" ${cfg.lama_nama_tanggal ? 'checked' : ''}><span>Nama kontak <b>mengandung tanggal</b><small class="muted block">hanya bila CS menyimpan kontak dengan tanggal</small></span></label>
               <label>Pesan pertama mengandung<textarea name="lama_kata" rows="2" placeholder="order lagi&#10;langganan&#10;seperti biasa">${esc(cfg.lama_kata.join('\n'))}</textarea></label>
               <label>Nama kontak mengandung<textarea name="lama_nama_kata" rows="2" placeholder="member&#10;lgn">${esc(cfg.lama_nama_kata.join('\n'))}</textarea></label>
             </div>
@@ -722,6 +727,9 @@ async function pantauTab(el, { state }) {
           <label>Abaikan juga balasan yang terkirim kurang dari … detik setelah pesan pelanggan
             <span class="inline-num"><input name="balas_auto_detik" type="number" min="0" max="120" value="${esc(cfg.balas_auto_detik || 0)}"> detik</span></label>
           <small class="muted">0 = mati. Saran 5 detik bila memakai salam otomatis.</small>
+          <label>Pesan pelanggan yang artinya <b>chat sudah selesai</b> (tidak dihitung menunggu balasan)
+            <textarea name="penutup" rows="4">${esc((cfg.penutup?.length ? cfg.penutup : PENUTUP).join('\n'))}</textarea></label>
+          <small class="muted">Satu per baris. Cocok bila pesan terakhir pelanggan hanya berisi kata ini (+ "kak", emoji, dll.), tanpa tanda tanya. Stiker & emoji saja juga dianggap selesai. CS juga bisa menekan <b>Tandai selesai</b> di Inbox WA.</small>
         </fieldset>
         <fieldset><legend>3. Coba aturan</legend>
           <div class="row2"><label>Pesan pertama pelanggan<input id="kwPesan" placeholder="mis. Halo kak mau order lagi"></label>
@@ -770,7 +778,7 @@ async function pantauTab(el, { state }) {
           const lbl = m[2].replace(/\|/g, '/').trim();
           return n.length >= 8 ? (lbl ? `${n}|${lbl}` : n) : null;
         }).filter(Boolean),
-        balas_auto: baris(f.balas_auto.value), balas_auto_detik: Math.min(120, Math.max(0, Number(f.balas_auto_detik.value) || 0)),
+        balas_auto: baris(f.balas_auto.value), penutup: baris(f.penutup.value), contoh_nama: ($('#tglContoh', el)?.value || '').trim(), balas_auto_detik: Math.min(120, Math.max(0, Number(f.balas_auto_detik.value) || 0)),
         iklan_lanjut_hari: Math.min(120, Math.max(1, Number(f.iklan_lanjut_hari.value) || 30)) };
       baru.hitung_teks = f.pakai_teks.checked;   // teks iklan dipakai untuk "mulai dihitung" hanya bila dicentang
       if (f.pakai_teks.checked && !baru.teks.length) { toast('Isi kata iklan di kartu Iklan, atau hilangkan centang nomor 1', 'err'); return; }
@@ -786,6 +794,14 @@ async function pantauTab(el, { state }) {
       const g = golongan(p, n, c);
       out.innerHTML = `<span class="tg ${g.cls}">${g.label}</span> <span class="muted">${esc(g.alasan)}</span>`;
     };
+    { const fc = $('#cl', el), box = $('#tglBox', el), inp = $('#tglContoh', el), out = $('#tglHasil', el);
+      const cek = () => {
+        box.hidden = !(fc.nama_tanggal.checked || fc.lama_nama_tanggal.checked);
+        const v = inp.value.trim();
+        out.innerHTML = !v ? 'Ketik satu contoh supaya terlihat apakah tanggalnya dikenali.' : adaTanggal(v)
+          ? `<span class="ok-txt">${icon('check')}Tanggal dikenali</span>` : '<span class="bad-txt">Tanggal tidak dikenali. Pakai format seperti 9/12, 12 Des, des26, atau 2026-12-09 — atau matikan centang ini dan isi <b>Nama kontak mengandung</b>.</span>';
+      };
+      fc.nama_tanggal.addEventListener('change', cek); fc.lama_nama_tanggal.addEventListener('change', cek); inp.oninput = cek; cek(); }
     $('#kwPesan', el).oninput = coba; $('#kwNama', el).oninput = coba; $('#cl', el).addEventListener('input', (e) => { if (e.target.tagName === 'TEXTAREA' || e.target.type === 'checkbox') coba(); });
   };
 

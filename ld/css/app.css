@@ -1207,3 +1207,10 @@ mark.pemicu { background: #FFE58A; color: inherit; border-radius: 3px; padding: 
 .saran-list { margin: 4px 0 0; padding-left: 18px; color: var(--muted, #6b7280); font-size: 13px; }
 .saran-list li { margin: 2px 0; }
 .saran-list .saran-al { color: inherit; }
+
+/* v1.46.0 · chat selesai & contoh nama bertanggal */
+.ib-selesai { margin-left: auto; white-space: nowrap; }
+.ib-selesai.on { background: #DCFCE7; color: #166534; border-color: #86EFAC; }
+.tgl-contoh { margin: 2px 0 6px 28px; display: flex; flex-direction: column; gap: 4px; }
+.tgl-contoh .ok-txt { color: #15803D; display: inline-flex; gap: 4px; align-items: center; }
+.tgl-contoh .bad-txt { color: #B45309; }

@@ -19,7 +19,7 @@ const JENIS = { foto: ['image', 'Foto'], video: ['image', 'Video'], suara: ['mic
 
 // pelanggan menunggu balasan (pesan terakhir dari pelanggan, < 24 jam)
 const menunggu = (c) => {
-  if (c.last_from_me) return '';
+  if (c.last_from_me || c.selesai) return '';
   const m = Math.floor((Date.now() - Date.parse(c.last_at)) / 60000);
   if (m < 3 || m > 1440) return '';
   return `<span class="tg tunggu ${m >= 30 ? 'lama' : ''}" title="Pelanggan menunggu balasan">${icon('clock')}${m < 60 ? m + 'm' : Math.floor(m / 60) + 'j'}</span>`;
@@ -235,6 +235,8 @@ export async function render(el, ctx) {
         <span class="ib-av ${l?.paid_at ? 'close' : chat.kode || chat.ad_name ? 'tag' : ''}">${esc(inisial(chat.nama || chat.phone))}</span>
         <div class="ib-who"><span class="ib-nm"><b>${esc(l?.nama || chat.nama || hp(chat.phone) || 'Tanpa nama')}</b>${l?.nama || chat.nama ? `<button class="ib-copy" data-salin="${esc(l?.nama || chat.nama)}" title="Salin nama" aria-label="Salin nama">${icon('copy')}</button>` : ''}${l ? `<button class="btn sm ib-edit" id="ibEdit" title="Ubah nama & nomor">${icon('edit')}</button>` : ''}</span>
           <small>${chat.phone ? `<a class="wa-link" href="https://wa.me/${esc(chat.phone)}" target="_blank" rel="noopener">${esc(hp(chat.phone))}</a><button class="ib-copy" data-salin="${esc(hp(chat.phone))}" title="Salin nomor" aria-label="Salin nomor">${icon('copy')}</button>` : 'nomor disamarkan WhatsApp'}${wa ? ` · masuk ke ${esc(wa.label)}` : ''}</small></div>
+        ${chat.selesai ? `<button class="btn sm ib-selesai on" id="ibSelesai" title="Chat ini tidak dihitung menunggu balasan. Klik untuk membatalkan.">${icon('check')}Selesai</button>`
+          : !chat.last_from_me ? `<button class="btn sm ib-selesai" id="ibSelesai" title="Pelanggan tidak perlu dibalas lagi">${icon('check')}Tandai selesai</button>` : ''}
       </header>
       <div class="ib-lead">
         ${l ? (l.paid_at ? '' : `<div class="ib-act">
@@ -264,6 +266,13 @@ export async function render(el, ctx) {
       <footer class="ib-foot">${icon('lock')}Hanya baca · balas dari HP / WhatsApp CS. Isi chat disimpan ${esc(state.tenant.wa_simpan_hari || 60)} hari.</footer>`;
     const box = $('#ibMsgs', chatEl);
     if (gulirBawah) box.scrollTop = box.scrollHeight;
+    const bs = $('#ibSelesai', chatEl);
+    if (bs) bs.onclick = async () => {
+      const jadi = !chat.selesai; bs.disabled = true;
+      try { await api.tandaiSelesai(chat.id, jadi); chat.selesai = jadi; const di = chats.find((x) => x.id === chat.id); if (di) di.selesai = jadi; drawChat(false); drawList();
+        toast(jadi ? 'Ditandai selesai · tidak dihitung menunggu balasan' : 'Tanda selesai dibatalkan'); }
+      catch (e) { bs.disabled = false; toast(/tandai_selesai|selesai/.test(e.message) ? 'Jalankan update-1.46.sql dulu' : e.message, 'err'); }
+    };
     $$('[data-salin]', chatEl).forEach((b) => (b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); copyText(b.dataset.salin); }));
     const ib = $('#ibInfo', chatEl);
     if (ib) ib.onclick = () => {
