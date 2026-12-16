@@ -1071,7 +1071,7 @@ export async function langgananTab(el, ctx) {
       ${r?.ok ? `<div class="hemat"><span>Promo ${esc(r.kode)}${r.jenis === 'persen' ? ` (${r.nilai}%)` : ''}</span><b>−${rp(r.potongan)}</b></div>` : ''}
       ${r && !r.ok ? `<p class="bl-promo-gagal">${icon('alert')}${esc(r.alasan || 'Kode promo tidak berlaku')}</p>` : ''}
       <div class="total"><span>Total dibayar</span><b>${rp(total)}</b></div>
-      ${p.bulan > 1 ? `<p class="bl-perbulan">Setara <b>${rp(Math.round((r?.ok ? r.total : p.harga) / p.bulan))}/bulan</b> selama ${p.bulan === 12 ? '1 tahun' : p.bulan + ' bulan'}${biaya ? ' (di luar biaya aktivasi)' : ''}</p>` : ''}`;
+      ${p.bulan > 1 ? `<p class="bl-perbulan">Setara <b>${rp(Math.round((r?.ok ? r.total : p.harga) / p.bulan))}/bulan</b>${biaya ? ' (di luar biaya aktivasi)' : ''}</p>` : ''}`;
   }
   if ($('#dur', el)) { $('#dur', el).onclick = (e) => { const b = e.target.closest('[data-b]'); if (b) { bulan = Number(b.dataset.b); gambarPaket(); } }; gambarPaket(); }
   if ($('#bf', el)) {
