@@ -396,7 +396,8 @@ const lacak = (kunci, ev, data) => { try { if (CFG.pixel_id && CFG[kunci] !== fa
 document.getElementById('thn').textContent = new Date().getFullYear();
 // tombol daftar membawa parameter iklan (utm, fbclid) ke aplikasi
 const qs = location.search.replace(/^\?/, '');
-const urlDaftar = (paket) => '../ld/?daftar=1' + (paket ? '&paket=' + encodeURIComponent(paket) : '') + (qs ? '&' + qs : '');
+// v1.57: pilih paket → langsung halaman pembayaran (akun dibuat setelah bayar)
+const urlDaftar = (paket) => '../ld/?beli=' + encodeURIComponent(paket || '') + (paket ? '&paket=' + encodeURIComponent(paket) : '') + (qs ? '&' + qs : '');
 document.querySelectorAll('[data-daftar]').forEach((a) => {
   a.href = urlDaftar();
   a.addEventListener('click', () => lacak('lead', 'Lead', { content_name: 'Daftar Aventra Leads' }));

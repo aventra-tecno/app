@@ -114,6 +114,16 @@ async function boot() {
     else await loadTenantData();
     // belum bayar: halaman pilih paket & bayar dulu, aplikasi terbuka setelah pembayaran diterima
     if (DEMO && !DEMO_BEBAS) { Object.assign(state.tenant, { plan: null, plan_until: null }); state.superadmin = false; }
+    // sudah bayar dari landing page (email sama) → paket langsung aktif
+    let kode = ''; try { kode = localStorage.getItem('ld_kode_bayar') || ''; } catch { /* abaikan */ }
+    if ((terkunci() || kode) && !DEMO && ['owner', 'admin'].includes(state.role)) {
+      const k = await api.klaimPembayaran(state.tenant.id, kode || null) || (kode ? await api.klaimPembayaran(state.tenant.id, null) : null);
+      if (k?.ok) {
+        try { localStorage.removeItem('ld_kode_bayar'); } catch { /* abaikan */ }
+        const fresh = (await api.tenants()).find((x) => x.id === state.tenant.id); if (fresh) Object.assign(state.tenant, fresh);
+        toast(`Paket ${k.paket} aktif ✓`);
+      }
+    }
     if (terkunci() && !DEMO_BEBAS) return showBayar();
     renderShell();
     route();
@@ -150,7 +160,7 @@ function tanyaBidang() {
 
 // ------------------------------------------------------------------ LOGIN (lihat login.js)
 // dari landing page: ?daftar=1 langsung buka formulir "Buat akun"
-function showLogin(mode) { loginPage(root, boot, mode || (new URLSearchParams(location.search).has('daftar') ? 'daftar' : undefined)); }
+function showLogin(mode) { const q = new URLSearchParams(location.search); loginPage(root, boot, mode || (q.has('beli') ? 'beli' : q.has('daftar') ? 'daftar' : undefined)); }
 
 function showOnboarding() {
   root.innerHTML = `<div class="login-pg"><main class="lg-main"><div class="lg-box">

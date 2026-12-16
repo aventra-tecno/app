@@ -196,6 +196,14 @@ const real = {
   async notifBaca(lingkup) { const c = await client(); await c.rpc('notif_tandai_dibaca', { p_lingkup: lingkup }); },
   async klaimUndangan() { const c = await client(); try { return must(await c.rpc('klaim_undangan')); } catch { return 0; } },
   async members(tid) { const c = await client(); return must(await c.rpc('daftar_anggota', { p_tenant: tid })); },
+  // beli paket tanpa akun (Edge Function langganan, aksi beli / cek_beli)
+  async beliPaket(body) {
+    const r = await fetch(`${FUNCTIONS_URL}/langganan`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.error) throw new Error(j.error || 'Gagal menghubungi server pembayaran');
+    return j;
+  },
+  async klaimPembayaran(tid, kode) { const c = await client(); const { data, error } = await c.rpc('klaim_pembayaran', { p_tenant: tid, p_kode: kode || null }); return error ? null : data; },
   async timAkun(body) {
     const c = await client(); const s = (await c.auth.getSession()).data.session;
     const r = await fetch(`${FUNCTIONS_URL}/tim-akun`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${s.access_token}`, apikey: SUPABASE_ANON_KEY }, body: JSON.stringify(body) });
@@ -709,6 +717,8 @@ const demo = {
   async gatewayStatus() { return { versi: '1.5.0', bot: 'aventra_notif_bot', last_seen: new Date(Date.now() - 12e3).toISOString() }; },
   async extStatus() { return { plan: 'free', plan_until: null, kuota: 100, terpakai: 37, prefix: 'MR' }; },
   async members() { return wait(D.team.slice()); },
+  async beliPaket(b) { await wait(); return b.aksi === 'beli' ? { ok: true, link: '#', kode: 'DEMO1234567890' } : { ok: true, status: 'lunas', email: 'pembeli@contoh.id', bisnis: 'Kilau Clean', paket: 'Growth 1 tahun' }; },
+  async klaimPembayaran() { return null; },
   async timAkun(b) { await wait(); return { ok: true, status: b.aksi === 'buat' ? 'dibuat' : 'diubah' }; },
   async addMember(t, email, nama, role, jabatan, menus) { D.team.push({ user_id: null, undangan_id: 'u' + Date.now(), email, nama, role, jabatan, menus, status: 'diundang' }); return 'diundang'; },
   async updateMember(t, uid, nama, role, jabatan, menus) { const m = D.team.find((x) => x.user_id === uid); Object.assign(m, m.role === 'owner' ? { nama, jabatan } : { nama, role, jabatan, menus }); },

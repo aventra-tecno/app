@@ -6,6 +6,11 @@ import { lacak } from './pixel.js';
 
 const logo = `<img class="lg-logo" src="img/logo-lockup.png" alt="Aventra" onerror="this.outerHTML='<b class=&quot;lg-logo brand-text&quot;>aventra</b>'">`;
 export const stopLogin = () => {};
+// data dari link Mayar / email: ?bayar=KODE&email=...
+const Q = new URLSearchParams(location.search);
+const BAYAR = { kode: Q.get('bayar') || '', email: Q.get('email') || '' };
+if (BAYAR.kode) { try { localStorage.setItem('ld_kode_bayar', BAYAR.kode); } catch { /* abaikan */ } }
+const langkahBeli = (n) => `<ol class="lg-langkah">${['Pilih paket', 'Bayar', 'Buat akun'].map((l, i) => `<li class="${i + 1 < n ? 'ok' : i + 1 === n ? 'on' : ''}"><b>${i + 1 < n ? '✓' : i + 1}</b>${l}</li>`).join('')}</ol>`;
 // penanda langkah pendaftaran: 1 Akun → 2 Paket → 3 Bayar
 export const langkah = (n) => `<ol class="lg-langkah">${['Akun', 'Pilih paket', 'Bayar'].map((l, i) => `<li class="${i + 1 < n ? 'ok' : i + 1 === n ? 'on' : ''}"><b>${i + 1 < n ? '✓' : i + 1}</b>${l}</li>`).join('')}</ol>`;   // dipertahankan untuk app.js (dulu menghentikan animasi)
 
@@ -47,15 +52,18 @@ export function showLogin(root, onDone, mode = 'masuk') {
   function draw(m) {
     if (m === 'masuk' || m === 'daftar') {
       const daftar = m === 'daftar';
-      f.innerHTML = `${daftar ? langkah(1) : ''}${head(daftar ? 'Buat akun' : 'Masuk', daftar ? 'Isi data di bawah, lalu pilih paket & bayar' : 'Masuk ke Aventra Leads')}
+      const sudahBayar = daftar && BAYAR.kode;
+      f.innerHTML = `${daftar ? (sudahBayar ? langkahBeli(3) : langkah(1)) : ''}${head(daftar ? 'Buat akun' : 'Masuk', sudahBayar ? 'Langkah terakhir — paket langsung aktif' : daftar ? 'Isi data di bawah, lalu pilih paket & bayar' : 'Masuk ke Aventra Leads')}
+        ${sudahBayar ? `<div class="lg-info" id="infoBayar">${icon('sync')} Mengecek pembayaran…</div>` : ''}
         ${daftar ? field('store', 'bisnis', 'text', 'Nama bisnis (mis. Kilau Clean)', `required maxlength="60" autocomplete="organization" value="${esc(localStorage.getItem('ld_nama_bisnis') || '')}"`) : ''}
-        ${field('mail', 'email', 'email', 'Email', 'required autocomplete="email"')}
+        ${field('mail', 'email', 'email', 'Email', `required autocomplete="email" ${sudahBayar && BAYAR.email ? `value="${esc(BAYAR.email)}" readonly` : ''}`)}
         ${field('lock', 'password', 'password', daftar ? 'Password (min. 6 karakter)' : 'Password', `required minlength="6" autocomplete="${daftar ? 'new-password' : 'current-password'}"`)}
         ${daftar ? '' : '<div class="lg-row"><a href="#" id="lupa">Lupa password?</a></div>'}
-        <button class="btn primary lg-btn" id="kirim">${daftar ? 'Lanjut pilih paket' : 'Masuk'}</button>
+        <button class="btn primary lg-btn" id="kirim">${sudahBayar ? 'Buat akun & mulai' : daftar ? 'Lanjut pilih paket' : 'Masuk'}</button>
         <div class="lg-or"><span>atau</span></div>
         <button type="button" class="btn lg-btn ghost2" id="swap">${daftar ? 'Sudah punya akun? Masuk' : 'Buat akun baru'}</button>`;
       f.querySelector('#swap').onclick = () => draw(daftar ? 'masuk' : 'daftar');
+      if (sudahBayar) cekBayar();
       const l = f.querySelector('#lupa'); if (l) l.onclick = (e) => { e.preventDefault(); draw('lupa'); };
       f.onsubmit = async (e) => {
         e.preventDefault(); if (!f.reportValidity()) return;
@@ -74,6 +82,8 @@ export function showLogin(root, onDone, mode = 'masuk') {
           } else { await api.signIn(f.email.value.trim(), f.password.value); onDone(); }
         } catch (err) { toast(pesanError(err.message), 'err'); sibuk(b); }
       };
+    } else if (m === 'beli') {
+      return beliPaket();
     } else if (m === 'lupa') {
       f.innerHTML = `${head('Lupa password?', 'Kami kirim link untuk membuat password baru')}
         ${field('mail', 'email', 'email', 'Email terdaftar', 'required autocomplete="email"')}
@@ -109,6 +119,71 @@ export function showLogin(root, onDone, mode = 'masuk') {
       i.type = show ? 'text' : 'password'; b.innerHTML = icon(show ? 'eyeoff' : 'eye');
     }));
     setTimeout(() => f.querySelector('input')?.focus(), 60);
+  }
+  // kembali dari Mayar / dari email: ?daftar=1&bayar=KODE&email=...
+  async function cekBayar() {
+    const box = f.querySelector('#infoBayar'); if (!box) return;
+    try {
+      const r = await api.beliPaket({ aksi: 'cek_beli', kode: BAYAR.kode });
+      if (r.bisnis && f.bisnis && !f.bisnis.value) f.bisnis.value = r.bisnis;
+      box.innerHTML = r.status === 'lunas'
+        ? `${icon('check')}<span>Pembayaran <b>${esc(r.paket)}</b> diterima. Buat akun memakai email <b>${esc(r.email)}</b> — paket langsung aktif.</span>`
+        : `${icon('clock')}<span>Pembayaran <b>${esc(r.paket)}</b> belum terkonfirmasi. Kalau sudah bayar, tunggu 1–2 menit lalu muat ulang halaman ini.</span>`;
+      box.classList.toggle('warn', r.status !== 'lunas');
+    } catch (err) { box.innerHTML = esc(err.message); box.classList.add('warn'); }
+  }
+
+  // halaman beli paket (tanpa akun): pilih paket → data diri → bayar di Mayar
+  async function beliPaket() {
+    f.innerHTML = `${langkahBeli(1)}${head('Pilih paket', 'Bayar dulu, akun dibuat setelahnya')}<div class="loading">Memuat paket…</div>`;
+    f.closest('.lg-box').classList.add('lebar');
+    let paket = [], tingkat = [];
+    try { [paket, tingkat] = await Promise.all([api.hargaPaket(), api.tingkatPaket()]); } catch (err) { toast(err.message, 'err'); }
+    paket = paket.filter((p) => p.tingkat && p.hari >= 30);
+    tingkat = tingkat.filter((k) => k.aktif !== false && paket.some((p) => p.tingkat === k.kode));
+    const DUR = [[1, '1 bulan'], [3, '3 bulan'], [6, '6 bulan'], [12, '1 tahun']].filter(([b]) => paket.some((p) => p.bulan === b));
+    const [k0, b0] = String(new URLSearchParams(location.search).get('beli') || '').split('_');
+    let pilih = tingkat.some((k) => k.kode === k0) ? k0 : (tingkat.find((k) => k.kode === 'growth') || tingkat[0])?.kode;
+    let bulan = DUR.some(([d]) => d === Number(b0)) ? Number(b0) : DUR.some(([d]) => d === 12) ? 12 : DUR[0]?.[0];
+    const rp = (n) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+    f.innerHTML = `${langkahBeli(1)}${head('Pilih paket', 'Bayar dulu, akun dibuat setelahnya')}
+      <div class="seg dur-seg bl-dur" id="blDur">${DUR.map(([b, l]) => `<button type="button" data-b="${b}">${l}</button>`).join('')}</div>
+      <div class="bl-paket" id="blPaket"></div>
+      ${field('users', 'nama', 'text', 'Nama Anda', 'required maxlength="60" autocomplete="name"')}
+      ${field('store', 'bisnis', 'text', 'Nama bisnis (mis. Kilau Clean)', 'required maxlength="60" autocomplete="organization"')}
+      ${field('mail', 'email', 'email', 'Email (dipakai untuk login nanti)', 'required autocomplete="email"')}
+      ${field('phone', 'hp', 'tel', 'Nomor HP / WhatsApp', 'required inputmode="tel" autocomplete="tel"')}
+      <button class="btn primary lg-btn" id="kirim">Bayar sekarang</button>
+      <p class="lg-kecil">Bayar lewat Mayar (QRIS, transfer bank, e-wallet). Setelah lunas, Anda menerima email dan diarahkan membuat akun dengan <b>email yang sama</b>.</p>
+      <button type="button" class="btn lg-btn ghost2" id="keMasuk">Sudah punya akun? Masuk</button>`;
+    const gambar = () => {
+      f.querySelectorAll('#blDur button').forEach((b) => b.classList.toggle('on', Number(b.dataset.b) === bulan));
+      f.querySelector('#blPaket').innerHTML = tingkat.map((k) => {
+        const p = paket.find((x) => x.tingkat === k.kode && x.bulan === bulan), p1 = paket.find((x) => x.tingkat === k.kode && x.bulan === 1);
+        return `<label class="bl-kartu ${p ? '' : 'off'}"><input type="radio" name="tk" value="${k.kode}" ${k.kode === pilih && p ? 'checked' : ''} ${p ? '' : 'disabled'}>
+          <span class="bl-nama">${esc(k.nama)}${k.kode === 'growth' ? '<em>Paling dipilih</em>' : ''}</span>
+          <span class="bl-harga">${p ? rp(p.harga) : '—'}</span>
+          <small>${p && bulan > 1 ? `≈ ${rp(Math.round(p.harga / bulan / 1000) * 1000)}/bulan${p1 && p.harga < p1.harga * bulan ? ` · hemat ${rp(p1.harga * bulan - p.harga)}` : ''}` : esc(k.slogan || '/bulan')}</small></label>`;
+      }).join('');
+      f.querySelectorAll('input[name=tk]').forEach((r) => (r.onchange = () => { pilih = r.value; }));
+    };
+    f.querySelector('#blDur').onclick = (e) => { const b = e.target.closest('[data-b]'); if (b) { bulan = Number(b.dataset.b); gambar(); } };
+    f.querySelector('#keMasuk').onclick = () => { history.replaceState(null, '', location.pathname); f.closest('.lg-box').classList.remove('lebar'); draw('masuk'); };
+    gambar();
+    f.onsubmit = async (e) => {
+      e.preventDefault(); if (!f.reportValidity()) return;
+      const p = paket.find((x) => x.tingkat === pilih && x.bulan === bulan);
+      if (!p) return toast('Pilih paket dulu', 'err');
+      const b = f.querySelector('#kirim'); sibuk(b, 'Membuat tagihan…');
+      lacak('checkout', 'InitiateCheckout', { currency: 'IDR', value: p.harga, content_name: p.nama, content_ids: [p.kode], content_type: 'product' });
+      try {
+        const ck = Object.fromEntries(document.cookie.split('; ').map((x) => x.split('=')));
+        const r = await api.beliPaket({ aksi: 'beli', paket: p.kode, nama: f.nama.value.trim(), bisnis: f.bisnis.value.trim(), email: f.email.value.trim(), hp: f.hp.value, fbp: ck._fbp, fbc: ck._fbc });
+        try { localStorage.setItem('ld_nama_bisnis', f.bisnis.value.trim()); localStorage.setItem('ld_kode_bayar', r.kode || ''); } catch { /* abaikan */ }
+        if (r.link && r.link !== '#') location.href = r.link; else { toast('Tagihan dibuat (mode demo)'); sibuk(b); }
+      } catch (err) { toast(err.message, 'err'); sibuk(b); }
+    };
+    setTimeout(() => f.querySelector('input[name=nama]')?.focus(), 60);
   }
   draw(mode);
 }
