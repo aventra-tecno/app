@@ -973,7 +973,7 @@ async function notifTab(el, ctx) {
 }
 
 // ---------------------------------------------------------------- Langganan (Mayar) (v1.24.0)
-async function langgananTab(el, ctx) {
+export async function langgananTab(el, ctx) {
   const t = ctx.state.tenant;
   el.innerHTML = '<div class="loading">Memuat…</div>';
   let paket, tagihan, tingkat, bonus;

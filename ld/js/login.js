@@ -5,7 +5,9 @@ import { esc, icon, toast } from './ui.js';
 import { lacak } from './pixel.js';
 
 const logo = `<img class="lg-logo" src="img/logo-lockup.png" alt="Aventra" onerror="this.outerHTML='<b class=&quot;lg-logo brand-text&quot;>aventra</b>'">`;
-export const stopLogin = () => {};   // dipertahankan untuk app.js (dulu menghentikan animasi)
+export const stopLogin = () => {};
+// penanda langkah pendaftaran: 1 Akun → 2 Paket → 3 Bayar
+export const langkah = (n) => `<ol class="lg-langkah">${['Akun', 'Pilih paket', 'Bayar'].map((l, i) => `<li class="${i + 1 < n ? 'ok' : i + 1 === n ? 'on' : ''}"><b>${i + 1 < n ? '✓' : i + 1}</b>${l}</li>`).join('')}</ol>`;   // dipertahankan untuk app.js (dulu menghentikan animasi)
 
 const field = (ic, name, type, ph, extra = '') => `
   <label class="fi"><span class="fi-ic">${icon(ic)}</span>
@@ -45,11 +47,12 @@ export function showLogin(root, onDone, mode = 'masuk') {
   function draw(m) {
     if (m === 'masuk' || m === 'daftar') {
       const daftar = m === 'daftar';
-      f.innerHTML = `${head(daftar ? 'Buat akun' : 'Masuk', daftar ? 'Daftar dengan email dan password' : 'Masuk ke Aventra Leads')}
+      f.innerHTML = `${daftar ? langkah(1) : ''}${head(daftar ? 'Buat akun' : 'Masuk', daftar ? 'Isi data di bawah, lalu pilih paket & bayar' : 'Masuk ke Aventra Leads')}
+        ${daftar ? field('store', 'bisnis', 'text', 'Nama bisnis (mis. Kilau Clean)', `required maxlength="60" autocomplete="organization" value="${esc(localStorage.getItem('ld_nama_bisnis') || '')}"`) : ''}
         ${field('mail', 'email', 'email', 'Email', 'required autocomplete="email"')}
         ${field('lock', 'password', 'password', daftar ? 'Password (min. 6 karakter)' : 'Password', `required minlength="6" autocomplete="${daftar ? 'new-password' : 'current-password'}"`)}
         ${daftar ? '' : '<div class="lg-row"><a href="#" id="lupa">Lupa password?</a></div>'}
-        <button class="btn primary lg-btn" id="kirim">${daftar ? 'Daftar' : 'Masuk'}</button>
+        <button class="btn primary lg-btn" id="kirim">${daftar ? 'Lanjut pilih paket' : 'Masuk'}</button>
         <div class="lg-or"><span>atau</span></div>
         <button type="button" class="btn lg-btn ghost2" id="swap">${daftar ? 'Sudah punya akun? Masuk' : 'Buat akun baru'}</button>`;
       f.querySelector('#swap').onclick = () => draw(daftar ? 'masuk' : 'daftar');
@@ -59,12 +62,13 @@ export function showLogin(root, onDone, mode = 'masuk') {
         const b = f.querySelector('#kirim'); sibuk(b, daftar ? 'Mendaftar…' : 'Masuk…');
         try {
           if (daftar) {
+            try { localStorage.setItem('ld_nama_bisnis', f.bisnis.value.trim()); } catch { /* abaikan */ }
             const r = await api.signUp(f.email.value.trim(), f.password.value);
             lacak('daftar', 'CompleteRegistration', { content_name: 'Akun Aventra Leads' }, r?.user?.id ? 'daftar_' + r.user.id : undefined);
             if (r?.session) return onDone();                    // konfirmasi email dimatikan: langsung masuk
             const em = f.email.value.trim();
             f.innerHTML = `${head('Cek email Anda', 'Satu langkah lagi')}
-              <div class="lg-info">Link aktivasi sudah dikirim ke <b>${esc(em)}</b>. Buka link itu, lalu masuk. Tidak ada? Cek folder Spam.</div>
+              <div class="lg-info">Link aktivasi sudah dikirim ke <b>${esc(em)}</b>. Buka link itu, lalu masuk — Anda langsung diarahkan ke pilihan paket & pembayaran. Tidak ada? Cek folder Spam.</div>
               <button type="button" class="btn primary lg-btn" id="ke">Ke halaman masuk</button>`;
             f.querySelector('#ke').onclick = () => draw('masuk');
           } else { await api.signIn(f.email.value.trim(), f.password.value); onDone(); }

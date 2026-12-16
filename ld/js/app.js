@@ -4,7 +4,7 @@ import { pasangLonceng } from './lonceng.js';
 import { bukaMasukan } from './masukan.js';
 import { tombolInstall, pasangInstall } from './pwa.js';
 import { terapkanBidang, bukaKuisBidang } from './bidang.js';
-import { showLogin as loginPage, stopLogin } from './login.js';
+import { showLogin as loginPage, stopLogin, langkah } from './login.js';
 import { APP_VERSION, DEMO } from './config.js';
 import { esc, icon, toast, modal, isPro, $, $$, RANGE_LABEL, customLabel, range, ymdLocal, metaDates, tzBeda } from './ui.js';
 
@@ -99,11 +99,22 @@ async function boot() {
     // super admin: panel sendiri, tidak butuh bisnis
     if (state.superadmin && (modeSA() || !state.tenants.length)) { if (!modeSA()) location.hash = '#/sa/ringkasan'; renderSA(); return routeSA(); }
     if (modeSA()) history.replaceState(null, '', location.pathname + location.search + '#/ringkasan');
-    if (!state.tenants.length) return showOnboarding();
+    // v1.56.0: daftar dari halaman login → bisnis dibuat otomatis dari nama yang diisi
+    if (!state.tenants.length) {
+      const nm = (localStorage.getItem('ld_nama_bisnis') || '').trim();
+      if (!nm) return showOnboarding();
+      try { await api.createTenant(nm, awalanDari(nm)); localStorage.removeItem('ld_nama_bisnis'); state.tenants = await api.tenants(); }
+      catch { return showOnboarding(); }
+      if (!state.tenants.length) return showOnboarding();
+    }
     const saved = localStorage.getItem('ld_tenant');
-    state.tenant = state.tenants.find((t) => t.id === saved) || state.tenants[0];
+    // utamakan bisnis yang sudah aktif
+    state.tenant = state.tenants.find((t) => t.id === saved && !kunciT(t)) || state.tenants.find((t) => !kunciT(t)) || state.tenants.find((t) => t.id === saved) || state.tenants[0];
     if (awal && awal.tenant_id === state.tenant.id) terapkanTenant(awal.member, awal.wa, awal.fitur);
     else await loadTenantData();
+    // belum bayar: halaman pilih paket & bayar dulu, aplikasi terbuka setelah pembayaran diterima
+    if (DEMO && !DEMO_BEBAS) { Object.assign(state.tenant, { plan: null, plan_until: null }); state.superadmin = false; }
+    if (terkunci() && !DEMO_BEBAS) return showBayar();
     renderShell();
     route();
     tanyaBidang();
@@ -142,18 +153,49 @@ function tanyaBidang() {
 function showLogin(mode) { loginPage(root, boot, mode || (new URLSearchParams(location.search).has('daftar') ? 'daftar' : undefined)); }
 
 function showOnboarding() {
-  root.innerHTML = `<div class="center-screen hero-bg">
-    <form class="auth-card" id="f">
-      <div class="brand-row">${logo(LOGO_COLOR, 'auth-logo')}<div><b>Daftarkan bisnis</b><small>Satu akun bisa punya beberapa bisnis</small></div></div>
-      <label>Nama bisnis<input name="nama" required placeholder="mis. Kilau Clean"></label>
-      <label>Awalan kode promo (2–4 huruf)<input name="prefix" required pattern="[A-Za-z]{2,4}" maxlength="4" placeholder="mis. KC"></label>
-      <button class="btn primary block">Simpan</button>
-    </form></div>`;
+  root.innerHTML = `<div class="login-pg"><main class="lg-main"><div class="lg-box">
+    <form class="lg-form" id="f">${langkah(1)}
+      <div class="lg-brand"><img class="lg-logo" src="img/logo-lockup.png" alt="Aventra"><h1>Nama bisnis Anda</h1><p>Satu akun bisa punya beberapa bisnis</p></div>
+      <label class="fi"><span class="fi-ic">${icon('store')}</span><input name="nama" required maxlength="60" placeholder="Nama bisnis (mis. Kilau Clean)"></label>
+      <button class="btn primary lg-btn">Lanjut pilih paket</button>
+      <button type="button" class="btn lg-btn ghost2" id="obKeluar">Keluar</button>
+    </form></div></main></div>`;
   const f = $('#f');
+  $('#obKeluar').onclick = async () => { await api.signOut(); location.reload(); };
   f.onsubmit = async (e) => {
     e.preventDefault();
-    try { await api.createTenant(f.nama.value.trim(), f.prefix.value.trim().toUpperCase()); boot(); } catch (err) { toast(err.message, 'err'); }
+    const nm = f.nama.value.trim();
+    try { await api.createTenant(nm, awalanDari(nm)); boot(); } catch (err) { toast(err.message, 'err'); }
   };
+}
+// awalan kode promo otomatis dari nama bisnis: "Kilau Clean" → "KC", "Mahyra" → "MAH"
+function awalanDari(nm) {
+  const kata = String(nm).toUpperCase().replace(/[^A-Z ]/g, ' ').split(/\s+/).filter(Boolean);
+  let p = kata.length >= 2 ? kata.slice(0, 4).map((k) => k[0]).join('') : (kata[0] || '').slice(0, 3);
+  if (p.length < 2) p = (p + 'AV').slice(0, 2);
+  return p.slice(0, 4);
+}
+const kunciT = (t) => !!t && (t.perlu_aktivasi || !isPro(t));
+const DEMO_BEBAS = DEMO && !new URLSearchParams(location.search).has('kunci');   // ?demo=1&kunci=1 → coba halaman bayar
+// langkah 2–3: pilih paket & bayar (sebelum aplikasi terbuka)
+async function showBayar() {
+  const t = state.tenant, admin = ['owner', 'admin'].includes(state.role);
+  root.innerHTML = `<div class="login-pg"><main class="lg-main"><div class="byr-box">
+    <div class="byr-head">
+      <img class="lg-side-logo" src="img/logo-full-light.png" alt="Aventra" onerror="this.remove()">
+      ${langkah(2)}
+      <h1>${admin ? `Pilih paket untuk <span>${esc(t.nama)}</span>` : `${esc(t.nama)} belum aktif`}</h1>
+      <p>${admin ? 'Setelah pembayaran diterima, aplikasi langsung terbuka.' : 'Bisnis ini belum berlangganan. Minta owner menyelesaikan pembayaran, lalu masuk lagi.'}</p>
+      <div class="byr-aksi">${state.tenants.length > 1 ? `<select id="byrBiz" class="mini">${state.tenants.map((x) => `<option value="${x.id}" ${x.id === t.id ? 'selected' : ''}>${esc(x.nama)}</option>`).join('')}</select>` : ''}
+        <button class="btn sm ghost2" id="byrKeluar">${icon("out")}Keluar</button></div>
+    </div>
+    <div class="byr-isi" id="byrIsi">${admin ? '<div class="loading">Memuat paket…</div>' : ''}</div>
+  </div></main></div>`;
+  $('#byrKeluar').onclick = async () => { await api.signOut(); location.reload(); };
+  const bz = $('#byrBiz'); if (bz) bz.onchange = () => { localStorage.setItem('ld_tenant', bz.value); location.reload(); };
+  if (!admin) return;
+  const { langgananTab } = await import('./pages/pengaturan.js');
+  await langgananTab($('#byrIsi'), { state, refresh: () => location.reload() });
 }
 
 // ------------------------------------------------------------------ KERANGKA
