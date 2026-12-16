@@ -712,7 +712,8 @@ async function pantauTab(el, { state }) {
               <small class="muted">Dihitung closing & 1 orderan setiap CS mengirim pesan ini.</small>
               <div class="fo-list" id="foList"></div>
               <button type="button" class="btn sm fo-tambah" id="foTambah">${icon('plus')}Tambah format lain (atau)</button>
-              <label>Uji pesan CS<textarea id="foUji" rows="2" placeholder="Tempel contoh format order dari CS di sini"></textarea></label>
+              <div class="fo-uji"><label>Uji pesan<textarea id="foUji" rows="2" placeholder="Tempel contoh formulir / format order di sini"></textarea></label>
+                <label>Dikirim oleh<select id="foUjiOleh"><option value="cs">CS</option><option value="pelanggan">Pelanggan</option></select></label></div>
               <small id="foHasil" class="muted"></small>
               <label>Penanda nomor order (satu per baris)<textarea name="order_ref" rows="2" placeholder="No. Order">${esc((cfg.order_ref || ['No. Order', 'No Order', 'Nomor Order', 'Order ID', 'No. Invoice', 'Invoice']).join('\n'))}</textarea></label>
               <small class="muted">Format order dengan nomor order yang sama (kirim ulang, reschedule, ubah layanan) tetap dihitung 1 orderan.</small>
@@ -776,7 +777,7 @@ async function pantauTab(el, { state }) {
     $('#cl', el).onsubmit = async (e) => {
       e.preventDefault();
       const f = e.target;
-      const baru = { semua: f.semua.checked, teks: baris(f.teks.value), nama_tanggal: f.nama_tanggal.checked, order_grup: grupOrder(), order: [...new Set(grupOrder().flat())], order_ref: baris(f.order_ref.value), order_mode: 'semua',
+      const baru = { semua: f.semua.checked, teks: baris(f.teks.value), nama_tanggal: f.nama_tanggal.checked, order_grup: grupOrder(), order: [...new Set(grupOrder().flatMap((g) => g.kata))], order_ref: baris(f.order_ref.value), order_mode: 'semua',
         jeda_hari: Math.min(60, Math.max(1, Number(f.jeda_hari.value) || 3)), lama_leads: f.lama_leads.checked, lama_nama_tanggal: f.lama_nama_tanggal.checked, iklan_teks: f.iklan_teks.checked,
         lama_kata: baris(f.lama_kata.value), lama_nama_kata: baris(f.lama_nama_kata.value), abaikan_kata: baris(f.abaikan_kata.value), abaikan_nama_kata: baris(f.abaikan_nama_kata.value),
         abaikan_nomor: baris(f.abaikan_nomor.value).map((x) => {
@@ -812,30 +813,61 @@ async function pantauTab(el, { state }) {
       };
       fc.nama_tanggal.addEventListener('change', cek); fc.lama_nama_tanggal.addEventListener('change', cek); inp.oninput = cek; cek(); }
     // ---- format order: Format 1 ATAU Format 2 ... (semua kata dalam satu format harus ada) ----
-    let grup = Array.isArray(cfg.order_grup) && cfg.order_grup.length ? cfg.order_grup.map((g) => [...g])
-      : cfg.order_mode === 'salah_satu' ? cfg.order.map((k) => [k]) : [cfg.order.slice()];
-    if (!grup.length) grup = [[]];
+    const keObj = (g) => (Array.isArray(g) ? { kata: g.slice(), oleh: 'cs', wajib: [] } : { kata: [...(g.kata || [])], oleh: g.oleh || 'cs', wajib: [...(g.wajib || [])] });
+    let grup = Array.isArray(cfg.order_grup) && cfg.order_grup.length ? cfg.order_grup.map(keObj)
+      : cfg.order_mode === 'salah_satu' ? cfg.order.map((k) => keObj([k])) : [keObj(cfg.order.slice())];
+    if (!grup.length) grup = [keObj([])];
     const foList = $('#foList', el);
-    const ambilGrup = () => { $$('textarea[data-fo]', foList).forEach((t) => { grup[Number(t.dataset.fo)] = baris(t.value); }); };
-    const grupOrder = () => { ambilGrup(); return grup.filter((g) => g.length); };
+    const ambilGrup = () => {
+      $$('.fo-item', foList).forEach((it) => {
+        const i = Number(it.dataset.i);
+        grup[i] = { kata: baris(it.querySelector('[data-k=kata]').value), oleh: it.querySelector('[data-k=oleh]').value, wajib: baris(it.querySelector('[data-k=wajib]').value.replace(/,/g, '\n')) };
+      });
+    };
+    const grupOrder = () => { ambilGrup(); return grup.filter((g) => g.kata.length); };
+    const isianTerisi = (teks, label) => {
+      const lb = rapi(label).trim(); if (!lb) return true;
+      const pola = new RegExp('(?:^|\\s)' + lb.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*:?\\s*(.*)$');
+      return String(teks || '').replace(/[*_~`]/g, '').split('\n').some((b) => {
+        const m = b.toLowerCase().match(pola); if (!m) return false;
+        let v = m[1];
+        if (/^[a-z.]+( [a-z.]+){0,2}\s*:/.test(v)) return false;
+        v = v.replace(/\s+[a-z.]+( [a-z.]+){0,2}\s*:.*$/, '');
+        return v.replace(/[^a-z0-9]/g, '').length >= 2;
+      });
+    };
+    const OLEH = { cs: 'CS', pelanggan: 'Pelanggan', semua: 'CS atau pelanggan' };
     const ujiOrder = () => {
-      const p = $('#foUji', el).value, out = $('#foHasil', el);
+      const p = $('#foUji', el).value, siapa = $('#foUjiOleh', el).value, out = $('#foHasil', el);
       if (!p.trim()) { out.innerHTML = 'Tempel contoh pesan untuk melihat apakah dihitung closing.'; return; }
       const r = rapi(p); const g = grupOrder();
-      const i = g.findIndex((k) => k.every((x) => r.includes(rapi(x).trim())));
+      const alasan = g.map((k) => {
+        if (!(k.oleh === 'semua' || k.oleh === siapa)) return `hanya dihitung bila dikirim ${OLEH[k.oleh]}`;
+        const kurang = k.kata.filter((x) => !r.includes(rapi(x).trim()));
+        if (kurang.length) return 'kurang: ' + kurang.map((x) => '"' + esc(x) + '"').join(', ');
+        const kosong = k.wajib.filter((x) => !isianTerisi(p, x));
+        if (kosong.length) return 'isian belum terisi: ' + kosong.map((x) => '"' + esc(x) + '"').join(', ');
+        return '';
+      });
+      const i = alasan.indexOf('');
       out.innerHTML = i >= 0 ? `<span class="ok-txt">${icon('check')}Dihitung closing · cocok dengan Format ${i + 1}</span>`
-        : `<span class="bad-txt">Tidak dihitung closing.${g.map((k, j) => { const kurang = k.filter((x) => !r.includes(rapi(x).trim())); return ` Format ${j + 1} kurang: ${kurang.map((x) => '"' + esc(x) + '"').join(', ')}.`; }).join('')}</span>`;
+        : `<span class="bad-txt">Tidak dihitung closing.${alasan.map((a, j) => ` Format ${j + 1}: ${a}.`).join('')}</span>`;
     };
     const drawFo = () => {
       foList.innerHTML = grup.map((g, i) => `${i ? '<div class="fo-atau"><span>ATAU</span></div>' : ''}
-        <div class="fo-item"><div class="fo-top"><b>Format ${i + 1}</b>${grup.length > 1 ? `<button type="button" class="btn sm ghost" data-fo-hapus="${i}">${icon('trash')}Hapus</button>` : ''}</div>
-        <textarea data-fo="${i}" rows="3" placeholder="${i ? 'Formulir Pemesanan&#10;Rincian Order' : 'FORMAT ORDER&#10;Nama&#10;Alamat'}">${esc(g.join('\n'))}</textarea>
-        <small class="muted">Satu kata/kalimat per baris · semua harus ada di pesan CS</small></div>`).join('');
+        <div class="fo-item" data-i="${i}"><div class="fo-top"><b>Format ${i + 1}</b>${grup.length > 1 ? `<button type="button" class="btn sm ghost" data-fo-hapus="${i}">${icon('trash')}Hapus</button>` : ''}</div>
+        <textarea data-k="kata" rows="3" placeholder="${i ? 'Formulir Pemesanan&#10;Rincian Order' : 'FORMAT ORDER&#10;Nama&#10;Alamat'}">${esc(g.kata.join('\n'))}</textarea>
+        <small class="muted">Satu kata/kalimat per baris · semua harus ada di pesan</small>
+        <div class="fo-opsi">
+          <label>Dikirim oleh<select data-k="oleh">${Object.entries(OLEH).map(([k, v]) => `<option value="${k}" ${g.oleh === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+          <label>Isian wajib terisi<input data-k="wajib" value="${esc(g.wajib.join(', '))}" placeholder="mis. Nama"></label>
+        </div>
+        <small class="muted">Isian wajib: formulir kosong (mis. "Nama :" belum diisi) tidak dihitung closing. Kosongkan bila tidak perlu.</small></div>`).join('');
       $$('[data-fo-hapus]', foList).forEach((b) => (b.onclick = () => { ambilGrup(); grup.splice(Number(b.dataset.foHapus), 1); drawFo(); ujiOrder(); }));
     };
     drawFo(); ujiOrder();
-    $('#foTambah', el).onclick = () => { ambilGrup(); grup.push([]); drawFo(); foList.querySelector(`textarea[data-fo="${grup.length - 1}"]`).focus(); };
-    foList.addEventListener('input', ujiOrder); $('#foUji', el).oninput = ujiOrder;
+    $('#foTambah', el).onclick = () => { ambilGrup(); grup.push(keObj([])); drawFo(); foList.querySelector(`.fo-item[data-i="${grup.length - 1}"] textarea`).focus(); };
+    foList.addEventListener('input', ujiOrder); foList.addEventListener('change', ujiOrder); $('#foUji', el).oninput = ujiOrder; $('#foUjiOleh', el).onchange = ujiOrder;
     $('#kwPesan', el).oninput = coba; $('#kwNama', el).oninput = coba; $('#cl', el).addEventListener('input', (e) => { if (e.target.tagName === 'TEXTAREA' || e.target.type === 'checkbox') coba(); });
   };
 
