@@ -43,12 +43,11 @@ export function showLogin(root, onDone, mode = 'masuk') {
     <main class="lg-main"><div class="lg-box"><form class="lg-form" id="lf" novalidate></form>
       <div class="lg-trust">
         <div class="lg-trust-row">
-          <span><i>${icon('lock')}</i><b>Koneksi terenkripsi</b><small>HTTPS/SSL di setiap halaman</small></span>
-          <span><i>${icon('shield')}</i><b>Data bisnis privat</b><small>Hanya Anda & tim yang Anda beri akses</small></span>
-          <span><i>${icon('card')}</i><b>Pembayaran aman</b><small>Diproses gerbang pembayaran Mayar</small></span>
+          <span><i>${icon('lock')}</i><b>Koneksi terenkripsi</b></span>
+          <span><i>${icon('shield')}</i><b>Data bisnis privat</b></span>
+          <span><i>${icon('card')}</i><b>Pembayaran aman</b></span>
         </div>
-        <div class="lg-bayar"><span>QRIS</span><span>Virtual Account</span><span>Transfer bank</span><span>E-wallet</span></div>
-        <p>Kata sandi disimpan terenkripsi dan tidak bisa dilihat siapa pun, termasuk kami. Data kartu & rekening Anda tidak pernah melewati server kami.</p>
+        <div class="lg-bayar"><small>Pembayaran bisa via:</small><span>QRIS</span><span>Virtual Account</span><span>Transfer bank</span><span>E-wallet</span></div>
       </div>
       ${tombolInstall('lg-install')}
       <p class="lg-foot">aventra · PT. Klinhome Indonesia</p></div></main></div>`;
