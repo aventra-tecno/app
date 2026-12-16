@@ -21,6 +21,8 @@ const PENDEK = { 'Semua lead': 'Semua', 'Semua chat': 'Semua', 'Belum dibalas': 
 const JENIS = { foto: ['image', 'Foto'], video: ['image', 'Video'], suara: ['mic', 'Pesan suara'], dokumen: ['file', 'Dokumen'], stiker: ['image', 'Stiker'], lokasi: ['file', 'Lokasi'], kontak: ['file', 'Kontak'], lainnya: ['file', 'Pesan'] };
 
 // pelanggan menunggu balasan (pesan terakhir dari pelanggan, < 24 jam)
+// lead dari iklan Meta (landing / klik-ke-WA / iklan diketahui) → Purchase dikirim ke Meta
+const dariMeta = (l) => !!(l && (l.click_id || l.ctwa_clid || l.ad_id || ['lp', 'api', 'ctwa'].includes(l.sumber)));
 const menunggu = (c) => {
   if (c.last_from_me || c.selesai) return '';
   const m = Math.floor((Date.now() - Date.parse(c.last_at)) / 60000);
@@ -240,11 +242,12 @@ export async function render(el, ctx) {
         ${wa ? `<span class="ib-wa-badge" title="Masuk ke nomor CS ${esc(wa.label)} · ${esc(wa.phone || '')}">${icon('chat')}${esc(wa.label)}</span>` : ''}
       </header>
       <div class="ib-lead">
-        ${l ? (l.paid_at ? '' : `<div class="ib-act">
-            <select class="mini" data-f="stage">${['A', 'B', 'C', 'D'].map((k) => `<option value="${k}" ${l.stage === k ? 'selected' : ''}>${k} · ${TAHAP[k]}</option>`).join('')}</select>
-            <select class="mini" data-f="alasan"><option value="">Alasan –</option>${Object.entries(ALASAN).map(([k, v]) => `<option value="${k}" ${String(l.alasan) === k ? 'selected' : ''}>${k} · ${v}</option>`).join('')}</select>
-            <button class="btn green sm" id="ibLunas">${icon('check')}Lunas</button></div>`)
-          : '<div class="ib-act"><button class="btn sm primary" id="ibCatat">' + icon('plus') + 'Catat sebagai lead</button></div>'}
+        ${l?.paid_at ? `<div class="ib-act ib-lunas-ok">${icon('check')}<span><b>Lunas${l.nilai ? ' · ' + rp(l.nilai) : ''}</b><small>${l.purchase_sent_at ? 'Purchase terkirim ke Meta' : dariMeta(l) ? 'belum terkirim ke Meta' : 'bukan dari iklan · tidak dikirim ke Meta'}</small></span>
+            ${dariMeta(l) && !l.purchase_sent_at ? `<button class="btn sm primary" id="ibLunas">${icon('send')}Kirim ke Meta</button>` : ''}</div>`
+          : `<div class="ib-act">
+            <select class="mini" data-f="stage" aria-label="Tahap"><option value="" ${!l ? 'selected' : ''} disabled>Tahap –</option>${['A', 'B', 'C', 'D'].map((k) => `<option value="${k}" ${l?.stage === k ? 'selected' : ''}>${k} · ${esc(TAHAP[k])}</option>`).join('')}</select>
+            <select class="mini" data-f="alasan" aria-label="Alasan"><option value="">Alasan –</option>${Object.entries(ALASAN).map(([k, v]) => `<option value="${k}" ${String(l?.alasan) === k ? 'selected' : ''}>${k} · ${esc(v)}</option>`).join('')}</select>
+            <button class="btn green sm" id="ibLunas" title="${l && dariMeta(l) ? 'Tandai lunas & kirim Purchase ke Meta' : 'Tandai lunas (bukan dari iklan: tidak dikirim ke Meta)'}">${icon('check')}Lunas</button></div>`}
         ${(() => { const a = (chat.selesai ? `<button class="btn sm ib-selesai on" id="ibSelesai" title="Chat ini tidak dihitung menunggu balasan. Klik untuk membatalkan.">${icon('check')}Selesai</button>`
           : !chat.last_from_me ? `<button class="btn sm ib-selesai" id="ibSelesai" title="Pelanggan tidak perlu dibalas lagi">${icon('check')}Tandai selesai</button>` : '')
           + (['owner', 'admin'].includes(ctx.state.role) && !sebabAbaikan(chat) ? `<button class="btn sm ib-bukan" id="ibBukan" title="Teman, karyawan, kurir, supplier … tidak dihitung">${icon('eye')}Bukan pelanggan</button>` : '');
@@ -309,20 +312,27 @@ export async function render(el, ctx) {
       adaLebih = lama.length >= 30; pesan = lama.concat(pesan);
       const h = box.scrollHeight; drawChat(false); const b2 = $('#ibMsgs', chatEl); b2.scrollTop = b2.scrollHeight - h;
     };
+    // chat tanpa lead → dibuatkan lead saat CS memilih tahap/alasan atau menekan Lunas
+    const pastiLead = async () => {
+      if (chat.lead) return chat.lead;
+      const nl = await api.leadDariChat(chat.id);
+      chat.lead = nl; chat.lead_id = nl.id; const di = chats.find((x) => x.id === chat.id); if (di) { di.lead = nl; di.lead_id = nl.id; }
+      return nl;
+    };
     $$('select[data-f]', chatEl).forEach((s) => (s.onchange = async () => {
       const patch = { [s.dataset.f]: s.value === '' ? null : s.dataset.f === 'alasan' ? Number(s.value) : s.value };
-      try { await api.updateLead(l.id, patch); Object.assign(l, patch); toast('Tersimpan'); drawList(); } catch (e) { toast(e.message, 'err'); }
+      try { const ld = await pastiLead(); await api.updateLead(ld.id, patch); Object.assign(ld, patch); toast('Tersimpan'); drawList(); drawChat(false); }
+      catch (e) { toast(/lead_dari_chat/.test(e.message) ? 'Jalankan update-1.49.sql dulu' : e.message, 'err'); }
     }));
     if (!l) saran();
     const ed = $('#ibEdit', chatEl);
     if (ed && l) ed.onclick = () => openPelanggan(l, () => { drawChat(false); drawList(); });
     const lunas = $('#ibLunas', chatEl);
-    if (lunas) lunas.onclick = () => openPaidModal({ ...l, nama: l.nama || chat.nama, phone: l.phone || chat.phone }, [], () => buka(chat.id, true));
-    const catat = $('#ibCatat', chatEl);
-    if (catat) catat.onclick = () => {
-      openLeadModal(state, {}, () => { toast('Lead tercatat. Tanda muncul setelah pesan berikutnya masuk.'); });
-      const f = document.querySelector('#lf');
-      if (f) { f.phone.value = hp(chat.phone); f.nama.value = chat.nama || ''; if (chat.wa_number_id) f.wa.value = chat.wa_number_id; }
+    if (lunas) lunas.onclick = async () => {
+      lunas.disabled = true;
+      try { const ld = await pastiLead(); openPaidModal({ ...ld, nama: ld.nama || chat.nama, phone: ld.phone || chat.phone }, [], () => buka(chat.id, true)); }
+      catch (e) { toast(/lead_dari_chat/.test(e.message) ? 'Jalankan update-1.49.sql dulu' : e.message, 'err'); }
+      finally { lunas.disabled = false; }
     };
   };
   // ---------- saran: chat tanpa kode ↔ klik tombol WA beberapa menit sebelumnya ----------

@@ -307,7 +307,8 @@ export function openPaidModal(lead, leads, onDone) {
 async function sendPaid(id, nilai, onDone) {
   try {
     const r = await api.markPaid(id, nilai);
-    if (r.terkirim || r.sudah_terkirim) toast('Lunas tersimpan & Purchase terkirim ke Meta');
+    if (r.alasan === 'bukan_iklan') toast('Lunas tersimpan · bukan dari iklan, tidak dikirim ke Meta');
+    else if (r.terkirim || r.sudah_terkirim) toast('Lunas tersimpan & Purchase terkirim ke Meta');
     else toast('Lunas tersimpan, tapi gagal kirim ke Meta. Cek Log Event.', 'warn');
   } catch (err) { toast(err.message, 'err'); }
   onDone?.();

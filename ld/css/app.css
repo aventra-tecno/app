@@ -1409,3 +1409,10 @@ html.mode-sa, html.mode-sa body { background: #EEF1F6; }
   .ver-baru { left: 12px !important; right: 12px !important; transform: none !important; min-width: 0; width: auto !important;
     bottom: calc(100px + env(safe-area-inset-bottom)) !important; animation: vbMasuk .3s ease-out; box-shadow: 0 12px 30px rgba(5, 30, 25, .35) !important; }
 }
+
+/* v1.51.0 · inbox: tahap/alasan/lunas di semua chat */
+.ib-lunas-ok { display: flex; align-items: center; gap: 8px; color: #15803D; }
+.ib-lunas-ok > .ic { width: 20px; height: 20px; flex: none; background: #DCFCE7; border-radius: 50%; padding: 3px; }
+.ib-lunas-ok span { display: grid; line-height: 1.25; flex: 1; min-width: 0; }
+.ib-lunas-ok small { color: var(--muted); font-size: 12px; }
+.ib-lunas-ok .btn { flex: none; }
