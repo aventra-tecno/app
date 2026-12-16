@@ -19,9 +19,24 @@ const pesanError = (m) => ({
 }[m] || (/rate limit/i.test(m) ? 'Terlalu sering. Tunggu beberapa menit lalu coba lagi.' : m));
 
 export function showLogin(root, onDone, mode = 'masuk') {
-  root.innerHTML = `<div class="login-pg"><div class="lg-box"><form class="lg-form" id="lf" novalidate></form>
-    ${tombolInstall('lg-install')}
-    <p class="lg-foot">aventra · PT. Klinhome Indonesia</p></div></div>`;
+  root.innerHTML = `<div class="login-pg">
+    <aside class="lg-side" aria-hidden="true">
+      <img class="lg-side-logo" src="img/logo-full-light.png" alt="" onerror="this.remove()">
+      <div class="lg-side-isi">
+        <span class="lg-chip">Leads · WhatsApp · Meta</span>
+        <h2>Setiap chat jelas asalnya,<br>setiap closing jelas hasilnya.</h2>
+        <ul class="lg-poin">
+          <li><i>${icon('chat')}</i><span><b>Inbox WA terpantau</b>Chat iklan, organik & pelanggan lama terpisah otomatis</span></li>
+          <li><i>${icon('chart')}</i><span><b>Data Chat harian</b>Chat masuk, closing & orderan per cabang</span></li>
+          <li><i>${icon('check')}</i><span><b>Purchase ke Meta</b>Iklan belajar dari pelanggan yang benar-benar bayar</span></li>
+        </ul>
+      </div>
+      <small>aventra · PT. Klinhome Indonesia</small>
+    </aside>
+    <main class="lg-main"><div class="lg-box"><form class="lg-form" id="lf" novalidate></form>
+      <p class="lg-aman">${icon('lock')}Koneksi aman · data bisnis Anda privat</p>
+      ${tombolInstall('lg-install')}
+      <p class="lg-foot">aventra · PT. Klinhome Indonesia</p></div></main></div>`;
   pasangInstall(root);
   const f = root.querySelector('#lf');
   const head = (t, s) => `<div class="lg-brand">${logo}<h1>${t}</h1><p>${s}</p></div>`;
