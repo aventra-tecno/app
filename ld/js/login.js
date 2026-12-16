@@ -41,12 +41,20 @@ export function showLogin(root, onDone, mode = 'masuk') {
       <small>aventra · PT. Klinhome Indonesia</small>
     </aside>
     <main class="lg-main"><div class="lg-box"><form class="lg-form" id="lf" novalidate></form>
-      <p class="lg-aman">${icon('lock')}Koneksi aman · data bisnis Anda privat</p>
+      <div class="lg-trust">
+        <div class="lg-trust-row">
+          <span><i>${icon('lock')}</i><b>Koneksi terenkripsi</b><small>HTTPS/SSL di setiap halaman</small></span>
+          <span><i>${icon('shield')}</i><b>Data bisnis privat</b><small>Hanya Anda & tim yang Anda beri akses</small></span>
+          <span><i>${icon('card')}</i><b>Pembayaran aman</b><small>Diproses gerbang pembayaran Mayar</small></span>
+        </div>
+        <div class="lg-bayar"><span>QRIS</span><span>Virtual Account</span><span>Transfer bank</span><span>E-wallet</span></div>
+        <p>Kata sandi disimpan terenkripsi dan tidak bisa dilihat siapa pun, termasuk kami. Data kartu & rekening Anda tidak pernah melewati server kami.</p>
+      </div>
       ${tombolInstall('lg-install')}
       <p class="lg-foot">aventra · PT. Klinhome Indonesia</p></div></main></div>`;
   pasangInstall(root);
   const f = root.querySelector('#lf');
-  const head = (t, s) => `<div class="lg-brand">${logo}<h1>${t}</h1><p>${s}</p></div>`;
+  const head = (t, s) => `<div class="lg-brand">${logo}<h1>${t}</h1>${s ? `<p>${s}</p>` : ''}</div>`;
   const sibuk = (b, teks) => { b.disabled = !!teks; if (teks) { b.dataset.asli = b.textContent; b.textContent = teks; } else b.textContent = b.dataset.asli; };
 
   function draw(m) {
@@ -62,7 +70,8 @@ export function showLogin(root, onDone, mode = 'masuk') {
         <button class="btn primary lg-btn" id="kirim">${sudahBayar ? 'Buat akun & mulai' : daftar ? 'Lanjut pilih paket' : 'Masuk'}</button>
         <div class="lg-or"><span>atau</span></div>
         <button type="button" class="btn lg-btn ghost2" id="swap">${daftar ? 'Sudah punya akun? Masuk' : 'Buat akun baru'}</button>`;
-      f.querySelector('#swap').onclick = () => draw(daftar ? 'masuk' : 'daftar');
+      // v1.57.1: "Buat akun baru" = alur yang sama dengan landing page (pilih paket → bayar → buat akun)
+      f.querySelector('#swap').onclick = () => draw(daftar ? 'masuk' : 'beli');
       if (sudahBayar) cekBayar();
       const l = f.querySelector('#lupa'); if (l) l.onclick = (e) => { e.preventDefault(); draw('lupa'); };
       f.onsubmit = async (e) => {
@@ -135,7 +144,7 @@ export function showLogin(root, onDone, mode = 'masuk') {
 
   // halaman beli paket (tanpa akun): pilih paket → data diri → bayar di Mayar
   async function beliPaket() {
-    f.innerHTML = `${langkahBeli(1)}${head('Pilih paket', 'Bayar dulu, akun dibuat setelahnya')}<div class="loading">Memuat paket…</div>`;
+    f.innerHTML = `${langkahBeli(1)}${head('Pilih paket', '')}<div class="loading">Memuat paket…</div>`;
     f.closest('.lg-box').classList.add('lebar');
     let paket = [], tingkat = [];
     try { [paket, tingkat] = await Promise.all([api.hargaPaket(), api.tingkatPaket()]); } catch (err) { toast(err.message, 'err'); }
@@ -146,7 +155,7 @@ export function showLogin(root, onDone, mode = 'masuk') {
     let pilih = tingkat.some((k) => k.kode === k0) ? k0 : (tingkat.find((k) => k.kode === 'growth') || tingkat[0])?.kode;
     let bulan = DUR.some(([d]) => d === Number(b0)) ? Number(b0) : DUR.some(([d]) => d === 12) ? 12 : DUR[0]?.[0];
     const rp = (n) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
-    f.innerHTML = `${langkahBeli(1)}${head('Pilih paket', 'Bayar dulu, akun dibuat setelahnya')}
+    f.innerHTML = `${langkahBeli(1)}${head('Pilih paket', '')}
       <div class="seg dur-seg bl-dur" id="blDur">${DUR.map(([b, l]) => `<button type="button" data-b="${b}">${l}</button>`).join('')}</div>
       <div class="bl-paket" id="blPaket"></div>
       ${field('users', 'nama', 'text', 'Nama Anda', 'required maxlength="60" autocomplete="name"')}
@@ -162,8 +171,8 @@ export function showLogin(root, onDone, mode = 'masuk') {
         const p = paket.find((x) => x.tingkat === k.kode && x.bulan === bulan), p1 = paket.find((x) => x.tingkat === k.kode && x.bulan === 1);
         return `<label class="bl-kartu ${p ? '' : 'off'}"><input type="radio" name="tk" value="${k.kode}" ${k.kode === pilih && p ? 'checked' : ''} ${p ? '' : 'disabled'}>
           <span class="bl-nama">${esc(k.nama)}${k.kode === 'growth' ? '<em>Paling dipilih</em>' : ''}</span>
-          <span class="bl-harga">${p ? rp(p.harga) : '—'}</span>
-          <small>${p && bulan > 1 ? `≈ ${rp(Math.round(p.harga / bulan / 1000) * 1000)}/bulan${p1 && p.harga < p1.harga * bulan ? ` · hemat ${rp(p1.harga * bulan - p.harga)}` : ''}` : esc(k.slogan || '/bulan')}</small></label>`;
+          <span class="bl-harga">${p ? `${rp(bulan > 1 ? Math.round(p.harga / bulan / 1000) * 1000 : p.harga)}<i>/bulan</i>` : '—'}</span>
+          <small>${p ? (bulan > 1 ? `Dibayar ${rp(p.harga)} untuk ${DUR.find(([d]) => d === bulan)?.[1]}${p1 && p.harga < p1.harga * bulan ? ` · <b>hemat ${rp(p1.harga * bulan - p.harga)}</b>` : ''}` : 'Dibayar per bulan') : ''}</small></label>`;
       }).join('');
       f.querySelectorAll('input[name=tk]').forEach((r) => (r.onchange = () => { pilih = r.value; }));
     };
