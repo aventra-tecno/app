@@ -1609,3 +1609,7 @@ input, select, textarea, button { font-family: inherit; }
   .lg-form.bl-2 .bl-sub { display: block; font-weight: 800; font-size: 15px; color: #0B4A40; }
   .login-pg.pg-lebar .lg-trust { max-width: 640px; width: 100%; justify-self: center; }
 }
+
+/* v1.59.2 · setara per bulan di ringkasan */
+.bl-perbulan { margin: 2px 0 0; padding: 7px 10px; border-radius: 9px; background: #E8F8EE; color: #14532D; font-size: 12.5px; text-align: center; }
+.bl-perbulan b { color: #0B4A40; }

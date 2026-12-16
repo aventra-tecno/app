@@ -196,7 +196,8 @@ export function showLogin(root, onDone, mode = 'masuk') {
       box.innerHTML = `<div><span>Harga paket</span><b>${rp(p.harga)}</b></div>
         ${r?.ok ? `<div class="hemat"><span>Promo ${esc(r.kode)}${r.jenis === 'persen' ? ` (${r.nilai}%)` : ''}</span><b>−${rp(r.potongan)}</b></div>` : ''}
         ${r && !r.ok ? `<p class="bl-promo-gagal">${icon('alert')}${esc(r.alasan || 'Kode promo tidak berlaku')}</p>` : ''}
-        <div class="total"><span>Total dibayar</span><b>${rp(r?.ok ? r.total : p.harga)}</b></div>`;
+        <div class="total"><span>Total dibayar</span><b>${rp(r?.ok ? r.total : p.harga)}</b></div>
+        ${p.bulan > 1 ? `<p class="bl-perbulan">Setara <b>${rp(Math.round((r?.ok ? r.total : p.harga) / p.bulan))}/bulan</b> selama ${p.bulan === 12 ? '1 tahun' : p.bulan + ' bulan'}${r?.ok ? ` · hemat ${rp(Math.round(r.potongan / p.bulan))}/bulan` : ''}</p>` : ''}`;
       f.querySelector('#kirim').textContent = `Bayar ${rp(r?.ok ? r.total : p.harga)}`;
     };
     f.querySelector('#blPakai').onclick = ringkas;

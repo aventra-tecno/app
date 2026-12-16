@@ -474,10 +474,9 @@ function pasangPromo(list) {
   if (!Array.isArray(list) || !list.length) return;
   PROMO = list[0];
   const bar = document.getElementById('promoBar');
-  const sampai = PROMO.sampai ? ' · berlaku s/d ' + new Date(PROMO.sampai).toLocaleDateString('id-ID', { day: 'numeric', month: 'long' }) : '';
   const syarat = [PROMO.min_bulan ? `min. ${PROMO.min_bulan === 12 ? '1 tahun' : PROMO.min_bulan + ' bulan'}` : '', PROMO.tingkat && PROMO.tingkat.length ? 'paket ' + PROMO.tingkat.map((x) => x[0].toUpperCase() + x.slice(1)).join('/') : ''].filter(Boolean).join(', ');
   const esc = (x) => String(x || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  bar.innerHTML = `<span class="pb-isi">🎁 <b>${esc(PROMO.judul || (PROMO.jenis === 'persen' ? 'Diskon ' + PROMO.nilai + '%' : 'Potongan ' + rp(PROMO.nilai)))}</b>${PROMO.keterangan ? ' — ' + esc(PROMO.keterangan) : ''}${syarat ? ' (' + esc(syarat) + ')' : ''}${sampai}</span>
+  bar.innerHTML = `<span class="pb-isi">🎁 <b>${esc(PROMO.judul || (PROMO.jenis === 'persen' ? 'Diskon ' + PROMO.nilai + '%' : 'Potongan ' + rp(PROMO.nilai)))}</b>${PROMO.keterangan ? ' — ' + esc(PROMO.keterangan) : ''}${syarat ? ' (' + esc(syarat) + ')' : ''}</span>
     <button type="button" class="pb-kode" id="pbSalin" title="Salin kode">${esc(PROMO.kode)} <small>salin</small></button>`;
   bar.hidden = false;
   document.getElementById('pbSalin').onclick = async (e) => { try { await navigator.clipboard.writeText(PROMO.kode); e.currentTarget.querySelector('small').textContent = 'tersalin ✓'; } catch { /* abaikan */ } };
