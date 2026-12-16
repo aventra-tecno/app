@@ -1594,3 +1594,18 @@ input, select, textarea, button { font-family: inherit; }
 .bl-ringkas .total { padding-top: 8px; margin-top: 2px; border-top: 1px dashed #D3DED9; font-size: 15px; } .bl-ringkas .total span { color: #10231F; font-weight: 700; } .bl-ringkas .total b { font-size: 17px; color: #0B4A40; }
 .bl-promo-gagal { margin: 0; display: flex; gap: 6px; align-items: center; color: #B45309; font-size: 12.5px; } .bl-promo-gagal .ic { width: 14px; height: 14px; }
 .pm-tk { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+
+/* v1.59.1 · beli paket melebar di desktop */
+.bl-kiri, .bl-kanan { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.bl-sub { display: none; }
+@media (min-width: 1000px) {
+  .login-pg.pg-lebar { grid-template-columns: 1fr !important; }
+  .login-pg.pg-lebar .lg-side { display: none; }
+  .login-pg.pg-lebar .lg-main .lg-foot { display: block; }
+  .login-pg.pg-lebar .lg-box.lebar { max-width: 1040px; }
+  .lg-form.bl-2 { grid-template-columns: 1.15fr 1fr; column-gap: 32px; padding: 32px 36px 30px; }
+  .lg-form.bl-2 > :not(.bl-kiri):not(.bl-kanan) { grid-column: 1 / -1; }
+  .lg-form.bl-2 .bl-kanan { position: sticky; top: 20px; padding-left: 32px; border-left: 1px solid #E8EFEC; }
+  .lg-form.bl-2 .bl-sub { display: block; font-weight: 800; font-size: 15px; color: #0B4A40; }
+  .login-pg.pg-lebar .lg-trust { max-width: 640px; width: 100%; justify-self: center; }
+}

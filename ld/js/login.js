@@ -156,11 +156,13 @@ export function showLogin(root, onDone, mode = 'masuk') {
     let pilih = tingkat.some((k) => k.kode === k0) ? k0 : (tingkat.find((k) => k.kode === 'growth') || tingkat[0])?.kode;
     let bulan = DUR.some(([d]) => d === Number(b0)) ? Number(b0) : DUR.some(([d]) => d === 12) ? 12 : DUR[0]?.[0];
     const rp = (n) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+    f.classList.add('bl-2'); root.querySelector('.login-pg').classList.add('pg-lebar');
     f.innerHTML = `${langkahBeli(1)}${head('Pilih paket', '')}
-      <div class="seg dur-seg bl-dur" id="blDur">${DUR.map(([b, l]) => `<button type="button" data-b="${b}">${l}</button>`).join('')}</div>
+      <div class="bl-kiri"><div class="seg dur-seg bl-dur" id="blDur">${DUR.map(([b, l]) => `<button type="button" data-b="${b}">${l}</button>`).join('')}</div>
       <div class="bl-paket" id="blPaket"></div>
       ${promos.length ? `<div class="bl-promo-hint">${promos.slice(0, 2).map((x) => `<div><span class="bl-gift">${icon('spark')}</span><span class="grow"><b>${esc(x.judul || 'Promo')}</b><small>Kode <b class="pm-kode">${esc(x.kode)}</b>${x.keterangan ? ' · ' + esc(x.keterangan) : ''}${x.sampai ? ` · s/d ${new Date(x.sampai).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}` : ''}</small></span><button type="button" class="btn sm" data-tempel="${esc(x.kode)}">Tempel</button></div>`).join('')}</div>` : ''}
       <div class="bl-kode"><label class="fi"><span class="fi-ic">${icon('tag')}</span><input name="promo" maxlength="20" placeholder="Kode promo (opsional)" autocomplete="off"></label><button type="button" class="btn" id="blPakai">Pakai</button></div>
+      </div><div class="bl-kanan"><div class="bl-sub">Data Anda</div>
       <div class="bl-ringkas" id="blRingkas"></div>
       ${field('users', 'nama', 'text', 'Nama Anda', 'required maxlength="60" autocomplete="name"')}
       ${field('store', 'bisnis', 'text', 'Nama bisnis (mis. Kilau Clean)', 'required maxlength="60" autocomplete="organization"')}
@@ -168,7 +170,7 @@ export function showLogin(root, onDone, mode = 'masuk') {
       ${field('phone', 'hp', 'tel', 'Nomor HP / WhatsApp', 'required inputmode="tel" autocomplete="tel"')}
       <button class="btn primary lg-btn" id="kirim">Bayar sekarang</button>
       <p class="lg-kecil">Bayar lewat Mayar (QRIS, transfer bank, e-wallet). Setelah lunas, Anda menerima email dan diarahkan membuat akun dengan <b>email yang sama</b>.</p>
-      <button type="button" class="btn lg-btn ghost2" id="keMasuk">Sudah punya akun? Masuk</button>`;
+      <button type="button" class="btn lg-btn ghost2" id="keMasuk">Sudah punya akun? Masuk</button></div>`;
     const gambar = () => {
       f.querySelectorAll('#blDur button').forEach((b) => b.classList.toggle('on', Number(b.dataset.b) === bulan));
       f.querySelector('#blPaket').innerHTML = tingkat.map((k) => {
@@ -203,7 +205,7 @@ export function showLogin(root, onDone, mode = 'masuk') {
     f.querySelectorAll('[data-tempel]').forEach((b) => (b.onclick = () => { f.promo.value = b.dataset.tempel; ringkas(); }));
     f.querySelector('#blPaket').addEventListener('change', ringkas);
     f.querySelector('#blDur').onclick = (e) => { const b = e.target.closest('[data-b]'); if (b) { bulan = Number(b.dataset.b); gambar(); ringkas(); } };
-    f.querySelector('#keMasuk').onclick = () => { history.replaceState(null, '', location.pathname); f.closest('.lg-box').classList.remove('lebar'); draw('masuk'); };
+    f.querySelector('#keMasuk').onclick = () => { history.replaceState(null, '', location.pathname); f.closest('.lg-box').classList.remove('lebar'); f.classList.remove('bl-2'); root.querySelector('.login-pg').classList.remove('pg-lebar'); draw('masuk'); };
     gambar();
     const qPromo = new URLSearchParams(location.search).get('promo');
     if (qPromo) f.promo.value = qPromo.toUpperCase();

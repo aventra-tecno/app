@@ -110,6 +110,7 @@ section { padding: 80px 0; }
 .promo-bar[hidden] { display: none; }
 .pb-kode { font: inherit; font-weight: 800; letter-spacing: .08em; background: #fff; color: #3D2A00; border: 1.5px dashed #9A6B00; border-radius: 8px; padding: 3px 10px; cursor: pointer; }
 .pb-kode small { font-weight: 600; letter-spacing: 0; opacity: .7; margin-left: 4px; }
+.promo-kartu i { font-style: normal; font-weight: 500; white-space: nowrap; }
 .promo-kartu { align-self: start; background: #FFF4D6; color: #6B4A00; border: 1px dashed #F2B01E; font-size: 12.5px; font-weight: 600; padding: 6px 10px; border-radius: 10px; line-height: 1.4; }
 /* harga */
 .harga { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; max-width: 980px; margin: 0 auto; }
@@ -440,6 +441,7 @@ let TK = [
 const H0 = { starter: [149000, 425000, 805000, 1430000], growth: [349000, 995000, 1885000, 3350000], scale: [999000, 2845000, 5395000, 9590000] };
 let HP = Object.entries(H0).flatMap(([k, v]) => [1, 3, 6, 12].map((b, i) => ({ tingkat: k, bulan: b, harga: v[i] })));
 let bulan = 12;
+const promoTotal = (h) => Math.max(h - (PROMO.jenis === 'persen' ? Math.round(h * PROMO.nilai / 100) : PROMO.nilai), 0);
 function gambarHarga() {
   document.querySelectorAll('#dur button').forEach((b) => b.classList.toggle('on', Number(b.dataset.b) === bulan));
   document.getElementById('daftarHarga').innerHTML = TK.map((k) => {
@@ -456,7 +458,7 @@ function gambarHarga() {
       <div class="rp">${rpPendek(p.harga / bulan)}<small> /bulan</small></div>
       <div class="ket">${bulan > 1 ? `Dibayar ${rp(p.harga)} per ${bulan === 12 ? 'tahun' : bulan + ' bulan'}` : 'Dibayar per bulan'}</div>
       ${hemat > 0 ? `<span class="hemat">Hemat ${rp(hemat)} dibanding bulanan</span>` : ''}
-      ${promoBerlaku(k.kode, bulan) ? `<span class="promo-kartu">🎁 Pakai kode <b>${PROMO.kode}</b>: ${PROMO.jenis === 'persen' ? 'diskon ' + PROMO.nilai + '%' : 'potongan ' + rp(PROMO.nilai)} → <b>${rp(Math.max(p.harga - (PROMO.jenis === 'persen' ? Math.round(p.harga * PROMO.nilai / 100) : PROMO.nilai), 0))}</b></span>` : ''}
+      ${promoBerlaku(k.kode, bulan) ? `<span class="promo-kartu">🎁 Pakai kode <b>${PROMO.kode}</b>: ${PROMO.jenis === 'persen' ? 'diskon ' + PROMO.nilai + '%' : 'potongan ' + rp(PROMO.nilai)} → <b>${rp(Math.round(promoTotal(p.harga) / bulan))}/bulan</b>${bulan > 1 ? ` <i>(total ${rp(promoTotal(p.harga))})</i>` : ''}</span>` : ''}
       <ul>${f.map(([ok, l]) => `<li class="${ok ? '' : 'tidak'}">${l}</li>`).join('')}</ul>
       <a class="btn btn-utama" href="${urlDaftar(k.kode + '_' + bulan)}" data-daftar-paket data-nilai="${p.harga}" data-nama="${(k.nama + ' ' + bulan + ' bulan').replace(/"/g, '')}">Pilih ${k.nama.replace(/</g, '&lt;')}</a></div>`;
   }).join('');
