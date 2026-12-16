@@ -18,7 +18,7 @@ const lalu = (iso) => {
 // dipanggil dari panel super admin (app.js · routeSA) dengan sub = bagian yang dibuka
 export async function render(el, ctx) {
   if (!ctx.state.superadmin) { el.innerHTML = '<div class="card"><b>Khusus super admin</b></div>'; return; }
-  const fn = { ringkasan, bisnis, pengguna, harga, bayar, bot, email, pixel, umum, tagihan, masukan, tutorial }[ctx.sub] || ringkasan;
+  const fn = { ringkasan, bisnis, pengguna, harga, bayar, bot, email, pixel, umum, tagihan, masukan, tutorial, promo }[ctx.sub] || ringkasan;
   el.innerHTML = '<div class="loading">Memuat…</div>';
   try { await fn(el, ctx); }
   catch (e) { el.innerHTML = `<div class="note bad"><div>${esc(e.message)}${/function|does not exist|relation/i.test(e.message) ? '. Jalankan update SQL terbaru dulu.' : ''}</div></div>`; }
@@ -671,4 +671,63 @@ async function tutorial(el, { state } = {}) {
   };
   f.addEventListener('change', (e) => { if (e.target.name && (!e.target.value.trim() || ytId(e.target.value))) simpan(true); });
   f.onsubmit = async (e) => { e.preventDefault(); await simpan(); };
+}
+
+// ---------------------------------------------------------------- Kode promo (v1.59.0)
+async function promo(el, ctx) {
+  const [list0, tk] = await Promise.all([api.sa('sa_promo'), api.tingkatPaket()]);
+  const list = list0.map((k) => ({ ...k, kuota: k.kuota === '' || k.kuota == null ? null : Number(k.kuota), mulai: k.mulai || null, sampai: k.sampai || null }));
+  const tgl = (d) => (d ? new Date(d).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+  const nilaiTeks = (k) => (k.jenis === 'persen' ? `${k.nilai}%` : rp(k.nilai));
+  const status = (k) => !k.aktif ? ['', 'Nonaktif'] : k.sampai && Date.parse(k.sampai) < Date.now() ? ['', 'Berakhir'] : k.kuota != null && k.dipakai >= k.kuota ? ['warn', 'Kuota habis'] : k.mulai && Date.parse(k.mulai) > Date.now() ? ['info', 'Terjadwal'] : ['ok', 'Aktif'];
+  el.innerHTML = `<div class="stack">
+    <div class="card"><div class="row-between"><h3>${icon('spark')}Kode promo</h3><button class="btn primary sm" id="pmBaru">${icon('plus')}Buat kode promo</button></div>
+      <p class="muted small">Dipakai di halaman isi data sebelum bayar & di Pengaturan › Langganan. Centang <b>Tampil di landing</b> supaya promo muncul di landing page dan disarankan di halaman isi data.</p>
+      ${list.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Kode</th><th>Potongan</th><th>Berlaku untuk</th><th>Masa berlaku</th><th>Terpakai</th><th>Status</th><th></th></tr></thead><tbody>
+        ${list.map((k) => { const st = status(k); return `<tr>
+          <td data-l="Kode"><b class="pm-kode">${esc(k.kode)}</b>${k.tampil_landing ? ' <span class="badge info">Landing</span>' : ''}<small class="block muted">${esc(k.judul || '')}</small></td>
+          <td data-l="Potongan">${nilaiTeks(k)}</td>
+          <td data-l="Berlaku untuk">${k.tingkat?.length ? k.tingkat.map((x) => esc(tk.find((t) => t.kode === x)?.nama || x)).join(', ') : 'Semua paket'}${k.min_bulan ? ` · min. ${k.min_bulan} bln` : ''}</td>
+          <td data-l="Masa berlaku">${!k.mulai && !k.sampai ? 'Tanpa batas' : `${k.mulai ? tgl(k.mulai) : 'sekarang'} – ${k.sampai ? tgl(k.sampai) : 'seterusnya'}`}</td>
+          <td data-l="Terpakai">${num(k.dipakai)}${k.kuota != null ? ` / ${num(k.kuota)}` : ''}</td>
+          <td data-l="Status"><span class="badge ${st[0]}">${st[1]}</span></td>
+          <td class="act"><button class="btn sm" data-ubah="${esc(k.kode)}">${icon('edit')}Ubah</button><button class="btn sm danger-ghost" data-hapus="${esc(k.kode)}">${icon('trash')}</button></td></tr>`; }).join('')}
+      </tbody></table></div>` : '<p class="muted">Belum ada kode promo.</p>'}
+    </div></div>`;
+  const tglInput = (d) => (d ? new Date(Date.parse(d) - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10) : '');
+  const form = (k = {}) => {
+    const baru = !k.kode;
+    const m = modal(baru ? 'Buat kode promo' : 'Ubah ' + k.kode, `<form class="form" id="pmF">
+      <div class="row2"><label>Kode<input name="kode" required maxlength="20" pattern="[A-Za-z0-9_-]{3,20}" value="${esc(k.kode || '')}" ${baru ? '' : 'readonly'} placeholder="HEMAT20" style="text-transform:uppercase"></label>
+        <label>Judul singkat<input name="judul" maxlength="60" value="${esc(k.judul || '')}" placeholder="Diskon 20% paket tahunan"></label></div>
+      <div class="row2"><label>Jenis potongan<select name="jenis"><option value="persen" ${k.jenis !== 'nominal' ? 'selected' : ''}>Persen (%)</option><option value="nominal" ${k.jenis === 'nominal' ? 'selected' : ''}>Rupiah (Rp)</option></select></label>
+        <label>Nilai<input name="nilai" type="number" min="1" required value="${k.nilai || ''}" placeholder="20"></label></div>
+      <div class="field-lbl">Berlaku untuk paket</div>
+      <div class="pm-tk">${tk.map((t) => `<label class="check"><input type="checkbox" name="tk" value="${esc(t.kode)}" ${!k.tingkat?.length || k.tingkat.includes(t.kode) ? 'checked' : ''}><span>${esc(t.nama)}</span></label>`).join('')}</div>
+      <div class="row2"><label>Durasi minimal<select name="min_bulan"><option value="">Semua durasi</option>${[3, 6, 12].map((b) => `<option value="${b}" ${k.min_bulan === b ? 'selected' : ''}>${b === 12 ? '1 tahun' : b + ' bulan'}</option>`).join('')}</select></label>
+        <label>Kuota pemakaian<input name="kuota" type="number" min="1" value="${k.kuota ?? ''}" placeholder="kosong = tanpa batas"></label></div>
+      <div class="row2"><label>Mulai<input name="mulai" type="date" value="${tglInput(k.mulai)}"></label><label>Sampai<input name="sampai" type="date" value="${tglInput(k.sampai)}"></label></div>
+      <label>Keterangan (tampil di landing)<input name="keterangan" maxlength="120" value="${esc(k.keterangan || '')}" placeholder="Khusus pendaftar bulan ini"></label>
+      <label class="check"><input type="checkbox" name="aktif" ${k.aktif !== false ? 'checked' : ''}><span>Aktif</span></label>
+      <label class="check"><input type="checkbox" name="tampil_landing" ${k.tampil_landing ? 'checked' : ''}><span>Tampil di landing page & halaman isi data</span></label>
+      <button class="btn primary block">Simpan</button></form>`);
+    const f = m.el.querySelector('#pmF');
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      const semua = [...f.querySelectorAll('[name=tk]')], pilih = semua.filter((x) => x.checked).map((x) => x.value);
+      if (!pilih.length) return toast('Pilih minimal 1 paket', 'err');
+      const p = { kode: f.kode.value.trim().toUpperCase(), judul: f.judul.value.trim(), keterangan: f.keterangan.value.trim(), jenis: f.jenis.value, nilai: Number(f.nilai.value),
+        tingkat: pilih.length === semua.length ? [] : pilih, min_bulan: f.min_bulan.value, kuota: f.kuota.value,
+        mulai: f.mulai.value ? f.mulai.value + 'T00:00:00+07:00' : '', sampai: f.sampai.value ? f.sampai.value + 'T23:59:59+07:00' : '',
+        aktif: f.aktif.checked, tampil_landing: f.tampil_landing.checked };
+      if (p.jenis === 'persen' && p.nilai > 100) return toast('Persen maksimal 100', 'err');
+      try { await api.sa('sa_simpan_promo', { p }); m.close(); toast('Kode promo tersimpan'); promo(el, ctx); } catch (err) { toast(err.message, 'err'); }
+    };
+  };
+  $('#pmBaru', el).onclick = () => form();
+  $$('[data-ubah]', el).forEach((b) => (b.onclick = () => form(list.find((x) => x.kode === b.dataset.ubah))));
+  $$('[data-hapus]', el).forEach((b) => (b.onclick = async () => {
+    if (!confirm(`Hapus kode ${b.dataset.hapus}? (Kode yang sudah pernah dipakai hanya dinonaktifkan.)`)) return;
+    try { await api.sa('sa_hapus_promo', { p_kode: b.dataset.hapus }); toast('Dihapus'); promo(el, ctx); } catch (err) { toast(err.message, 'err'); }
+  }));
 }

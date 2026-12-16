@@ -147,7 +147,8 @@ export function showLogin(root, onDone, mode = 'masuk') {
     f.innerHTML = `${langkahBeli(1)}${head('Pilih paket', '')}<div class="loading">Memuat paket…</div>`;
     f.closest('.lg-box').classList.add('lebar');
     let paket = [], tingkat = [];
-    try { [paket, tingkat] = await Promise.all([api.hargaPaket(), api.tingkatPaket()]); } catch (err) { toast(err.message, 'err'); }
+    let promos = [];
+    try { [paket, tingkat, promos] = await Promise.all([api.hargaPaket(), api.tingkatPaket(), api.promoLanding()]); } catch (err) { toast(err.message, 'err'); }
     paket = paket.filter((p) => p.tingkat && p.hari >= 30);
     tingkat = tingkat.filter((k) => k.aktif !== false && paket.some((p) => p.tingkat === k.kode));
     const DUR = [[1, '1 bulan'], [3, '3 bulan'], [6, '6 bulan'], [12, '1 tahun']].filter(([b]) => paket.some((p) => p.bulan === b));
@@ -158,6 +159,9 @@ export function showLogin(root, onDone, mode = 'masuk') {
     f.innerHTML = `${langkahBeli(1)}${head('Pilih paket', '')}
       <div class="seg dur-seg bl-dur" id="blDur">${DUR.map(([b, l]) => `<button type="button" data-b="${b}">${l}</button>`).join('')}</div>
       <div class="bl-paket" id="blPaket"></div>
+      ${promos.length ? `<div class="bl-promo-hint">${promos.slice(0, 2).map((x) => `<div><span class="bl-gift">${icon('spark')}</span><span class="grow"><b>${esc(x.judul || 'Promo')}</b><small>Kode <b class="pm-kode">${esc(x.kode)}</b>${x.keterangan ? ' · ' + esc(x.keterangan) : ''}${x.sampai ? ` · s/d ${new Date(x.sampai).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}` : ''}</small></span><button type="button" class="btn sm" data-tempel="${esc(x.kode)}">Tempel</button></div>`).join('')}</div>` : ''}
+      <div class="bl-kode"><label class="fi"><span class="fi-ic">${icon('tag')}</span><input name="promo" maxlength="20" placeholder="Kode promo (opsional)" autocomplete="off"></label><button type="button" class="btn" id="blPakai">Pakai</button></div>
+      <div class="bl-ringkas" id="blRingkas"></div>
       ${field('users', 'nama', 'text', 'Nama Anda', 'required maxlength="60" autocomplete="name"')}
       ${field('store', 'bisnis', 'text', 'Nama bisnis (mis. Kilau Clean)', 'required maxlength="60" autocomplete="organization"')}
       ${field('mail', 'email', 'email', 'Email (dipakai untuk login nanti)', 'required autocomplete="email"')}
@@ -176,9 +180,34 @@ export function showLogin(root, onDone, mode = 'masuk') {
       }).join('');
       f.querySelectorAll('input[name=tk]').forEach((r) => (r.onchange = () => { pilih = r.value; }));
     };
-    f.querySelector('#blDur').onclick = (e) => { const b = e.target.closest('[data-b]'); if (b) { bulan = Number(b.dataset.b); gambar(); } };
+    // kode promo: total dibayar = harga − potongan
+    let promoOk = null;
+    const ringkas = async () => {
+      const box = f.querySelector('#blRingkas'), p = paket.find((x) => x.tingkat === pilih && x.bulan === bulan);
+      const kode = f.promo.value.trim().toUpperCase();
+      promoOk = null;
+      if (!p) { box.innerHTML = ''; return; }
+      let r = null;
+      if (kode) { box.innerHTML = '<small class="muted">Mengecek kode promo…</small>'; try { r = await api.cekPromo(kode, p.kode); } catch (err) { r = { ok: false, alasan: err.message }; } }
+      if (kode !== f.promo.value.trim().toUpperCase()) return;   // sudah diganti lagi
+      if (r?.ok) promoOk = r.kode;
+      box.innerHTML = `<div><span>Harga paket</span><b>${rp(p.harga)}</b></div>
+        ${r?.ok ? `<div class="hemat"><span>Promo ${esc(r.kode)}${r.jenis === 'persen' ? ` (${r.nilai}%)` : ''}</span><b>−${rp(r.potongan)}</b></div>` : ''}
+        ${r && !r.ok ? `<p class="bl-promo-gagal">${icon('alert')}${esc(r.alasan || 'Kode promo tidak berlaku')}</p>` : ''}
+        <div class="total"><span>Total dibayar</span><b>${rp(r?.ok ? r.total : p.harga)}</b></div>`;
+      f.querySelector('#kirim').textContent = `Bayar ${rp(r?.ok ? r.total : p.harga)}`;
+    };
+    f.querySelector('#blPakai').onclick = ringkas;
+    f.promo.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ringkas(); } });
+    f.promo.addEventListener('input', () => { if (!f.promo.value.trim()) ringkas(); });
+    f.querySelectorAll('[data-tempel]').forEach((b) => (b.onclick = () => { f.promo.value = b.dataset.tempel; ringkas(); }));
+    f.querySelector('#blPaket').addEventListener('change', ringkas);
+    f.querySelector('#blDur').onclick = (e) => { const b = e.target.closest('[data-b]'); if (b) { bulan = Number(b.dataset.b); gambar(); ringkas(); } };
     f.querySelector('#keMasuk').onclick = () => { history.replaceState(null, '', location.pathname); f.closest('.lg-box').classList.remove('lebar'); draw('masuk'); };
     gambar();
+    const qPromo = new URLSearchParams(location.search).get('promo');
+    if (qPromo) f.promo.value = qPromo.toUpperCase();
+    ringkas();
     f.onsubmit = async (e) => {
       e.preventDefault(); if (!f.reportValidity()) return;
       const p = paket.find((x) => x.tingkat === pilih && x.bulan === bulan);
@@ -187,7 +216,8 @@ export function showLogin(root, onDone, mode = 'masuk') {
       lacak('checkout', 'InitiateCheckout', { currency: 'IDR', value: p.harga, content_name: p.nama, content_ids: [p.kode], content_type: 'product' });
       try {
         const ck = Object.fromEntries(document.cookie.split('; ').map((x) => x.split('=')));
-        const r = await api.beliPaket({ aksi: 'beli', paket: p.kode, nama: f.nama.value.trim(), bisnis: f.bisnis.value.trim(), email: f.email.value.trim(), hp: f.hp.value, fbp: ck._fbp, fbc: ck._fbc });
+        if (f.promo.value.trim() && !promoOk) { await ringkas(); if (!promoOk) { sibuk(b); return toast('Kode promo tidak berlaku. Hapus atau ganti kodenya.', 'err'); } }
+        const r = await api.beliPaket({ aksi: 'beli', paket: p.kode, kode_promo: promoOk || undefined, nama: f.nama.value.trim(), bisnis: f.bisnis.value.trim(), email: f.email.value.trim(), hp: f.hp.value, fbp: ck._fbp, fbc: ck._fbc });
         try { localStorage.setItem('ld_nama_bisnis', f.bisnis.value.trim()); localStorage.setItem('ld_kode_bayar', r.kode || ''); } catch { /* abaikan */ }
         if (r.link && r.link !== '#') location.href = r.link; else { toast('Tagihan dibuat (mode demo)'); sibuk(b); }
       } catch (err) { toast(err.message, 'err'); sibuk(b); }

@@ -1575,3 +1575,22 @@ input, select, textarea, button { font-family: inherit; }
 .lg-side h2 { font-size: 31px; font-weight: 700; letter-spacing: -.02em; line-height: 1.22; }
 .lg-poin b { font-weight: 700; }
 @media (max-width: 760px) { .byr-head h1 { font-size: 19px; } }
+
+/* v1.59.0 · kode promo */
+.bl-promo-hint { display: grid; gap: 6px; }
+.bl-promo-hint > div { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: linear-gradient(135deg, #FFF8E1, #FFF1C9); border: 1px dashed #F2B01E; }
+.bl-promo-hint .grow { display: grid; min-width: 0; line-height: 1.3; } .bl-promo-hint .grow b { font-size: 13.5px; color: #5C3D00; } .bl-promo-hint small { font-size: 12px; color: #7A5A10; }
+.bl-gift { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: #F2B01E; color: #fff; flex: none; } .bl-gift .ic { width: 16px; height: 16px; }
+.pm-kode { font-family: ui-monospace, Menlo, monospace; letter-spacing: .06em; background: #fff; border: 1px solid #F2D27A; border-radius: 6px; padding: 0 6px; color: #5C3D00; }
+.bl-promo-hint .btn { flex: none; background: #fff; border-color: #F2B01E; color: #7A5300; font-weight: 700; }
+.bl-kode { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.bl-kode .fi input { text-transform: uppercase; letter-spacing: .04em; }
+.bl-kode .fi input::placeholder { text-transform: none; letter-spacing: 0; }
+.bl-kode > .btn { height: 48px; padding: 0 18px; border-radius: 12px; font-weight: 700; }
+.bl-ringkas { display: grid; gap: 6px; padding: 12px 14px; border-radius: 14px; background: #F5F9F7; border: 1px solid #E1EAE6; font-size: 13.5px; }
+.bl-ringkas:empty { display: none; }
+.bl-ringkas > div { display: flex; justify-content: space-between; gap: 10px; } .bl-ringkas span { color: var(--muted, #5F6F6A); }
+.bl-ringkas .hemat span, .bl-ringkas .hemat b { color: #15803D; }
+.bl-ringkas .total { padding-top: 8px; margin-top: 2px; border-top: 1px dashed #D3DED9; font-size: 15px; } .bl-ringkas .total span { color: #10231F; font-weight: 700; } .bl-ringkas .total b { font-size: 17px; color: #0B4A40; }
+.bl-promo-gagal { margin: 0; display: flex; gap: 6px; align-items: center; color: #B45309; font-size: 12.5px; } .bl-promo-gagal .ic { width: 14px; height: 14px; }
+.pm-tk { display: flex; flex-wrap: wrap; gap: 6px 14px; }

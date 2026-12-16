@@ -203,6 +203,8 @@ const real = {
     if (!r.ok || j.error) throw new Error(j.error || 'Gagal menghubungi server pembayaran');
     return j;
   },
+  async cekPromo(kode, paket) { const c = await client(); return must(await c.rpc('hitung_promo', { p_kode: kode, p_paket: paket })); },
+  async promoLanding() { try { const c = await client(); const { data } = await c.rpc('promo_landing'); return Array.isArray(data) ? data : []; } catch { return []; } },
   async klaimPembayaran(tid, kode) { const c = await client(); const { data, error } = await c.rpc('klaim_pembayaran', { p_tenant: tid, p_kode: kode || null }); return error ? null : data; },
   async timAkun(body) {
     const c = await client(); const s = (await c.auth.getSession()).data.session;
@@ -640,6 +642,9 @@ const demo = {
       case 'sa_atur_tingkat': S.bisnis.find((b) => b.id === a.p_tenant).tingkat = a.p_tingkat || null; return null;
       case 'sa_simpan_paket': { const p = { kode: a.p_kode, nama: a.p_nama, harga: a.p_harga, hari: a.p_hari, catatan: a.p_catatan, urut: a.p_urut, aktif: a.p_aktif }; const i = S.paket.findIndex((x) => x.kode === a.p_kode); if (i >= 0) S.paket[i] = p; else S.paket.push(p); return null; }
       case 'sa_tagihan': return S.tagihan.slice();
+      case 'sa_promo': return (S.promo ||= [{ kode: 'HEMAT20', judul: 'Diskon 20% paket tahunan', keterangan: 'Khusus pendaftar Desember', jenis: 'persen', nilai: 20, tingkat: null, min_bulan: 12, mulai: null, sampai: new Date(Date.now() + 15 * 864e5).toISOString(), kuota: 50, dipakai: 7, aktif: true, tampil_landing: true }]).map((x) => ({ ...x }));
+      case 'sa_simpan_promo': { S.promo ||= []; const i = S.promo.findIndex((x) => x.kode === a.p.kode.toUpperCase()); const v = { dipakai: 0, ...(S.promo[i] || {}), ...a.p, kode: a.p.kode.toUpperCase() }; if (i >= 0) S.promo[i] = v; else S.promo.unshift(v); return null; }
+      case 'sa_hapus_promo': S.promo = (S.promo || []).filter((x) => x.kode !== a.p_kode); return null;
       case 'sa_masukan': return D.masukan.filter((m) => !a.p_status || m.status === a.p_status).map((m) => ({ ...m }));
       case 'sa_balas_masukan': { const m = D.masukan.find((x) => x.id === a.p_id); m.status = a.p_status; if (a.p_balasan?.trim()) { m.balasan = a.p_balasan.trim(); m.dibalas_at = new Date().toISOString(); } return null; }
       case 'sa_daftar_superadmin': return S.admin.slice();
@@ -719,6 +724,13 @@ const demo = {
   async members() { return wait(D.team.slice()); },
   async beliPaket(b) { await wait(); return b.aksi === 'beli' ? { ok: true, link: '#', kode: 'DEMO1234567890' } : { ok: true, status: 'lunas', email: 'pembeli@contoh.id', bisnis: 'Kilau Clean', paket: 'Growth 1 tahun' }; },
   async klaimPembayaran() { return null; },
+  async promoLanding() { return [{ kode: 'HEMAT20', judul: 'Diskon 20% paket tahunan', keterangan: 'Khusus pendaftar Desember', jenis: 'persen', nilai: 20, tingkat: null, min_bulan: 12, sampai: new Date(Date.now() + 15 * 864e5).toISOString() }]; },
+  async cekPromo(kode, paket) {
+    await wait(); const k = String(kode || '').trim().toUpperCase(); const p = (await this.hargaPaket()).find((x) => x.kode === paket);
+    if (k !== 'HEMAT20') return { ok: false, alasan: 'Kode promo tidak ditemukan' };
+    if (!p || p.bulan < 12) return { ok: false, alasan: 'Kode promo berlaku untuk durasi minimal 12 bulan' };
+    const v = Math.round(p.harga * 0.2); return { ok: true, kode: k, judul: 'Diskon 20% paket tahunan', harga: p.harga, potongan: v, total: p.harga - v };
+  },
   async timAkun(b) { await wait(); return { ok: true, status: b.aksi === 'buat' ? 'dibuat' : 'diubah' }; },
   async addMember(t, email, nama, role, jabatan, menus) { D.team.push({ user_id: null, undangan_id: 'u' + Date.now(), email, nama, role, jabatan, menus, status: 'diundang' }); return 'diundang'; },
   async updateMember(t, uid, nama, role, jabatan, menus) { const m = D.team.find((x) => x.user_id === uid); Object.assign(m, m.role === 'owner' ? { nama, jabatan } : { nama, role, jabatan, menus }); },

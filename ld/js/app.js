@@ -570,6 +570,7 @@ const SA_MENU = [
   { id: 'masukan', label: 'Usul & Bug', icon: 'spark' },
   { id: 'tutorial', label: 'Video Tutorial', icon: 'play' },
   { id: 'harga', label: 'Paket & Harga', icon: 'tag' },
+  { id: 'promo', label: 'Kode Promo', icon: 'spark' },
   { id: 'bayar', label: 'Pembayaran Mayar', icon: 'card' },
   { id: 'bot', label: 'Bot Telegram', icon: 'send' },
   { id: 'email', label: 'Email (Gmail)', icon: 'mail' },

@@ -105,6 +105,12 @@ section { padding: 80px 0; }
 .pita b { display: block; font-size: 30px; color: var(--hijau); letter-spacing: -.02em; }
 .pita span { font-size: 14px; color: rgba(255, 255, 255, .75); }
 
+/* promo */
+.promo-bar { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 14px; padding: 9px 16px; background: linear-gradient(90deg, #F2B01E, #FFD166); color: #3D2A00; font-size: 14px; text-align: center; }
+.promo-bar[hidden] { display: none; }
+.pb-kode { font: inherit; font-weight: 800; letter-spacing: .08em; background: #fff; color: #3D2A00; border: 1.5px dashed #9A6B00; border-radius: 8px; padding: 3px 10px; cursor: pointer; }
+.pb-kode small { font-weight: 600; letter-spacing: 0; opacity: .7; margin-left: 4px; }
+.promo-kartu { align-self: start; background: #FFF4D6; color: #6B4A00; border: 1px dashed #F2B01E; font-size: 12.5px; font-weight: 600; padding: 6px 10px; border-radius: 10px; line-height: 1.4; }
 /* harga */
 .harga { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; max-width: 980px; margin: 0 auto; }
 .paket { background: #fff; border: 1px solid var(--garis); border-radius: 22px; padding: 26px; display: flex; flex-direction: column; gap: 10px; position: relative; }
@@ -238,6 +244,7 @@ footer a { color: rgba(255, 255, 255, .75); text-decoration: none; }
 </head>
 <body>
 
+<div class="promo-bar" id="promoBar" hidden></div>
 <header class="nav">
   <div class="wrap">
     <a class="logo" href="#"><img src="logo.png" alt="Aventra" onerror="this.outerHTML='aventra'"><b>LEADS</b></a>
@@ -400,7 +407,8 @@ document.getElementById('thn').textContent = new Date().getFullYear();
 // tombol daftar membawa parameter iklan (utm, fbclid) ke aplikasi
 const qs = location.search.replace(/^\?/, '');
 // v1.57: pilih paket → langsung halaman pembayaran (akun dibuat setelah bayar)
-const urlDaftar = (paket) => '../ld/?beli=' + encodeURIComponent(paket || '') + (paket ? '&paket=' + encodeURIComponent(paket) : '') + (qs ? '&' + qs : '');
+let PROMO = null;   // promo aktif dari super admin (tampil di landing)
+const urlDaftar = (paket) => '../ld/?beli=' + encodeURIComponent(paket || '') + (paket ? '&paket=' + encodeURIComponent(paket) : '') + (PROMO ? '&promo=' + encodeURIComponent(PROMO.kode) : '') + (qs ? '&' + qs : '');
 document.querySelectorAll('[data-daftar]').forEach((a) => {
   a.href = urlDaftar();
   a.addEventListener('click', () => lacak('lead', 'Lead', { content_name: 'Daftar Aventra Leads' }));
@@ -448,6 +456,7 @@ function gambarHarga() {
       <div class="rp">${rpPendek(p.harga / bulan)}<small> /bulan</small></div>
       <div class="ket">${bulan > 1 ? `Dibayar ${rp(p.harga)} per ${bulan === 12 ? 'tahun' : bulan + ' bulan'}` : 'Dibayar per bulan'}</div>
       ${hemat > 0 ? `<span class="hemat">Hemat ${rp(hemat)} dibanding bulanan</span>` : ''}
+      ${promoBerlaku(k.kode, bulan) ? `<span class="promo-kartu">🎁 Pakai kode <b>${PROMO.kode}</b>: ${PROMO.jenis === 'persen' ? 'diskon ' + PROMO.nilai + '%' : 'potongan ' + rp(PROMO.nilai)} → <b>${rp(Math.max(p.harga - (PROMO.jenis === 'persen' ? Math.round(p.harga * PROMO.nilai / 100) : PROMO.nilai), 0))}</b></span>` : ''}
       <ul>${f.map(([ok, l]) => `<li class="${ok ? '' : 'tidak'}">${l}</li>`).join('')}</ul>
       <a class="btn btn-utama" href="${urlDaftar(k.kode + '_' + bulan)}" data-daftar-paket data-nilai="${p.harga}" data-nama="${(k.nama + ' ' + bulan + ' bulan').replace(/"/g, '')}">Pilih ${k.nama.replace(/</g, '&lt;')}</a></div>`;
   }).join('');
@@ -456,9 +465,27 @@ function gambarHarga() {
     lacak('lead', 'Lead', { content_name: 'Daftar Aventra Leads' });
   }));
 }
+function promoBerlaku(tk, bl) {
+  return PROMO && (!PROMO.tingkat || !PROMO.tingkat.length || PROMO.tingkat.includes(tk)) && (!PROMO.min_bulan || bl >= PROMO.min_bulan);
+}
+function pasangPromo(list) {
+  if (!Array.isArray(list) || !list.length) return;
+  PROMO = list[0];
+  const bar = document.getElementById('promoBar');
+  const sampai = PROMO.sampai ? ' · berlaku s/d ' + new Date(PROMO.sampai).toLocaleDateString('id-ID', { day: 'numeric', month: 'long' }) : '';
+  const syarat = [PROMO.min_bulan ? `min. ${PROMO.min_bulan === 12 ? '1 tahun' : PROMO.min_bulan + ' bulan'}` : '', PROMO.tingkat && PROMO.tingkat.length ? 'paket ' + PROMO.tingkat.map((x) => x[0].toUpperCase() + x.slice(1)).join('/') : ''].filter(Boolean).join(', ');
+  const esc = (x) => String(x || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  bar.innerHTML = `<span class="pb-isi">🎁 <b>${esc(PROMO.judul || (PROMO.jenis === 'persen' ? 'Diskon ' + PROMO.nilai + '%' : 'Potongan ' + rp(PROMO.nilai)))}</b>${PROMO.keterangan ? ' — ' + esc(PROMO.keterangan) : ''}${syarat ? ' (' + esc(syarat) + ')' : ''}${sampai}</span>
+    <button type="button" class="pb-kode" id="pbSalin" title="Salin kode">${esc(PROMO.kode)} <small>salin</small></button>`;
+  bar.hidden = false;
+  document.getElementById('pbSalin').onclick = async (e) => { try { await navigator.clipboard.writeText(PROMO.kode); e.currentTarget.querySelector('small').textContent = 'tersalin ✓'; } catch { /* abaikan */ } };
+  document.querySelectorAll('[data-daftar]').forEach((a) => { a.href = urlDaftar(); });
+  gambarHarga();
+}
 document.getElementById('dur').onclick = (e) => { const b = e.target.closest('[data-b]'); if (b) { bulan = Number(b.dataset.b); gambarHarga(); } };
 gambarHarga();
 ambil('app_setting?select=nilai&kunci=eq.landing_cfg').then((r) => pasangPixel(r?.[0]?.nilai));
+ambil('rpc/promo_landing').then(pasangPromo);
 Promise.all([ambil('tingkat_paket?select=kode,nama,slogan,batas_wa,batas_bisnis,api,zoom_iklan,grup,urut&aktif=eq.true&order=urut'),
   ambil('harga_paket?select=tingkat,bulan,harga&aktif=eq.true&hari=gte.30&tingkat=not.is.null')]).then(([tk, hp]) => {
   if (Array.isArray(tk) && tk.length && Array.isArray(hp) && hp.length) {

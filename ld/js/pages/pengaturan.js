@@ -1025,6 +1025,9 @@ export async function langgananTab(el, ctx) {
       <div class="tk-grid" id="tkGrid"></div>
       ${Number(t.biaya_tambahan) ? `<div class="note warn"><div>Tagihan pertama ditambah <b>biaya aktivasi ${rp(t.biaya_tambahan)}</b> (sekali bayar).</div></div>` : ''}
       <label>Nomor HP untuk tagihan<input name="hp" required inputmode="tel" placeholder="08xxxxxxxxxx"></label>
+      <div id="lgPromoHint"></div>
+      <div class="bl-kode"><label class="fi"><span class="fi-ic">${icon('tag')}</span><input name="promo" maxlength="20" placeholder="Kode promo (opsional)" autocomplete="off"></label><button type="button" class="btn" id="lgPakai">Pakai</button></div>
+      <div class="bl-ringkas" id="lgRingkas"></div>
       <p class="muted small">Bayar lewat Mayar (QRIS, transfer bank, e-wallet). Masa aktif ditambahkan dari tanggal berakhir sekarang, jadi sisa hari tidak hilang. Ganti paket berlaku sejak pembayaran diterima.</p>
       <button class="btn primary" id="bayarBtn">${icon('card')}Bayar sekarang</button>
     </form>`}
@@ -1049,9 +1052,38 @@ export async function langgananTab(el, ctx) {
         ${p && p1 && bulan > 1 && p.harga < p1.harga * bulan ? `<span class="badge ok">Hemat ${rp(p1.harga * bulan - p.harga)}</span>` : ''}
         <ul class="tk-fitur">${fiturList(k).map(([ok, l]) => `<li class="${ok ? '' : 'tidak'}">${l}</li>`).join('')}</ul></label>`;
     }).join('');
-    grid.querySelectorAll('input[name=tk]').forEach((r) => (r.onchange = () => { pilih = r.value; }));
+    grid.querySelectorAll('input[name=tk]').forEach((r) => (r.onchange = () => { pilih = r.value; ringkasLg(); }));
+    ringkasLg();
   };
+  // kode promo (v1.59.0)
+  let promoOk = null;
+  async function ringkasLg() {
+    const box = $('#lgRingkas', el), fm = $('#bf', el); if (!box || !fm) return;
+    const p = paket.find((x) => x.tingkat === pilih && x.bulan === bulan), kode = fm.promo.value.trim().toUpperCase();
+    promoOk = null;
+    if (!p) { box.innerHTML = ''; return; }
+    let r = null;
+    if (kode) { try { r = await api.cekPromo(kode, p.kode); } catch (err) { r = { ok: false, alasan: err.message }; } }
+    if (kode !== fm.promo.value.trim().toUpperCase()) return;
+    if (r?.ok) promoOk = r.kode;
+    const biaya = Number(t.biaya_tambahan) || 0, total = (r?.ok ? r.total : p.harga) + biaya;
+    box.innerHTML = `<div><span>Harga paket</span><b>${rp(p.harga)}</b></div>${biaya ? `<div><span>Biaya aktivasi</span><b>${rp(biaya)}</b></div>` : ''}
+      ${r?.ok ? `<div class="hemat"><span>Promo ${esc(r.kode)}${r.jenis === 'persen' ? ` (${r.nilai}%)` : ''}</span><b>−${rp(r.potongan)}</b></div>` : ''}
+      ${r && !r.ok ? `<p class="bl-promo-gagal">${icon('alert')}${esc(r.alasan || 'Kode promo tidak berlaku')}</p>` : ''}
+      <div class="total"><span>Total dibayar</span><b>${rp(total)}</b></div>`;
+  }
   if ($('#dur', el)) { $('#dur', el).onclick = (e) => { const b = e.target.closest('[data-b]'); if (b) { bulan = Number(b.dataset.b); gambarPaket(); } }; gambarPaket(); }
+  if ($('#bf', el)) {
+    const fm = $('#bf', el);
+    $('#lgPakai', el).onclick = ringkasLg;
+    fm.promo.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ringkasLg(); } });
+    fm.promo.addEventListener('input', () => { if (!fm.promo.value.trim()) ringkasLg(); });
+    api.promoLanding().then((ps) => {
+      const h = $('#lgPromoHint', el); if (!h || !ps.length) return;
+      h.innerHTML = `<div class="bl-promo-hint">${ps.slice(0, 2).map((x) => `<div><span class="bl-gift">${icon('spark')}</span><span class="grow"><b>${esc(x.judul || 'Promo')}</b><small>Kode <b class="pm-kode">${esc(x.kode)}</b>${x.keterangan ? ' · ' + esc(x.keterangan) : ''}</small></span><button type="button" class="btn sm" data-tempel="${esc(x.kode)}">Tempel</button></div>`).join('')}</div>`;
+      h.querySelectorAll('[data-tempel]').forEach((b) => (b.onclick = () => { fm.promo.value = b.dataset.tempel; ringkasLg(); }));
+    });
+  }
   const segar = async () => {
     const fresh = (await api.tenants()).find((x) => x.id === t.id);
     if (fresh) Object.assign(t, { plan: fresh.plan, plan_until: fresh.plan_until });
@@ -1083,7 +1115,8 @@ export async function langgananTab(el, ctx) {
     btn.disabled = true; btn.textContent = 'Membuat tagihan…';
     lacak('checkout', 'InitiateCheckout', { currency: 'IDR', value: p.harga, content_name: p.nama, content_ids: [p.kode], content_type: 'product' });
     try {
-      const r = await api.langganan({ aksi: 'buat', tenant_id: t.id, paket: p.kode, hp: f.hp.value, ...cookieMeta() });
+      if (f.promo.value.trim() && !promoOk) { await ringkasLg(); if (!promoOk) { btn.disabled = false; btn.innerHTML = `${icon('card')}Bayar sekarang`; return toast('Kode promo tidak berlaku. Hapus atau ganti kodenya.', 'err'); } }
+      const r = await api.langganan({ aksi: 'buat', tenant_id: t.id, paket: p.kode, hp: f.hp.value, kode_promo: promoOk || undefined, ...cookieMeta() });
       if (r.link) location.href = r.link; else { toast('Tagihan dibuat (mode demo)'); langgananTab(el, ctx); }
     } catch (err) { toast(err.message, 'err'); btn.disabled = false; btn.innerHTML = `${icon('card')}Bayar sekarang`; }
   };
