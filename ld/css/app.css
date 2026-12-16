@@ -1552,3 +1552,4 @@ mark.sorot-kata { background: #FDE047; color: #3D2E00; padding: 0 2px; border-ra
 .lg-trust p { margin: 0; font-size: 11.5px; line-height: 1.45; text-align: center; color: rgba(232, 245, 239, .58); }
 .bl-nama em { white-space: nowrap; } .bl-nama { flex-wrap: wrap; row-gap: 2px; }
 .lg-bayar small { flex-basis: 100%; text-align: center; font-size: 11.5px; color: rgba(232, 245, 239, .65); margin-bottom: 2px; }
+.lg-bayar[hidden] { display: none; }

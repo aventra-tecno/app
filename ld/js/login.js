@@ -57,6 +57,7 @@ export function showLogin(root, onDone, mode = 'masuk') {
   const sibuk = (b, teks) => { b.disabled = !!teks; if (teks) { b.dataset.asli = b.textContent; b.textContent = teks; } else b.textContent = b.dataset.asli; };
 
   function draw(m) {
+    const byr = root.querySelector('.lg-bayar'); if (byr) byr.hidden = !['beli', 'daftar'].includes(m);   // metode bayar hanya saat buat akun
     if (m === 'masuk' || m === 'daftar') {
       const daftar = m === 'daftar';
       const sudahBayar = daftar && BAYAR.kode;
