@@ -572,7 +572,11 @@ const demo = {
   async updateTenant(id, p) { Object.assign(D.tenant, p); },
   async myRole() { return 'owner'; },
   async bootData() { return null; },
-  async myMember() { const m = D.team[0]; return { role: 'owner', nama: m.nama, jabatan: m.jabatan, menus: null, wa_ids: null }; },
+  async myMember() {
+    // ?demo=1&cs=1 → coba tampilan sebagai CS
+    if (new URLSearchParams(location.search).has('cs')) { const m = D.team[1]; return { role: 'cs', nama: m.nama, jabatan: m.jabatan, menus: ['leads', 'inbox', 'datachat'], wa_ids: null }; }
+    const m = D.team[0]; return { role: 'owner', nama: m.nama, jabatan: m.jabatan, menus: null, wa_ids: null };
+  },
   async aturCabang(t, uid, ids) { D.team.find((m) => m.user_id === uid).wa_ids = ids.length ? ids : null; },
   async aturCabangUndangan(t, id, ids) { D.team.find((m) => m.undangan_id === id).wa_ids = ids.length ? ids : null; },
   async buatKodeTelegram() { D.tenant.tg_kode = 'AV' + Math.random().toString(16).slice(2, 10).toUpperCase(); return D.tenant.tg_kode; },

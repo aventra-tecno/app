@@ -194,7 +194,7 @@ function renderShell() {
           ${state.tenants.length > 1
             ? `<select id="tenantSel" class="biz-select">${state.tenants.map((t) => `<option value="${t.id}" ${t.id === state.tenant.id ? 'selected' : ''}>${esc(t.nama)}</option>`).join('')}</select>`
             : `<div class="biz-name"><small>Bisnis</small><b>${esc(state.tenant.nama)}</b></div>`}
-          <button class="biz-add" id="bizAdd" title="Tambah bisnis baru" aria-label="Tambah bisnis baru">${icon('plus')}</button>
+          ${state.role !== 'cs' ? `<button class="biz-add" id="bizAdd" title="Tambah bisnis baru" aria-label="Tambah bisnis baru">${icon('plus')}</button>` : ''}
         </div>
       </div>
       <nav class="side-nav">${navHtml(pages)}</nav>
@@ -298,7 +298,7 @@ function renderShell() {
   };
   const ts = $('#tenantSel');
   if (ts) ts.onchange = () => gantiBisnis(ts.value);
-  $('#bizAdd').onclick = () => tambahBisnis();
+  if ($('#bizAdd')) $('#bizAdd').onclick = () => tambahBisnis();
 }
 async function gantiBisnis(id) {
   state.tenant = state.tenants.find((t) => t.id === id);
@@ -381,7 +381,7 @@ function lainnyaBisnis(pages) {
     ${tombolInstall('block sheet-install')}
     <div class="sheet-lbl">Bisnis</div>
     <div class="sheet-biz">${state.tenants.map((t) => `<button data-biz="${t.id}" class="${t.id === state.tenant.id ? 'on' : ''}">${icon('store')}<span>${esc(t.nama)}</span>${t.id === state.tenant.id ? icon('check') : ''}</button>`).join('')}
-      <button data-a="tambah" class="tambah">${icon('plus')}<span>Tambah bisnis</span></button></div>
+      ${state.role !== 'cs' ? `<button data-a="tambah" class="tambah">${icon('plus')}<span>Tambah bisnis</span></button>` : ''}</div>
     <div class="sheet-lbl">Menu</div>
     <div class="ik-grid">${lepas.map(item).join('')}${GRUP.map((g) => pages.filter((p) => p.grup === g.id).map(item).join('')).join('')}
       ${state.superadmin ? `<a class="ik-item sa" href="#/sa/ringkasan"><i>${icon('shield')}</i><span>Super Admin</span></a>` : ''}</div>
@@ -389,7 +389,7 @@ function lainnyaBisnis(pages) {
     <p class="sheet-ver">Aventra Leads v${APP_VERSION}${DEMO ? ' · DEMO' : ''}</p>`;
   const sh = lembar('Menu lainnya', html);
   sh.el.querySelectorAll('[data-biz]').forEach((b) => (b.onclick = () => { sh.tutup(); if (b.dataset.biz !== state.tenant.id) gantiBisnis(b.dataset.biz); }));
-  sh.el.querySelector('[data-a=tambah]').onclick = () => { sh.tutup(); tambahBisnis(); };
+  const tb = sh.el.querySelector('[data-a=tambah]'); if (tb) tb.onclick = () => { sh.tutup(); tambahBisnis(); };
   sh.el.querySelector('[data-a=nama]').onclick = () => { sh.tutup(); $('#meBtn').click(); };
   sh.el.querySelectorAll('[data-mk]').forEach((b) => (b.onclick = () => { sh.tutup(); bukaMasukan(state, b.dataset.mk); }));
   pasangInstall(sh.el);
@@ -421,6 +421,7 @@ function drawSync(busy = false) {
   const box = $('#syncBox'); if (!box) return;
   const t = state.tenant, info = String(t.last_sync_info || ''), gagal = info.startsWith('GAGAL');
   const isAdmin = state.role !== 'cs';
+  if (!isAdmin) { box.hidden = true; box.innerHTML = ''; return; }   // v1.54.2: status Meta khusus owner/admin
   if (!t.ad_account_id) { box.hidden = !isAdmin; box.innerHTML = `<span class="sync-dot off"></span><div class="sync-txt"><small>Data Meta</small><b>belum terhubung</b></div>${isAdmin ? `<a class="sync-btn" href="#/pengaturan">${icon('gear')}Atur</a>` : ''}`; return; }
   box.hidden = false;
   const when = t.last_sync_at ? `${new Date(t.last_sync_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} · ${lalu(t.last_sync_at)}` : 'belum pernah';
