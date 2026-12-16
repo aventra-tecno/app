@@ -243,7 +243,7 @@ export async function render(el, ctx) {
         ${wa ? `<span class="ib-wa-badge" title="Masuk ke nomor CS ${esc(wa.label)} · ${esc(wa.phone || '')}">${icon('chat')}${esc(wa.label)}</span>` : ''}
       </header>
       <div class="ib-lead">
-        ${l?.paid_at ? `<div class="ib-act ib-lunas-ok">${icon('check')}<span><b>Lunas${l.nilai ? ' · ' + rp(l.nilai) : ''}</b><small>${l.purchase_sent_at ? 'Purchase terkirim ke Meta' : dariMeta(l) ? 'belum terkirim ke Meta' : 'bukan dari iklan · tidak dikirim ke Meta'}</small></span>
+        ${mode !== 'leads' ? '' : l?.paid_at ? `<div class="ib-act ib-lunas-ok">${icon('check')}<span><b>Lunas${l.nilai ? ' · ' + rp(l.nilai) : ''}</b><small>${l.purchase_sent_at ? 'Purchase terkirim ke Meta' : dariMeta(l) ? 'belum terkirim ke Meta' : 'bukan dari iklan · tidak dikirim ke Meta'}</small></span>
             ${dariMeta(l) && !l.purchase_sent_at ? `<button class="btn sm primary" id="ibLunas">${icon('send')}Kirim ke Meta</button>` : ''}</div>`
           : `<div class="ib-act">
             <select class="mini" data-f="stage" aria-label="Tahap"><option value="" ${!l ? 'selected' : ''} disabled>Tahap –</option>${['A', 'B', 'C', 'D'].map((k) => `<option value="${k}" ${l?.stage === k ? 'selected' : ''}>${k} · ${esc(TAHAP[k])}</option>`).join('')}</select>
