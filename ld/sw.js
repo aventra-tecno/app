@@ -1,7 +1,7 @@
 // Aventra Leads · service worker
 // v1.43.0: cache-first (aplikasi langsung terbuka dari HP), versi baru dipasang di latar
 // lalu aplikasi menawarkan "Muat ulang". Library dari esm.sh ikut disimpan.
-const VERSION = 'ld-1.57.3';
+const VERSION = 'ld-1.58.0';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'js/app.js', 'js/api.js', 'js/ui.js', 'js/config.js',
   'js/pages/ringkasan.js', 'js/pages/funnel.js', 'js/pages/leads.js', 'js/pages/klik.js', 'js/pages/log.js', 'js/pages/pengaturan.js', 'js/pages/tim.js', 'js/pages/kinerja.js', 'js/pages/inbox.js', 'js/pages/pantau.js', 'js/pages/datachat.js', 'js/pages/superadmin.js', 'js/lonceng.js', 'js/pixel.js', 'js/login.js', 'js/masukan.js', 'js/pwa.js', 'js/tutorial.js', 'js/bidang.js',
   'img/icon-192.png', 'img/icon-512.png', 'img/logo-full-light.png', 'img/logo-full.png', 'img/favicon.ico'];
@@ -29,7 +29,7 @@ self.addEventListener('fetch', (e) => {
   const u = new URL(req.url);
 
   // library supabase-js dari esm.sh: pakai simpanan, perbarui di latar
-  if (u.hostname === 'esm.sh') {
+  if (u.hostname === 'esm.sh' || u.hostname === 'fonts.googleapis.com' || u.hostname === 'fonts.gstatic.com') {   // + font (v1.58)
     e.respondWith(caches.open(LIB).then(async (c) => {
       const lama = await c.match(req);
       const baru = fetch(req).then((r) => { if (r.ok) c.put(req, r.clone()); return r; }).catch(() => lama);

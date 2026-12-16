@@ -6,7 +6,7 @@
   --green: #14A44D; --green-bg: #E5F7EC; --red: #D63B3B; --red-bg: #FDECEC;
   --amber: #B7791F; --amber-bg: #FDF4E3; --blue-bg: #E7F6F1; --info: #2F6FD6; --info-bg: #EAF1FD;
   --r: 12px; --shadow: 0 1px 2px rgba(10, 60, 50, .05), 0 6px 18px rgba(10, 60, 50, .05);
-  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  font-family: "Plus Jakarta Sans", Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-size: 14px; }
@@ -1553,3 +1553,25 @@ mark.sorot-kata { background: #FDE047; color: #3D2E00; padding: 0 2px; border-ra
 .bl-nama em { white-space: nowrap; } .bl-nama { flex-wrap: wrap; row-gap: 2px; }
 .lg-bayar small { flex-basis: 100%; text-align: center; font-size: 11.5px; color: rgba(232, 245, 239, .65); margin-bottom: 2px; }
 .lg-bayar[hidden] { display: none; }
+
+/* v1.58.0 · tipografi: Plus Jakarta Sans — lebih luwes, judul lebih ringan */
+body { font-feature-settings: "ss01" on; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, .page-title, .tk-nama, .bl-nama { letter-spacing: -.012em; }
+input, select, textarea, button { font-family: inherit; }
+.dc-tbl, .tbl td, .kpi b, .tk-harga, .bl-harga, .dc-total-b b { font-variant-numeric: tabular-nums; }
+/* login: judul di bawah logo tidak terlalu besar */
+.lg-brand { gap: 4px; }
+.lg-logo { height: 30px; }
+.lg-brand h1 { font-size: 19px; font-weight: 700; letter-spacing: -.01em; margin-top: 8px; color: #10231F; }
+.lg-brand p { font-size: 13.5px; }
+.lg-brand::after { width: 28px; height: 2.5px; margin-top: 4px; }
+.lg-btn { font-size: 15px; font-weight: 700; letter-spacing: .005em; }
+.fi input { font-size: 15px; }
+.fi input::placeholder { color: #93A39D; font-weight: 400; }
+.lg-langkah { font-weight: 600; }
+.bl-nama { font-size: 14.5px; font-weight: 700; }
+.bl-harga { font-size: 15.5px; font-weight: 800; letter-spacing: -.01em; }
+.byr-head h1 { font-size: 23px; font-weight: 700; }
+.lg-side h2 { font-size: 31px; font-weight: 700; letter-spacing: -.02em; line-height: 1.22; }
+.lg-poin b { font-weight: 700; }
+@media (max-width: 760px) { .byr-head h1 { font-size: 19px; } }
