@@ -31,7 +31,7 @@ export async function render(el, ctx) {
         <div class="dc-sub">
           <div class="seg sm" id="dcMode"><button data-m="masuk" class="${mode === 'masuk' ? 'on' : ''}">Per tanggal chat masuk</button><button data-m="closing" class="${mode === 'closing' ? 'on' : ''}">Per tanggal format order</button></div>
           <button class="btn sm" id="dcCsv">${icon('download')}Unduh CSV</button>
-          <a class="small" href="#/pengaturan" id="dcAtur">Atur cara menghitung →</a>
+          ${['owner', 'admin'].includes(state.role) ? '<a class="small" href="#/pengaturan" id="dcAtur">Atur cara menghitung →</a>' : ''}
         </div>
       </div>
       <div class="dc-total"><div class="dc-total-h">JUMLAH TOTAL${cab ? ` · ${esc(cab.label)}` : ''}</div>
@@ -44,7 +44,7 @@ export async function render(el, ctx) {
   $('#dcPrev', el).onclick = () => { const d = new Date(Date.UTC(y, m - 2, 1)); bulan = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`; render(el, ctx); };
   $('#dcNext', el).onclick = () => { const d = new Date(Date.UTC(y, m, 1)); bulan = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`; render(el, ctx); };
   $('#dcMode', el).onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; mode = b.dataset.m; localStorage.setItem('ld_dc_mode', mode); render(el, ctx); };
-  $('#dcAtur', el).onclick = () => { try { sessionStorage.setItem('ld_set_tab', 'pantau'); } catch { /* abaikan */ } };
+  if ($('#dcAtur', el)) $('#dcAtur', el).onclick = () => { try { sessionStorage.setItem('ld_set_tab', 'pantau'); } catch { /* abaikan */ } };
 
   let rows;
   try { rows = await api.dataChat(t.id, dari, sampai, fWa || null, mode); }
