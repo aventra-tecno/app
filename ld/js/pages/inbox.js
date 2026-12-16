@@ -5,6 +5,7 @@ import { openLeadModal, openPaidModal, openPelanggan } from './leads.js';
 
 let fWa = '', fTanda = '', fCari = '', fTgl = '', fDari = '', fSampai = '', fBasis = 'mulai';
 let bukaId = null;
+let sorot = null;   // pesan yang ditandai dari Pantau Chat: { chat, id, at, cocok, aturan, gulir }
 let selIk = { c: '', a: '', d: '' };
 let bukaFilter = false;
 let timer = 0;
@@ -260,7 +261,8 @@ export async function render(el, ctx) {
         ${pesan.map((m, i) => {
           const hari = new Date(m.at).toDateString() !== (pesan[i - 1] ? new Date(pesan[i - 1].at).toDateString() : '');
           return `${hari ? `<div class="ib-day">${new Date(m.at).toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' })}</div>` : ''}
-          <div class="ib-msg ${m.from_me ? 'me' : 'them'}">
+          <div class="ib-msg ${m.from_me ? 'me' : 'them'} ${sorot && sorot.id === m.id ? 'ib-sorot' : ''}" data-mid="${m.id}">
+            ${sorot && sorot.id === m.id ? `<div class="ib-note sorot">${icon('alert')}Temuan Pantau${sorot.aturan ? ': ' + esc(sorot.aturan) : ''}</div>` : ''}
             ${m.ctwa ? `<div class="ib-note ctwa">Dari iklan CTWA${chat.ad_name ? ': ' + esc(chat.ad_name) : ''}</div>` : ''}
             ${alasan?.kj?.some((k) => k.mulai_msg === m.id) ? `<div class="ib-note pemicu-iklan">${icon('tag')}Pemicu: ${NAMA_JENIS[alasan.kj.find((k) => k.mulai_msg === m.id).jenis] || 'chat baru'}</div>` : ''}
             ${alasan?.kj?.some((k) => k.closing_msg === m.id) ? `<div class="ib-note pemicu-close">${icon('check')}Pemicu closing (format order)</div>` : ''}
@@ -273,7 +275,12 @@ export async function render(el, ctx) {
       </div>
       <footer class="ib-foot">${icon('lock')}Hanya baca · balas dari HP / WhatsApp CS. Isi chat disimpan ${esc(state.tenant.wa_simpan_hari || 60)} hari.</footer>`;
     const box = $('#ibMsgs', chatEl);
-    if (gulirBawah) box.scrollTop = box.scrollHeight;
+    if (sorot?.id && sorot.gulir) {
+      const t = box.querySelector(`[data-mid="${sorot.id}"]`);
+      if (t && sorot.cocok && sorot.cocok !== 'pesan dihapus') { const bb = t.querySelector('.ib-bubble'); if (bb && !bb.querySelector('mark.sorot-kata')) bb.innerHTML = bb.innerHTML.replace(/(<mark class="pemicu">)/g, '$1').replace(new RegExp(String(sorot.cocok).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\d(?=\d)/g, '$&[ .-]?'), 'i'), (x) => `<mark class="sorot-kata">${x}</mark>`); }
+      if (t) { sorot.gulir = false; box.scrollTop = Math.max(0, t.offsetTop - box.clientHeight / 2 + t.offsetHeight / 2); t.classList.add('kedip'); setTimeout(() => t.classList.remove('kedip'), 2600); }
+      else if (gulirBawah) box.scrollTop = box.scrollHeight;
+    } else if (gulirBawah) box.scrollTop = box.scrollHeight;
     const bs = $('#ibSelesai', chatEl);
     if (bs) bs.onclick = async () => {
       const jadi = !chat.selesai; bs.disabled = true;
@@ -408,6 +415,17 @@ export async function render(el, ctx) {
       if (bukaId !== id) return;
       if (chat?.id !== id) infoBuka = false;
       chat = c; pesan = m; adaLebih = m.length >= 30; alasan = a;
+      if (sorot && sorot.chat !== id) sorot = null;
+      if (sorot && !segar) {
+        // muat pesan lebih lama sampai pesan temuan ikut tampil (maks. 15 halaman)
+        const ketemu = () => pesan.find((x) => (sorot.msg && x.id === sorot.msg)) || (!sorot.msg && sorot.at ? pesan.find((x) => Math.abs(Date.parse(x.at) - Date.parse(sorot.at)) < 2000) : null);
+        for (let n = 0; !ketemu() && adaLebih && n < 15 && pesan.length && Date.parse(pesan[0].at) > Date.parse(sorot.at || 0) - 1; n++) {
+          const lama = await api.inboxMessages(id, pesan[0].at); adaLebih = lama.length >= 30; pesan = lama.concat(pesan);
+          if (bukaId !== id) return;
+        }
+        const t = ketemu();
+        if (t) { sorot.id = t.id; sorot.gulir = true; } else { toast('Pesan temuan tidak ditemukan di chat (mungkin sudah lewat masa simpan)', 'warn'); sorot = null; }
+      }
       const i = chats.findIndex((x) => x.id === id);
       if (i >= 0 && c) chats[i] = c;
       drawChat();
@@ -436,7 +454,7 @@ export async function render(el, ctx) {
     fTanda = b.dataset.t; $$('#ibTanda .chip', el).forEach((x) => x.classList.toggle('on', x === b)); muat();
   };
 
-  try { const dari = sessionStorage.getItem('ib_buka'); if (dari) { sessionStorage.removeItem('ib_buka'); bukaId = dari; } } catch { /* abaikan */ }
+  try { const dari = sessionStorage.getItem('ib_buka'); if (dari) { sessionStorage.removeItem('ib_buka'); bukaId = dari; } const s = sessionStorage.getItem('ib_sorot'); if (s) { sessionStorage.removeItem('ib_sorot'); sorot = JSON.parse(s); } } catch { /* abaikan */ }
   drawChat();
   await muat();
   if (bukaId) buka(bukaId);

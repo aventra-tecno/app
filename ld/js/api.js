@@ -541,7 +541,7 @@ function demoPantau() {
   const temuan = contoh.map(([a, cs, teks, cocok, hapus], i) => {
     const c = chats[(i * 5 + 2) % chats.length];
     const at = new Date(Date.now() - (i * 7 + 2) * 3600e3).toISOString();
-    return { id: 'pt' + i, chat_id: c.id, aturan_id: a, aturan_nama: aturan.find((x) => x.id === a).nama, wa_number_id: c.wa_number_id, phone: c.phone, nama: c.nama,
+    return { id: 'pt' + i, message_id: 'ptm' + i, chat_id: c.id, aturan_id: a, aturan_nama: aturan.find((x) => x.id === a).nama, wa_number_id: c.wa_number_id, phone: c.phone, nama: c.nama,
       from_me: cs, teks, cocok, at, dihapus_at: hapus ? new Date(Date.parse(at) + 4 * 60e3).toISOString() : null, diedit_at: null, ditinjau_at: i > 3 ? at : null };
   });
   const sumber = ['teks', 'teks', 'semua', 'nama'];
@@ -689,7 +689,10 @@ const demo = {
     D.leads.push(l); Object.assign(ch, { lead_id: l.id, kode: k.kode, iklan_id: k.ad_id, iklan_nama: k.ad_name, campaign_nama: k.campaign_name, iklan_sumber: 'lp' }); return l.id;
   },
   async inboxChat(id) { const c = demoChats().find((x) => x.id === id); return c ? { ...c, lead: D.leads.find((l) => l.id === c.lead_id) || null } : null; },
-  async inboxMessages(id, before = null) { const m = demoMsgs(id).filter((x) => !before || x.at < before); return wait(m.slice(-30)); },
+  async inboxMessages(id, before = null) {
+    const tm = demoPantau().temuan.filter((x) => x.chat_id === id).map((x) => ({ id: x.message_id, chat_id: id, from_me: x.from_me, teks: x.teks, tipe: 'teks', at: x.at, dihapus_at: x.dihapus_at }));
+    const m = demoMsgs(id).concat(tm).sort((a, b) => (a.at < b.at ? -1 : 1)).filter((x) => !before || x.at < before); return wait(m.slice(-30));
+  },
   async cmdWaSession(id, p) { const s = D.wa_sessions.find((x) => x.id === id); if (p === 'logout') Object.assign(s, { status: 'keluar', phone: null }); else Object.assign(s, { status: 'qr', qr: DEMO_QR, _t: Date.now() }); },
   async delWaSession(id) { D.wa_sessions = D.wa_sessions.filter((x) => x.id !== id); },
   async gatewayStatus() { return { versi: '1.5.0', bot: 'aventra_notif_bot', last_seen: new Date(Date.now() - 12e3).toISOString() }; },

@@ -54,7 +54,7 @@ export async function render(el, ctx) {
     $$('.pt-item', box).forEach((it) => {
       const x = r.rows.find((y) => y.id === it.dataset.id);
       const b = it.querySelector('[data-a=buka]');
-      if (b) b.onclick = () => { try { sessionStorage.setItem('ib_buka', x.chat_id); } catch { /* abaikan */ } location.hash = '#/inbox'; };
+      if (b) b.onclick = () => { try { sessionStorage.setItem('ib_buka', x.chat_id); sessionStorage.setItem('ib_sorot', JSON.stringify({ chat: x.chat_id, msg: x.message_id || null, at: x.at, cocok: x.cocok || '', aturan: x.aturan_nama || '' })); } catch { /* abaikan */ } location.hash = '#/inbox'; };
       const tj = it.querySelector('[data-a=tinjau]');
       if (tj) tj.onclick = async () => {
         try { await api.tinjauTemuan(x.id, state.user?.id); toast('Ditandai sudah ditinjau'); draw(); } catch (e) { toast(e.message, 'err'); }
