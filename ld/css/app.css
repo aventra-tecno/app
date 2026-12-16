@@ -1440,3 +1440,7 @@ mark.sorot-kata { background: #FDE047; color: #3D2E00; padding: 0 2px; border-ra
 .fo-opsi label { margin: 0; }
 .fo-uji { display: grid; grid-template-columns: 1fr 150px; gap: 8px; align-items: end; }
 @media (max-width: 560px) { .fo-opsi, .fo-uji { grid-template-columns: 1fr; } }
+
+/* v1.54.0 · tim: kata sandi awal */
+.pw-row { display: flex; gap: 6px; } .pw-row input { flex: 1; min-width: 0; font-family: ui-monospace, monospace; letter-spacing: .05em; }
+.info-login { white-space: pre-wrap; background: #F5F8F7; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13px; font-family: inherit; margin: 8px 0; }

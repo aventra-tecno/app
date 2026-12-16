@@ -10,6 +10,9 @@ const PERAN = {
 };
 const JABATAN = ['CS', 'CS Surabaya', 'CS Malang', 'Admin Iklan', 'Marketing', 'Supervisor', 'Kepala Cabang'];
 const APP_URL = 'https://app.aventra.id/app/ld/';
+// kata sandi acak mudah dibaca (tanpa huruf/angka yang mirip)
+const buatSandi = () => { const h = 'abcdefghjkmnpqrstuvwxyz', a = '23456789'; const r = (s) => s[crypto.getRandomValues(new Uint32Array(1))[0] % s.length];
+  return Array.from({ length: 4 }, () => r(h)).join('') + Array.from({ length: 4 }, () => r(a)).join(''); };
 
 export async function render(el, ctx) {
   const { state } = ctx;
@@ -35,6 +38,7 @@ export async function render(el, ctx) {
       ${state.wa.length > 1 ? `<div class="mchips"><span class="mchip-lbl">${icon('store')}Cabang</span>${m.role !== 'cs' || !Array.isArray(m.wa_ids) ? '<span class="mchip all">Semua nomor WA</span>' : m.wa_ids.map((w) => `<span class="mchip cab">${esc(waLabel[w] || '?')}</span>`).join('')}</div>` : ''}
       <div class="person-act">
         <button class="btn sm" data-edit="${esc(m.user_id || m.undangan_id)}">${icon('edit')}${owner ? 'Ubah nama' : 'Ubah akses'}</button>
+        ${owner || m.status !== 'aktif' || m.user_id === state.user?.id ? '' : `<button class="btn sm" data-sandi="${esc(m.user_id)}">${icon('lock')}Kata sandi</button>`}
         ${owner ? '' : `<button class="btn sm danger-ghost" data-del="${esc(m.user_id || m.undangan_id)}">${icon('trash')}${m.status === 'aktif' ? 'Keluarkan' : 'Batalkan'}</button>`}
       </div>
     </div>`;
@@ -50,7 +54,9 @@ export async function render(el, ctx) {
     <h3>Cara kerja</h3>
     <ol>
       <li>Tambah orang dengan email, jabatan, dan menu yang boleh ia buka.</li>
-      <li>Kalau email itu belum punya akun, minta ia buka <b>${APP_URL}</b> → <b>Buat akun baru</b> memakai email yang sama. Aksesnya langsung aktif saat ia masuk.</li>
+      <li>Isi <b>kata sandi awal</b> → akunnya langsung dibuat. Kirim info login (email + kata sandi) lewat tombol WhatsApp yang muncul. Ia bisa mengganti kata sandi sendiri di menu akun.</li>
+      <li>Kalau kata sandi dikosongkan, ia daftar sendiri di <b>${APP_URL}</b> → <b>Buat akun baru</b> memakai email yang sama.</li>
+      <li>Lupa kata sandi? Owner/admin bisa membuat yang baru lewat tombol <b>Kata sandi</b> (khusus akun yang dibuat dari sini).</li>
       <li><b>CS</b> tidak bisa membuka Pengaturan & Tim walau dicentang. Menu lain bisa dipilih bebas.</li>
       <li><b>Cabang</b>: CS bisa dibatasi hanya melihat chat, leads, dan klik dari nomor WA cabangnya. Owner & admin selalu melihat semua cabang.</li>
     </ol>
@@ -66,6 +72,7 @@ export async function render(el, ctx) {
   const byId = (id) => list.find((m) => (m.user_id || m.undangan_id) === id);
   $('#add', el).onclick = () => form(null);
   $$('[data-edit]', el).forEach((b) => (b.onclick = () => form(byId(b.dataset.edit))));
+  $$('[data-sandi]', el).forEach((b) => (b.onclick = () => resetSandi(byId(b.dataset.sandi))));
   $$('[data-del]', el).forEach((b) => (b.onclick = async () => {
     const m = byId(b.dataset.del);
     if (!confirm(m.status === 'aktif' ? `Keluarkan ${m.email} dari bisnis ini?` : `Batalkan undangan ${m.email}?`)) return;
@@ -84,6 +91,8 @@ export async function render(el, ctx) {
     <form class="form" id="tf">
       <label>Nama<input name="nama" required value="${esc(cur.nama || '')}" placeholder="mis. Rina"></label>
       <label>Email<input name="email" type="email" required value="${esc(cur.email || '')}" ${edit ? 'disabled' : ''} placeholder="cs.surabaya@gmail.com"></label>
+      ${edit ? '' : `<label>Kata sandi awal<span class="pw-row"><input name="sandi" minlength="8" maxlength="72" autocomplete="new-password" value="${buatSandi()}"><button type="button" class="btn sm" id="pwAcak" title="Buat ulang">${icon('sync')}</button></span></label>
+      <small class="muted">Akun langsung dibuat, tidak perlu daftar sendiri. Ia bisa mengganti kata sandi kapan saja di menu akun. Kosongkan bila ia ingin daftar sendiri.</small>`}
       <label>Jabatan<input name="jabatan" list="jbList" value="${esc(cur.jabatan || '')}" placeholder="mis. CS Surabaya"></label>
       <datalist id="jbList">${JABATAN.map((j) => `<option value="${j}">`).join('')}</datalist>
       ${isOwner ? '<p class="muted small">Owner selalu punya semua akses.</p><button class="btn primary block">Simpan</button></form>' : `
@@ -106,6 +115,7 @@ export async function render(el, ctx) {
       <button class="btn primary block">${edit ? 'Simpan' : 'Tambah'}</button>
     </form>`}`);
     const f = md.el.querySelector('#tf');
+    const acak = md.el.querySelector('#pwAcak'); if (acak) acak.onclick = () => { f.sandi.value = buatSandi(); };
     if (!isOwner) { f.onchange = () => sync(); setTimeout(() => sync()); }
     const sync = () => {
       const cs = f.role.value === 'cs', all = f.semua.checked;
@@ -134,9 +144,16 @@ export async function render(el, ctx) {
       if (f.semuaCab && !f.semuaCab.checked && role === 'cs' && !cab.length) return toast('Pilih minimal satu cabang', 'err');
       if (menus && !menus.length) return toast('Pilih minimal satu menu', 'err');
       try {
+        let akun = null;
         if (!edit) {
-          const r = await api.addMember(tid, f.email.value.trim(), nama, role, jabatan, menus);
-          toast(r === 'diundang' ? 'Undangan dibuat. Minta ia membuat akun dengan email itu.' : 'Ditambahkan');
+          const email = f.email.value.trim(), sandi = f.sandi.value.trim();
+          if (sandi) {
+            if (sandi.length < 8) return toast('Kata sandi minimal 8 karakter', 'err');
+            akun = await api.timAkun({ aksi: 'buat', tenant_id: tid, email, password: sandi });
+            akun = { ...akun, email, sandi, nama };
+          }
+          const r = await api.addMember(tid, email, nama, role, jabatan, menus);
+          if (!akun) toast(r === 'diundang' ? 'Undangan dibuat. Minta ia membuat akun dengan email itu.' : 'Ditambahkan');
         } else if (m.status === 'aktif') await api.updateMember(tid, m.user_id, nama, role, jabatan, menus);
         else await api.updateInvite(m.undangan_id, nama, role, jabatan, menus);
         if (f.semuaCab) {
@@ -146,7 +163,42 @@ export async function render(el, ctx) {
           else if (x?.undangan_id) await api.aturCabangUndangan(tid, x.undangan_id, cab);
         }
         md.close(); afterSelf(m); render(el, ctx);
+        if (akun) infoLogin(akun);
       } catch (err) { toast(err.message, 'err'); }
+    };
+  }
+  // info login untuk dikirim ke anggota baru
+  function infoLogin(a) {
+    if (a.status === 'sudah_ada') {
+      modal('Sudah punya akun', `<p><b>${esc(a.email)}</b> sudah punya akun Aventra Leads, jadi kata sandinya <b>tidak diubah</b>. Ia cukup masuk dengan kata sandinya sendiri — bisnis ini langsung muncul di akunnya.</p>
+        <p class="muted small">Lupa kata sandi? Ia bisa memakai "Lupa kata sandi" di halaman login.</p>`);
+      return;
+    }
+    const teks = `Halo ${a.nama || ''}, kamu sudah ditambahkan ke ${state.tenant.nama} di Aventra Leads.
+
+Buka: ${APP_URL}
+Email: ${a.email}
+Kata sandi: ${a.sandi}
+
+Setelah masuk, kata sandi bisa diganti di menu akun (klik nama di pojok).`;
+    const md = modal('Akun dibuat', `<p>Kirim info login ini ke <b>${esc(a.nama || a.email)}</b>:</p>
+      <pre class="info-login">${esc(teks)}</pre>
+      <div class="btn-row"><button class="btn" id="ilSalin">${icon('copy')}Salin</button><a class="btn green" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(teks)}">${icon('chat')}Kirim via WhatsApp</a></div>
+      <p class="muted small">Kata sandi ini tidak disimpan di aplikasi dan tidak bisa dilihat lagi setelah jendela ini ditutup.</p>`);
+    md.el.querySelector('#ilSalin').onclick = async () => { try { await navigator.clipboard.writeText(teks); toast('Disalin'); } catch { toast('Gagal menyalin', 'err'); } };
+  }
+  // atur ulang kata sandi anggota (akun yang dibuat dari bisnis ini)
+  function resetSandi(m) {
+    const md = modal('Atur ulang kata sandi', `<form class="form" id="rsF">
+      <p class="muted small">Untuk <b>${esc(m.nama || m.email)}</b>. Hanya bisa untuk akun yang dibuat dari Tim & Akses bisnis ini.</p>
+      <label>Kata sandi baru<span class="pw-row"><input name="sandi" minlength="8" maxlength="72" required value="${buatSandi()}"><button type="button" class="btn sm" id="rsAcak">${icon('sync')}</button></span></label>
+      <button class="btn primary block">Simpan kata sandi</button></form>`);
+    const f = md.el.querySelector('#rsF');
+    md.el.querySelector('#rsAcak').onclick = () => { f.sandi.value = buatSandi(); };
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      try { await api.timAkun({ aksi: 'reset', tenant_id: tid, user_id: m.user_id, password: f.sandi.value.trim() }); md.close(); infoLogin({ status: 'dibuat', email: m.email, sandi: f.sandi.value.trim(), nama: m.nama }); }
+      catch (err) { toast(err.message, 'err'); }
     };
   }
 }
