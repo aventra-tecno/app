@@ -1424,3 +1424,15 @@ html.mode-sa, html.mode-sa body { background: #EEF1F6; }
 .ib-note.sorot { background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; font-weight: 700; }
 .ib-note.sorot .ic { width: 13px; height: 13px; }
 mark.sorot-kata { background: #FDE047; color: #3D2E00; padding: 0 2px; border-radius: 3px; font-weight: 700; }
+
+/* v1.52.0 · beberapa format order (atau) */
+.fo-list { display: grid; gap: 0; }
+.fo-item { border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: #fff; display: grid; gap: 6px; }
+.fo-item textarea { margin: 0; }
+.fo-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; }
+.fo-top b { font-size: 13px; color: #15803D; }
+.fo-atau { display: flex; align-items: center; gap: 8px; margin: 8px 0; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .08em; }
+.fo-atau::before, .fo-atau::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.fo-atau span { background: #FEF3C7; color: #92400E; padding: 2px 10px; border-radius: 999px; }
+.fo-tambah { justify-self: start; margin: 8px 0 4px; }
+#foHasil .ok-txt { color: #15803D; display: inline-flex; gap: 4px; align-items: center; } #foHasil .bad-txt { color: #B45309; }

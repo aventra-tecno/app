@@ -710,10 +710,12 @@ async function pantauTab(el, { state }) {
             <div class="kw-card">
               <h4><i class="kw-dot" style="background:#16A34A"></i>Closing (format order dari CS)</h4>
               <small class="muted">Dihitung closing & 1 orderan setiap CS mengirim pesan ini.</small>
-              <label>Pesan CS mengandung<textarea name="order" rows="3" placeholder="FORMAT ORDER&#10;Nama&#10;Alamat">${esc(cfg.order.join('\n'))}</textarea></label>
+              <div class="fo-list" id="foList"></div>
+              <button type="button" class="btn sm fo-tambah" id="foTambah">${icon('plus')}Tambah format lain (atau)</button>
+              <label>Uji pesan CS<textarea id="foUji" rows="2" placeholder="Tempel contoh format order dari CS di sini"></textarea></label>
+              <small id="foHasil" class="muted"></small>
               <label>Penanda nomor order (satu per baris)<textarea name="order_ref" rows="2" placeholder="No. Order">${esc((cfg.order_ref || ['No. Order', 'No Order', 'Nomor Order', 'Order ID', 'No. Invoice', 'Invoice']).join('\n'))}</textarea></label>
               <small class="muted">Format order dengan nomor order yang sama (kirim ulang, reschedule, ubah layanan) tetap dihitung 1 orderan.</small>
-              <label>Cocok jika<select name="order_mode"><option value="semua" ${cfg.order_mode === 'semua' ? 'selected' : ''}>Semua kata ada di pesan</option><option value="salah_satu" ${cfg.order_mode === 'salah_satu' ? 'selected' : ''}>Salah satu kata ada</option></select></label>
             </div>
           </div>
           <label>Chat dihitung masuk lagi (kunjungan baru) jika pelanggan diam minimal
@@ -774,7 +776,7 @@ async function pantauTab(el, { state }) {
     $('#cl', el).onsubmit = async (e) => {
       e.preventDefault();
       const f = e.target;
-      const baru = { semua: f.semua.checked, teks: baris(f.teks.value), nama_tanggal: f.nama_tanggal.checked, order: baris(f.order.value), order_ref: baris(f.order_ref.value), order_mode: f.order_mode.value,
+      const baru = { semua: f.semua.checked, teks: baris(f.teks.value), nama_tanggal: f.nama_tanggal.checked, order_grup: grupOrder(), order: [...new Set(grupOrder().flat())], order_ref: baris(f.order_ref.value), order_mode: 'semua',
         jeda_hari: Math.min(60, Math.max(1, Number(f.jeda_hari.value) || 3)), lama_leads: f.lama_leads.checked, lama_nama_tanggal: f.lama_nama_tanggal.checked, iklan_teks: f.iklan_teks.checked,
         lama_kata: baris(f.lama_kata.value), lama_nama_kata: baris(f.lama_nama_kata.value), abaikan_kata: baris(f.abaikan_kata.value), abaikan_nama_kata: baris(f.abaikan_nama_kata.value),
         abaikan_nomor: baris(f.abaikan_nomor.value).map((x) => {
@@ -809,6 +811,31 @@ async function pantauTab(el, { state }) {
           ? `<span class="ok-txt">${icon('check')}Tanggal dikenali</span>` : '<span class="bad-txt">Tanggal tidak dikenali. Pakai format seperti 9/12, 12 Des, des26, atau 2026-12-09 — atau matikan centang ini dan isi <b>Nama kontak mengandung</b>.</span>';
       };
       fc.nama_tanggal.addEventListener('change', cek); fc.lama_nama_tanggal.addEventListener('change', cek); inp.oninput = cek; cek(); }
+    // ---- format order: Format 1 ATAU Format 2 ... (semua kata dalam satu format harus ada) ----
+    let grup = Array.isArray(cfg.order_grup) && cfg.order_grup.length ? cfg.order_grup.map((g) => [...g])
+      : cfg.order_mode === 'salah_satu' ? cfg.order.map((k) => [k]) : [cfg.order.slice()];
+    if (!grup.length) grup = [[]];
+    const foList = $('#foList', el);
+    const ambilGrup = () => { $$('textarea[data-fo]', foList).forEach((t) => { grup[Number(t.dataset.fo)] = baris(t.value); }); };
+    const grupOrder = () => { ambilGrup(); return grup.filter((g) => g.length); };
+    const ujiOrder = () => {
+      const p = $('#foUji', el).value, out = $('#foHasil', el);
+      if (!p.trim()) { out.innerHTML = 'Tempel contoh pesan untuk melihat apakah dihitung closing.'; return; }
+      const r = rapi(p); const g = grupOrder();
+      const i = g.findIndex((k) => k.every((x) => r.includes(rapi(x).trim())));
+      out.innerHTML = i >= 0 ? `<span class="ok-txt">${icon('check')}Dihitung closing · cocok dengan Format ${i + 1}</span>`
+        : `<span class="bad-txt">Tidak dihitung closing.${g.map((k, j) => { const kurang = k.filter((x) => !r.includes(rapi(x).trim())); return ` Format ${j + 1} kurang: ${kurang.map((x) => '"' + esc(x) + '"').join(', ')}.`; }).join('')}</span>`;
+    };
+    const drawFo = () => {
+      foList.innerHTML = grup.map((g, i) => `${i ? '<div class="fo-atau"><span>ATAU</span></div>' : ''}
+        <div class="fo-item"><div class="fo-top"><b>Format ${i + 1}</b>${grup.length > 1 ? `<button type="button" class="btn sm ghost" data-fo-hapus="${i}">${icon('trash')}Hapus</button>` : ''}</div>
+        <textarea data-fo="${i}" rows="3" placeholder="${i ? 'Formulir Pemesanan&#10;Rincian Order' : 'FORMAT ORDER&#10;Nama&#10;Alamat'}">${esc(g.join('\n'))}</textarea>
+        <small class="muted">Satu kata/kalimat per baris · semua harus ada di pesan CS</small></div>`).join('');
+      $$('[data-fo-hapus]', foList).forEach((b) => (b.onclick = () => { ambilGrup(); grup.splice(Number(b.dataset.foHapus), 1); drawFo(); ujiOrder(); }));
+    };
+    drawFo(); ujiOrder();
+    $('#foTambah', el).onclick = () => { ambilGrup(); grup.push([]); drawFo(); foList.querySelector(`textarea[data-fo="${grup.length - 1}"]`).focus(); };
+    foList.addEventListener('input', ujiOrder); $('#foUji', el).oninput = ujiOrder;
     $('#kwPesan', el).oninput = coba; $('#kwNama', el).oninput = coba; $('#cl', el).addEventListener('input', (e) => { if (e.target.tagName === 'TEXTAREA' || e.target.type === 'checkbox') coba(); });
   };
 
