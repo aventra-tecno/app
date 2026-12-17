@@ -1,6 +1,6 @@
 /*! Aventra Leads · t.js v1.2.0
  * Pasang di landing page:
- *   <script src="https://app.aventra.id/app/ld/t.js" data-key="pk_xxx" defer></script>
+ *   <script src="https://app.aventra.id/ld/t.js" data-key="pk_xxx" defer></script>
  * Tombol WA:
  *   <a href="https://wa.me/6285778082138" data-aventra-wa="SBY">Chat WA</a>
  *   (atribut data-aventra-wa = label nomor di Aventra; boleh dikosongkan,
