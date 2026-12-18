@@ -231,7 +231,7 @@ export function mulaiTelegram({ db, token: tokenEnv, say }) {
       }
 
       // 2) nomor WA terputus / tersambung lagi
-      const { data: sesi } = await db.from('wa_sessions').select('id, tenant_id, label, phone, status, info, last_seen, notif_putus_at').in('tenant_id', ids);
+      const { data: sesi } = await db.from('wa_sessions').select('*').in('tenant_id', ids);   // v1.8.4: termasuk pesan_at (update-1.58)
       for (const s of sesi || []) {
         const t = T.get(s.tenant_id);
         const lama = !s.last_seen || Date.now() - new Date(s.last_seen) > 5 * 60e3;
@@ -243,6 +243,18 @@ export function mulaiTelegram({ db, token: tokenEnv, say }) {
         } else if (s.status === 'terhubung' && s.notif_putus_at) {
           if (cfgOf(t).putus) await kirimBisnis(s.tenant_id, `✅ <b>${nama}</b> (${h(t?.nama)}) tersambung lagi.`);
           await db.from('wa_sessions').update({ notif_putus_at: null }).eq('id', s.id);
+        }
+        // v1.8.4: "diam" = tersambung tapi 3 jam tanpa pesan sama sekali di jam kerja (09.00–21.00 WIB)
+        if (s.status === 'terhubung' && s.pesan_at !== undefined) {
+          const jamWib = Number(new Date().toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', hour12: false }));
+          const diam = s.pesan_at && Date.now() - new Date(s.pesan_at) > 3 * 3600e3;
+          if (diam && !s.notif_diam_at && jamWib >= 9 && jamWib < 21) {
+            if (cfgOf(t).putus) await kirimBisnis(s.tenant_id, `🔇 <b>${nama}</b> (${h(t?.nama)}) tersambung, tapi <b>tidak ada pesan masuk sejak ${jam(s.pesan_at)}</b>.\nKalau di HP cabang sebenarnya ada chat, lakukan <b>Scan ulang</b> nomor ini (Pengaturan › Nomor WA &amp; Gateway).`);
+            await db.from('wa_sessions').update({ notif_diam_at: new Date().toISOString() }).eq('id', s.id);
+          } else if (s.notif_diam_at && s.pesan_at && new Date(s.pesan_at) > new Date(s.notif_diam_at)) {
+            if (cfgOf(t).putus) await kirimBisnis(s.tenant_id, `✅ <b>${nama}</b> (${h(t?.nama)}) kembali menerima pesan.`);
+            await db.from('wa_sessions').update({ notif_diam_at: null }).eq('id', s.id);
+          }
         }
       }
 

@@ -14,7 +14,7 @@ import { mulaiTelegram } from './telegram.js';
 import { mulaiUpdater } from './updater.js';
 import { teksPesan, iklanCtwa, nomorPengirim, bukanChatPribadi, jenisPesan, cariKode, nomorSaya, kontakDariBaileys, perubahanPesan } from './proses.js';
 
-const VERSI = '1.8.3';
+const VERSI = '1.8.4';
 
 // ---------------------------------------------------------------- pengaturan (.env)
 try {
@@ -36,10 +36,23 @@ const log = pino({ level: 'warn' });
 const jam = () => new Date().toLocaleString('id-ID', { hour12: false });
 const say = (...a) => console.log(`[${jam()}]`, ...a);
 
-const socks = new Map();       // id sesi → { sock, id, tenant, stop, prefix }
+const socks = new Map();
+const segarIds = new Set();   // sesi yang sengaja disambung ulang (penjaga) → tidak dicatat sebagai putus       // id sesi → { sock, id, tenant, stop, prefix }
 const prefixOf = new Map();    // tenant_id → awalan kode (MR, KH, …)
 const sudah = new Set();       // id pesan yang sudah diproses
 const TUJUH_HARI = 7 * 864e5;
+
+// v1.8.4: catatan penting ke tabel gateway_log (tampil di Super Admin › Ringkasan), disimpan 7 hari
+let logMati = false; const logAkhir = new Map();
+async function catat(level, pesan, ent) {
+  if (logMati) return;
+  const kunci = (ent?.id || '') + level + pesan;
+  if (Date.now() - (logAkhir.get(kunci) || 0) < 10 * 60e3) return;   // pesan sama tidak diulang dalam 10 menit
+  logAkhir.set(kunci, Date.now()); if (logAkhir.size > 500) logAkhir.clear();
+  const { error } = await db.from('gateway_log').insert({ level, pesan: String(pesan).slice(0, 600), session_id: ent?.id || null, tenant_id: ent?.tenant || null });
+  if (error && /gateway_log|schema cache|does not exist/i.test(error.message)) { logMati = true; say('Log gateway belum aktif (jalankan update-1.58.sql).'); }
+}
+const nm = (ent, row) => (row?.label || ent?.label || ent?.id?.slice(0, 8) || '?');
 
 const upd = (id, patch) => db.from('wa_sessions').update(patch).eq('id', id).then(({ error }) => error && say('Gagal update sesi:', error.message));
 const hapusFolder = (id) => fs.rmSync(path.join(SESSION_DIR, id), { recursive: true, force: true });
@@ -134,8 +147,8 @@ async function proses(ent, m) {
       p_tipe: tipe, p_teks: teks || null, p_at: new Date(ts).toISOString(), p_kode: kodePertama,
       p_ad_id: ad?.ad_id || null, p_ad_name: ad ? (adName || ad.judul || 'Iklan CTWA') : null, p_lead: leadId,
     });
-    if (error) say('Simpan inbox gagal:', error.message);
-  } catch (e) { say('Error proses pesan:', e.message); }
+    if (error) { say('Simpan inbox gagal:', error.message); catat('error', 'Simpan pesan ke Inbox gagal: ' + error.message, ent); }
+  } catch (e) { say('Error proses pesan:', e.message); catat('error', 'Error memproses pesan: ' + e.message, ent); }
 }
 
 // ---------------------------------------------------------------- sambungkan satu nomor
@@ -164,11 +177,13 @@ async function mulai(row) {
       const qr = await QRCode.toDataURL(u.qr, { margin: 1, width: 320 });
       await upd(row.id, { status: 'qr', qr, info: 'Scan QR dari WhatsApp > Perangkat tertaut', last_seen: new Date().toISOString() });
       say(`[${row.label || row.id}] QR baru siap di dashboard`);
+      catat('info', 'QR baru siap, menunggu scan', ent);
     }
     if (u.connection === 'open') {
-      ent.pernahTerhubung = true; ent.akhir = Date.now(); ent.mulai = Date.now();
+      ent.pernahTerhubung = true; ent.akhir = Date.now(); ent.mulai = Date.now(); ent.disegarkan = false;
       await upd(row.id, { status: 'terhubung', qr: null, phone: nomorSaya(sock.user?.id), info: null, last_seen: new Date().toISOString() });
       say(`[${row.label || row.id}] terhubung sebagai ${nomorSaya(sock.user?.id)}`);
+      catat('info', `Tersambung sebagai ${nomorSaya(sock.user?.id)}`, ent);
     }
     if (u.connection === 'close') {
       socks.delete(row.id);
@@ -178,22 +193,25 @@ async function mulai(row) {
         hapusFolder(row.id);
         await upd(row.id, { status: 'keluar', qr: null, info: 'Perangkat dikeluarkan dari WhatsApp. Klik Scan ulang untuk menyambung lagi.' });
         say(`[${row.label || row.id}] keluar (logged out)`);
+        catat('error', 'Perangkat dikeluarkan dari WhatsApp (logged out). Perlu Scan ulang.', ent);
         return;
       }
       if (!ent.pernahTerhubung && (code === DisconnectReason.timedOut || code === 408)) {
         await upd(row.id, { status: 'error', qr: null, info: 'QR kedaluwarsa (tidak di-scan). Klik Scan ulang.' });
+        catat('peringatan', 'QR kedaluwarsa (tidak di-scan)', ent);
         return;
       }
       await upd(row.id, { status: 'terputus', info: `Menyambung ulang… (kode ${code ?? '-'})` });
+      if (!ent.disegarkan && !segarIds.delete(ent.id)) catat('peringatan', `Sambungan putus (kode ${code ?? '-'}: ${String(u.lastDisconnect?.error?.message || '').slice(0, 120)}), menyambung ulang`, ent);
       setTimeout(() => cekSesi().catch(() => {}), 4000);
     }
   });
 
-  sock.ev.on('messages.upsert', async ({ messages }) => {
-    ent.akhir = Date.now();
+  sock.ev.on('messages.upsert', async ({ messages, type }) => {
+    ent.akhir = Date.now(); if (type === 'notify') ent.pesanAt = Date.now();
     for (const m of messages || []) {
       // pesan yang gagal dibuka (kunci enkripsi rusak) → dicatat di log supaya ketahuan
-      if (m?.messageStubType === 2 && !m.key?.fromMe) { ent.gagalBuka++; if (ent.gagalBuka % 5 === 1) say(`[${ent.label || ent.id.slice(0, 8)}] ${ent.gagalBuka} pesan gagal dibuka (enkripsi). Bila terus bertambah: Scan ulang nomor ini.`); }
+      if (m?.messageStubType === 2 && !m.key?.fromMe) { ent.gagalBuka++; if (ent.gagalBuka % 5 === 1) { say(`[${nm(ent)}] ${ent.gagalBuka} pesan gagal dibuka (enkripsi). Bila terus bertambah: Scan ulang nomor ini.`); catat('peringatan', `${ent.gagalBuka} pesan gagal dibuka (kunci enkripsi). Bila terus bertambah: Scan ulang nomor ini.`, ent); } }
       await proses(ent, m);
     }
   });
@@ -298,6 +316,13 @@ async function detak() {
   } else if (mintaTerakhir === null) mintaTerakhir = '';
   const hidup = [...socks.values()].filter((e) => e.sock?.user).map((e) => e.id);
   if (hidup.length) await db.from('wa_sessions').update({ last_seen: new Date().toISOString() }).in('id', hidup);
+  // waktu pesan terakhir yang diterima tiap nomor → dasar tanda "Diam" di aplikasi & Telegram
+  for (const e of socks.values()) {
+    if (e.pesanAt && e.pesanAt !== e.pesanTerkirim) {
+      const { error } = await db.from('wa_sessions').update({ pesan_at: new Date(e.pesanAt).toISOString() }).eq('id', e.id);
+      if (!error) e.pesanTerkirim = e.pesanAt;
+    }
+  }
 }
 
 // ---------------------------------------------------------------- penjaga sesi "diam"
@@ -311,8 +336,9 @@ function jagaSesi() {
     if (ent.stop || !ent.sock?.user) continue;
     const sepi = now - ent.akhir > SEPI, lama = now - ent.mulai > SEGAR;
     if (!sepi && !lama) continue;
-    say(`[${ent.label || ent.id.slice(0, 8)}] ${sepi ? 'tidak ada pesan 2 jam' : 'penyegaran rutin 6 jam'} → sambung ulang`);
-    ent.akhir = now; ent.mulai = now;
+    say(`[${nm(ent)}] ${sepi ? 'tidak ada pesan 2 jam' : 'penyegaran rutin 6 jam'} → sambung ulang`);
+    catat(sepi ? 'peringatan' : 'info', sepi ? 'Tidak ada pesan 2 jam → sambung ulang otomatis' : 'Penyegaran rutin 6 jam → sambung ulang', ent);
+    ent.akhir = now; ent.mulai = now; ent.disegarkan = true; segarIds.add(ent.id);
     try { ent.sock.end(undefined); } catch { /* close → cekSesi menyambung lagi */ }
   }
 }
@@ -320,6 +346,9 @@ function jagaSesi() {
 say(`Aventra WA Gateway v${VERSI} berjalan. Folder sesi: ${SESSION_DIR}`);
 if (!GW_SECRET) say('Peringatan: GATEWAY_SECRET kosong → event Lead tidak dikirim dari gateway.');
 await detak().catch((e) => say('Gagal detak:', e.message));
+catat('info', `Gateway v${VERSI} menyala`);
+const bersihLog = () => db.from('gateway_log').delete().lt('at', new Date(Date.now() - 7 * 864e5).toISOString()).then(() => {}, () => {});
+bersihLog(); setInterval(bersihLog, 6 * 3600e3);
 await cekSesi().catch((e) => say('Gagal cek sesi:', e.message));
 setInterval(() => cekSesi().catch((e) => say('Gagal cek sesi:', e.message)), 5000);
 setInterval(() => detak().catch(() => {}), 30000);
