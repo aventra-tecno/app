@@ -14,7 +14,7 @@ import { mulaiTelegram } from './telegram.js';
 import { mulaiUpdater } from './updater.js';
 import { teksPesan, iklanCtwa, nomorPengirim, bukanChatPribadi, jenisPesan, cariKode, nomorSaya, kontakDariBaileys, perubahanPesan } from './proses.js';
 
-const VERSI = '1.8.4';
+const VERSI = '1.8.5';
 
 // ---------------------------------------------------------------- pengaturan (.env)
 try {
@@ -184,6 +184,8 @@ async function mulai(row) {
       await upd(row.id, { status: 'terhubung', qr: null, phone: nomorSaya(sock.user?.id), info: null, last_seen: new Date().toISOString() });
       say(`[${row.label || row.id}] terhubung sebagai ${nomorSaya(sock.user?.id)}`);
       catat('info', `Tersambung sebagai ${nomorSaya(sock.user?.id)}`, ent);
+      // titik awal "pesan terakhir" bila belum pernah tercatat, supaya nomor yang tidak menerima pesan sama sekali tetap ketahuan "Diam"
+      db.from('wa_sessions').update({ pesan_at: new Date().toISOString() }).eq('id', row.id).is('pesan_at', null).then(() => {}, () => {});
     }
     if (u.connection === 'close') {
       socks.delete(row.id);
