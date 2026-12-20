@@ -1,6 +1,6 @@
 import { supa, rpc } from '../supa.js';
-import { store } from '../store.js';
-import { esc, rp, num, fmtTime, fmtDate, todayStr, addDays, on, toast, toastErr, icon, emptyState, confirmBox, promptBox, statusTag, beep, copyBtn, modal } from '../ui.js';
+import { store, nameOf } from '../store.js';
+import { esc, rp, num, fmtTime, fmtDate, todayStr, addDays, on, toast, toastErr, icon, emptyState, confirmBox, promptBox, statusTag, beep, copyBtn, modal, playSound } from '../ui.js';
 import { scanBox, bindScan } from '../scanner.js';
 import { bindProductSearch } from '../daftar-file.js';
 
@@ -257,10 +257,45 @@ export default {
     bindScan(el, 'sb', async (code) => {
       try { return await onScan(code); } finally { keepTop(); }
     });
+    // 2.84 cek resi dobel (sama seperti pencarian di scan_order_start: resi / no. pesanan, huruf besar-kecil sama)
+    async function cekResiDobel(code) {
+      const k = String(code || '').trim();
+      if (!k || /[,()%*\\]/.test(k)) return null;
+      try {
+        const { data } = await supa.from('orders').select('id, resi, order_no, status, created_at, order_date, recorded_by, total_jual, store_id, stores(name), order_items(qty, rack_qty, products(sku, name))')
+          .or(`resi.ilike.${k},order_no.ilike.${k}`).order('id', { ascending: true }).limit(1);
+        return (data && data[0]) || null;
+      } catch (_) { return null; }
+    }
+    async function tanyaResiDobel(o) {
+      playSound('resi-dobel');
+      const items = o.order_items || [];
+      const pcs = items.reduce((a, i) => a + (i.qty || 0), 0);
+      const lain = o.store_id && storeId && o.store_id !== storeId;
+      const body = `<div class="alert red small" style="margin-bottom:10px"><b>Resi ini sudah pernah di-scan / dicatat.</b> Cek dulu, jangan sampai barangnya dikirim dua kali.</div>
+        <div class="row between wrap"><div><div class="xs muted">No. resi</div><b class="mono" style="font-size:17px">${esc(o.resi || o.order_no)}</b></div>${statusTag(o.status)}</div>
+        <div class="list no-page" style="margin-top:8px">
+          <div class="list-item"><span class="muted small" style="width:96px">Toko</span><b class="grow">${esc(o.stores?.name || '-')}</b>${lain ? '<span class="tag red">beda toko</span>' : ''}</div>
+          <div class="list-item"><span class="muted small" style="width:96px">Tanggal</span><b class="grow">${fmtDate(o.created_at, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} · ${fmtTime(o.created_at)}</b></div>
+          ${o.recorded_by ? `<div class="list-item"><span class="muted small" style="width:96px">Dicatat oleh</span><b class="grow">${esc(nameOf(o.recorded_by))}</b></div>` : ''}
+          ${o.order_no && o.order_no !== o.resi ? `<div class="list-item"><span class="muted small" style="width:96px">No. pesanan</span><b class="grow mono">${esc(o.order_no)}</b></div>` : ''}
+        </div>
+        <div class="small" style="font-weight:600;margin:10px 0 4px">Barang (${pcs} pcs)</div>
+        ${items.length ? `<div class="list no-page">${items.map((i) => `<div class="list-item"><div class="grow" style="min-width:0"><b>${esc(i.products?.name || '-')}</b><div class="xs muted mono">${esc(i.products?.sku || '')}</div></div><b>×${i.qty}</b></div>`).join('')}</div>` : '<div class="xs muted">Belum ada barang yang di-scan di resi ini.</div>'}
+        ${o.total_jual ? `<div class="small" style="margin-top:6px">Total: <b>${rp(o.total_jual)}</b></div>` : ''}`;
+      const v = await modal({ title: '⚠️ Resi sudah ada', body, actions: [
+        { label: 'Batalkan', value: false },
+        { label: 'Lanjut buka resi ini', cls: 'btn-primary', value: true }
+      ] });
+      return v === true;
+    }
     async function onScan(code) {
       if (!storeId) { beep(false); return { ok: false, title: 'Pilih toko dulu', info: 'Ketuk nama toko di atas' }; }
       try {
         if (mode === 'resi') {
+          // 2.84 resi sudah pernah dicatat -> bunyi khusus + pop-up detail, pilih lanjut / batal
+          const dup = await cekResiDobel(code);
+          if (dup && !(await tanyaResiDobel(dup))) return { ok: false, title: 'Resi tidak dibuka', info: `Resi ${dup.resi || dup.order_no} sudah ada di toko ${dup.stores?.name || '-'}` };
           const r = await openResi(code);
           beep(true);
           if (!isOpen(r.status)) return { ok: false, title: 'Resi sudah diproses', info: 'Status: ' + r.status };

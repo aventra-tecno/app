@@ -261,8 +261,22 @@ export function beep(ok = true) {
   if (!playFile(ok)) synthBeep(ok);
   if (navigator.vibrate) navigator.vibrate(ok ? 40 : [80, 60, 80]);
 }
+// 2.84 bunyi khusus (mis. sound.resi-dobel.mp3). Kalau file tidak ada -> bip gagal bawaan.
+export function playSound(name, fallbackOk = false) {
+  const k = 'x-' + name;
+  try {
+    let a = SND[k];
+    if (a === false) { beep(fallbackOk); return; }
+    if (!a) { a = SND[k] = new Audio(`sound.${name}.mp3`); a.preload = 'auto'; a.addEventListener('error', () => { SND[k] = false; }, { once: true }); }
+    a.currentTime = 0;
+    const p = a.play();
+    if (p && p.catch) p.catch(() => { SND[k] = false; synthBeep(fallbackOk); });
+  } catch (_) { SND[k] = false; synthBeep(fallbackOk); }
+  if (navigator.vibrate) navigator.vibrate([120, 80, 120]);
+}
 // muat file suara lebih awal supaya scan pertama langsung berbunyi
-export function preloadSounds() { ['berhasil', 'gagal'].forEach((k) => { if (SND[k] === undefined) { const a = SND[k] = new Audio(`sound.${k}.mp3`); a.preload = 'auto'; a.addEventListener('error', () => { SND[k] = false; }, { once: true }); a.load(); } }); }
+export function preloadSounds() { try { if (SND['x-resi-dobel'] === undefined) { const a = SND['x-resi-dobel'] = new Audio('sound.resi-dobel.mp3'); a.preload = 'auto'; a.addEventListener('error', () => { SND['x-resi-dobel'] = false; }, { once: true }); a.load(); } } catch (_) {}
+  ['berhasil', 'gagal'].forEach((k) => { if (SND[k] === undefined) { const a = SND[k] = new Audio(`sound.${k}.mp3`); a.preload = 'auto'; a.addEventListener('error', () => { SND[k] = false; }, { once: true }); a.load(); } }); }
 function synthBeep(ok) {
   try {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
