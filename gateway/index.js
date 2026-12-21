@@ -14,7 +14,7 @@ import { mulaiTelegram } from './telegram.js';
 import { mulaiUpdater } from './updater.js';
 import { teksPesan, iklanCtwa, nomorPengirim, bukanChatPribadi, jenisPesan, cariKode, nomorSaya, kontakDariBaileys, perubahanPesan } from './proses.js';
 
-const VERSI = '1.8.5';
+const VERSI = '1.8.6';
 
 // ---------------------------------------------------------------- pengaturan (.env)
 try {
@@ -214,6 +214,15 @@ async function mulai(row) {
     for (const m of messages || []) {
       // pesan yang gagal dibuka (kunci enkripsi rusak) → dicatat di log supaya ketahuan
       if (m?.messageStubType === 2 && !m.key?.fromMe) { ent.gagalBuka++; if (ent.gagalBuka % 5 === 1) { say(`[${nm(ent)}] ${ent.gagalBuka} pesan gagal dibuka (enkripsi). Bila terus bertambah: Scan ulang nomor ini.`); catat('peringatan', `${ent.gagalBuka} pesan gagal dibuka (kunci enkripsi). Bila terus bertambah: Scan ulang nomor ini.`, ent); } }
+      // v1.8.6: balasan CS dari HP yang tidak bisa dibaca → dicatat di log (untuk mencari penyebab balasan CS hilang)
+      if (m?.key?.fromMe && !bukanChatPribadi(m) && !perubahanPesan(m) && !jenisPesan(m) && !m.message?.reactionMessage && !m.message?.protocolMessage) {
+        ent.csHilang = (ent.csHilang || 0) + 1;
+        const isi = m.message ? Object.keys(m.message).join(',') : 'kosong';
+        if (ent.csHilang % 3 === 1) {
+          say(`[${nm(ent)}] ${ent.csHilang} balasan CS tidak terbaca (stub ${m.messageStubType ?? '-'}, isi ${isi}, ${type})`);
+          catat('peringatan', `${ent.csHilang} balasan CS dari HP tidak terbaca (stub ${m.messageStubType ?? '-'} · isi: ${isi} · ${type}). Bila terus bertambah: Scan ulang nomor ini.`, ent);
+        }
+      }
       await proses(ent, m);
     }
   });
