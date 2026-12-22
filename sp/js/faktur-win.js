@@ -58,8 +58,9 @@ export function parseFaktur(rows) {
     // baris tanggal kelompok (satu sel berisi tanggal)
     if (c.length === 1 && toDate(s0)) { date = toDate(s0); continue; }
     // baris faktur: INC-00/2611/0665 | customer | sales | kota | SO | SJ | ref | bruto | net
-    if (typeof s0 === 'string' && /^[A-Z]{2,5}-[\w]+\/[\w]+\/[\w]+/i.test(s0) && c.length >= 6) {
-      inv = s0; customer = String(c[1] || customer).trim();
+    // 2.84.1: WIN kadang menulis nomor faktur pakai tanda minus (INC-00-2612-1412) -> disamakan jadi INC-00/2612/1412
+    if (typeof s0 === 'string' && /^[A-Z]{2,5}-\w+[\/-]\w+[\/-]\w+/i.test(s0) && c.length >= 6) {
+      inv = s0.replace(/^([A-Z]{2,5}-\w+)-(\w+)-(\w+)/i, '$1/$2/$3'); customer = String(c[1] || customer).trim();
       ref = c.length >= 9 ? String(c[6] ?? '').trim() : '';
       continue;
     }
