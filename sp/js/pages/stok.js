@@ -250,6 +250,19 @@ async function tabOpname(box) {
 
 // 2.83 Hitung ulang rak: pilih rak (daftar / ketik / scan label rak) -> daftar barang di rak itu dengan
 // jumlah = stok aplikasi sekarang + tombol Edit. Yang diubah ditandai kuning; Simpan = stok disamakan dengan angka baru.
+// 2.84.2 cek "jadi 2x lipat": tanda rak ter-scan DUA KALI (scan ulang di atas hitungan lama / pilih Tambahkan padahal rak sama).
+// list = [{ name, base, qty }] -> true kalau boleh lanjut simpan
+async function konfirmDobel(list, rack, baseLabel) {
+  const ch = list.filter((x) => x.qty !== x.base);
+  const d = list.filter((x) => x.base > 0 && x.qty === x.base * 2);
+  if (d.length < 3 || d.length < ch.length * 0.5) return true;
+  const v = await modal({ title: '⚠️ Banyak barang jadi 2x lipat', body: `<div class="alert red small" style="margin-bottom:10px"><b>${d.length} dari ${ch.length} barang</b> yang berubah di rak ${esc(rack)} jumlahnya jadi <b>persis 2x lipat</b> dari ${esc(baseLabel)}. Biasanya ini karena <b>rak di-scan dua kali</b> (barang di-scan lagi di atas hitungan lama).</div>
+      <div class="small" style="max-height:220px;overflow:auto">${d.slice(0, 30).map((x) => `${esc(x.name)}: <b>${x.base} → ${x.qty}</b>`).join('<br>')}${d.length > 30 ? `<br>… dan ${d.length - 30} barang lain` : ''}</div>
+      <div class="small" style="margin-top:10px">Kalau barangnya <b>memang</b> sebanyak itu di rak, tekan <b>Ya, memang segitu</b>. Kalau tidak yakin, tekan <b>Periksa lagi</b> lalu cocokkan dengan fisiknya.</div>`,
+    actions: [{ label: 'Periksa lagi', cls: 'btn-primary', value: false }, { label: 'Ya, memang segitu', cls: 'btn-danger', value: true }] });
+  return v === true;
+}
+
 async function opnameRak(box) {
   box.innerHTML = `<div class="stack"><div class="card stack">
       <div class="alert blue small">Pilih rak, cocokkan jumlah tiap barang dengan fisiknya. Yang beda tekan <b>Edit</b>, lalu <b>Simpan</b>. Selisih kurang dilaporkan ke owner.</div>
@@ -297,6 +310,8 @@ async function opnameRak(box) {
     const { data } = await supa.from('products').select('id, sku, name, stock').eq('rack_code', rack).eq('active', true).order('name');
     rows = (data || []).map((p) => ({ id: p.id, sku: p.sku, name: p.name, stock: Number(p.stock || 0), qty: Number(p.stock || 0) }));
     op.innerHTML = `<div class="card stack"><button class="btn btn-primary btn-lg" id="save" disabled>${icon('check', 18)} Simpan perubahan rak ${esc(rack)}</button>
+        <div class="row wrap" style="gap:6px"><button class="btn btn-sm" id="ozero" type="button">Mulai dari 0 (scan semua barang)</button><button class="btn btn-sm btn-ghost" id="oreset" type="button">Kembalikan semua</button></div>
+        <div class="xs muted" id="ohint">Angka awal = stok aplikasi, setiap scan <b>+1</b>. Kalau mau men-scan <b>semua</b> barang di rak dari awal, tekan <b>Mulai dari 0</b> dulu supaya tidak jadi dobel.</div>
         ${scanBox('osb', 'Scan barang rak ini (+1 dari angka sekarang)')}<div id="olast" aria-live="polite"></div>
         <input class="input" id="oq" placeholder="atau cari nama / kode barang di rak ini" autocomplete="off"></div>
       <section class="card flush" id="oplist"></section>`;
@@ -308,6 +323,16 @@ async function opnameRak(box) {
       r.qty += 1; track(); beep(true); focus(r, `<div class="alert green small"><b>${esc(r.name)}</b> jadi ${r.qty}</div>`);
       return { ok: true, title: r.name, info: 'Jumlah sekarang: ' + r.qty };
     });
+    // 2.84.2 mulai dari 0: semua jumlah dikosongkan, lalu scan semua barang yang ada di rak (barang yang tidak di-scan = 0)
+    op.querySelector('#ozero').onclick = async () => {
+      const ok = await modal({ title: `Hitung rak ${esc(rack)} dari 0?`, body: `<p style="margin-top:0" class="small">Semua jumlah di daftar dijadikan <b>0</b>. Setelah itu <b>scan semua barang</b> yang ada di rak ${esc(rack)} (1 scan = 1 pcs). Barang yang tidak di-scan akan tersimpan <b>0</b>.</p>`,
+        actions: [{ label: 'Batal', value: false }, { label: 'Ya, mulai dari 0', cls: 'btn-primary', value: true }] });
+      if (!ok) return;
+      rows.forEach((r) => { r.qty = 0; }); track(); paint();
+      op.querySelector('#ohint').innerHTML = '<span class="warn-t"><b>Mode hitung dari 0.</b> Scan semua barang di rak ini, lalu Simpan.</span>';
+      op.querySelector('#osb input')?.focus({ preventScroll: true });
+    };
+    op.querySelector('#oreset').onclick = () => { rows.forEach((r) => { r.qty = r.stock; }); track(); paint(); };
     const oq = op.querySelector('#oq');
     bindProductSearch(oq, (p) => {
       const r = rows.find((x) => x.id === p.id);
@@ -318,6 +343,7 @@ async function opnameRak(box) {
     op.querySelector('#save').onclick = async (ev) => {
       const items = changed().map((r) => ({ product_id: r.id, counted: r.qty }));
       if (!items.length) return toast('Belum ada jumlah yang diubah', 'err');
+      if (!(await konfirmDobel(rows.map((r) => ({ name: r.name, base: r.stock, qty: r.qty })), rack, 'stok aplikasi'))) return;
       const ok = await modal({ title: `Simpan perubahan rak ${esc(rack)}?`, body: `<div class="small">${changed().map((r) => `${esc(r.name)}: <b>${r.stock} → ${r.qty}</b>`).join('<br>')}</div>`,
         actions: [{ label: 'Batal', value: null }, { label: 'Simpan', cls: 'btn-primary', value: true }] });
       if (!ok) return;
@@ -560,7 +586,8 @@ async function rackScan(box, st, rack) {
   box.innerHTML = `<div class="stack">
     <div class="row between wrap"><button class="btn btn-ghost btn-sm" id="pback">${icon('back', 16)} Kembali</button><span class="row"><span class="small muted">Rak</span><b class="mono" style="font-size:22px">${esc(rack)}</b></span></div>
     <button class="btn btn-primary btn-lg" id="psave">${icon('check', 18)} Simpan rak ${esc(rack)}</button>
-    <div class="card stack">${scanBox('psb', 'Scan setiap barang yang ditaruh di rak ' + rack)}<div id="plast" aria-live="polite"></div>
+    <div class="card stack">${ver ? `<div class="row wrap" style="gap:6px;align-items:center"><button class="btn btn-sm" id="pzero" type="button">Hitung rak ini dari 0</button><span class="xs muted">Isi daftar = hitungan yang tersimpan, setiap scan <b>+1</b>. Mau scan ulang semua barang? Tekan <b>Hitung dari 0</b> dulu supaya tidak dobel.</span></div>` : ''}
+      ${scanBox('psb', 'Scan setiap barang yang ditaruh di rak ' + rack)}<div id="plast" aria-live="polite"></div>
       <input class="input" id="pq" placeholder="atau cari nama / kode barang" autocomplete="off"></div>
     <div class="card flush" id="prows"></div></div>`;
   const save = () => {
@@ -652,10 +679,20 @@ async function rackScan(box, st, rack) {
   on(box, 'click', '[data-pm]', (e, b) => { const i = +b.dataset.pm; rows[i].qty--; if (rows[i].qty <= 0) rows.splice(i, 1); save(); paint(); });
   on(box, 'change', '[data-pqty]', (e) => { const i = +e.target.dataset.pqty; rows[i].qty = Math.max(0, parseInt(e.target.value, 10) || 0); if (!rows[i].qty) rows.splice(i, 1); save(); paint(); });
   box.querySelector('#pback').onclick = () => tabPenataan(box);
+  // 2.84.2 scan ulang seluruh rak yang sudah tersimpan: mulai dari 0 supaya tidak menumpuk di atas hitungan lama
+  box.querySelector('#pzero')?.addEventListener('click', async () => {
+    const ok = await modal({ title: `Hitung rak ${esc(rack)} dari 0?`, body: `<p style="margin-top:0" class="small">Semua jumlah di daftar dijadikan <b>0</b>, lalu <b>scan semua barang</b> yang ada di rak ${esc(rack)}. Barang yang tidak di-scan akan keluar dari rak ini saat disimpan.</p>`,
+      actions: [{ label: 'Batal', value: false }, { label: 'Ya, mulai dari 0', cls: 'btn-primary', value: true }] });
+    if (!ok) return;
+    rows.forEach((r) => { r.qty = 0; }); save(); paint();
+    box.querySelector('#psb input')?.focus({ preventScroll: true });
+  });
   box.querySelector('#psave').onclick = async (e) => {
     e.target.disabled = true;
     try {
       const items = rows.filter((x) => x.qty > 0).map((x) => ({ product_id: x.id, qty: x.qty }));
+      // 2.84.2 rak yang sudah pernah disimpan: banyak barang jadi 2x lipat dari hitungan tersimpan -> tahan dulu
+      if (ver && !(await konfirmDobel(rows.filter((x) => x.saved != null).map((x) => ({ name: x.name, base: Number(x.saved), qty: x.qty })), rack, 'hitungan yang tersimpan'))) { e.target.disabled = false; return; }
       let r;
       try { r = await rpc('penataan_rak', { p: { rack, ver, items } }); }
       catch (err) {
@@ -663,11 +700,24 @@ async function rackScan(box, st, rack) {
         const m = String(err?.message || '').match(/RAK_SUDAH_DISIMPAN\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)/);
         if (!m) throw err;
         const t = rows.reduce((a, x) => a + x.qty, 0);
+        // 2.84.2 bandingkan dengan isi rak yang disimpan HP lain: kalau barangnya kebanyakan SAMA, berarti rak yang sama dihitung dua kali
+        const { data: sv } = await supa.from('penataan_items').select('product_id, qty').eq('penataan_id', st.id).eq('rack_code', rack);
+        const svm = new Map((sv || []).map((x) => [x.product_id, x.qty]));
+        const mine = rows.filter((x) => x.qty > 0);
+        const sama = mine.filter((x) => svm.has(x.id)).length;
+        const mirip = mine.length > 0 && sama >= Math.max(2, Math.ceil(mine.length * 0.5));
         const mode = await modal({ title: `Rak ${esc(m[1])} sudah disimpan HP lain`, body: `<p style="margin-top:0">Rak ini sudah disimpan oleh <b>${esc(m[2])}</b> jam <b>${esc(m[3])}</b> berisi <b>${num(+m[4] || 0)} pcs</b>, setelah HP ini membukanya.</p>
+          ${mirip ? `<div class="alert red small" style="margin-bottom:8px"><b>${sama} dari ${mine.length} barang</b> yang dihitung HP ini <b>sudah ada</b> di hitungan HP lain. Sepertinya <b>rak yang sama dihitung dua kali</b> → pilih <b>Ganti</b>. Kalau pilih Tambahkan, stoknya jadi dobel.</div>` : ''}
           <div class="small" style="line-height:1.7">HP ini menghitung <b>${num(t)} pcs</b>.<br>
-          • <b>Tambahkan</b> kalau HP lain menghitung <u>bagian rak yang berbeda</u> (total jadi ${num((+m[4] || 0) + t)} pcs).<br>
-          • <b>Ganti</b> kalau hitungan HP ini yang paling benar (hitungan HP lain di rak ini dibuang).</div>`,
-          actions: [{ label: 'Batal', value: null }, { label: 'Ganti', value: 'ganti' }, { label: 'Tambahkan', cls: 'btn-primary', value: 'tambah' }] });
+          • <b>Ganti</b> kalau HP ini menghitung <u>seluruh rak</u> (hitungan HP lain di rak ini dibuang). <b>Biasanya pilih ini.</b><br>
+          • <b>Tambahkan</b> hanya kalau HP lain menghitung <u>bagian rak yang berbeda</u>, mis. susun atas vs bawah (total jadi ${num((+m[4] || 0) + t)} pcs).</div>`,
+          actions: [{ label: 'Batal', value: null }, { label: 'Tambahkan', value: 'tambah' }, { label: 'Ganti', cls: 'btn-primary', value: 'ganti' }] });
+        if (mode === 'tambah') {
+          const yakin = await modal({ title: 'Yakin Tambahkan?', body: `<p style="margin-top:0" class="small">Hitungan HP ini (<b>${num(t)} pcs</b>) akan <b>ditambahkan</b> ke hitungan HP lain (<b>${num(+m[4] || 0)} pcs</b>), total <b>${num((+m[4] || 0) + t)} pcs</b>.</p>
+            <div class="alert ${mirip ? 'red' : 'yellow'} small">Pilih ini <b>hanya</b> kalau kedua HP menghitung bagian rak yang <b>berbeda</b>. Kalau kedua HP menghitung barang yang sama, stoknya jadi <b>2x lipat</b>.</div>`,
+            actions: [{ label: 'Kembali', cls: 'btn-primary', value: false }, { label: 'Ya, bagian rak berbeda', cls: 'btn-danger', value: true }] });
+          if (!yakin) { e.target.disabled = false; return; }
+        }
         if (!mode) { e.target.disabled = false; return; }
         r = await rpc('penataan_rak', { p: { rack, mode, items } });
       }
