@@ -17,18 +17,22 @@ const S = {
   get() { try { return JSON.parse(localStorage.getItem('jt-set') || '{}'); } catch (_) { return {}; } },
   set(o) { localStorage.setItem('jt-set', JSON.stringify(Object.assign(S.get(), o))); }
 };
-const cfg = () => Object.assign({ url: '', key: '', pair: 'XAUUSD', lot: '0.01' }, S.get());
+const SERVER = 'https://script.google.com/macros/s/AKfycbxTGGUifjO2LgrUeH5HVZnYVZWBEDXm1TTBNaPunzczObyBWwyyaF-V6di55XkZRfUAnw/exec';
+const cfg = () => { const c = Object.assign({ pair: 'XAUUSD', lot: '0.01' }, S.get()); c.url = c.url || SERVER; c.key = c.key || ''; return c; };
 
 // ---------- server (Apps Script) ----------
 async function api(action, payload = {}) {
   const c = cfg();
   if (!c.url) throw new Error('Isi dulu URL server di Setelan');
+  if (!c.key && action !== 'ping') { needKey(); throw new Error('Isi kunci dulu di Setelan'); }
   const res = await fetch(c.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ key: c.key, action }, payload)) });
   if (!res.ok) throw new Error('Server error ' + res.status);
   const j = await res.json();
-  if (!j.ok) throw new Error(j.error || 'Gagal');
+  if (!j.ok) { if (j.error === 'Kunci salah') needKey(); throw new Error(j.error === 'Kunci salah' ? 'Kunci salah, cek lagi di Setelan' : (j.error || 'Gagal')); }
   return j;
 }
+
+function needKey() { if (location.hash !== '#/setelan') setTimeout(() => location.hash = '#/setelan', 50); }
 
 let ROWS = (() => { try { return JSON.parse(localStorage.getItem('jt-rows') || '[]'); } catch (_) { return []; } })();
 const saveCache = () => localStorage.setItem('jt-rows', JSON.stringify(ROWS));
@@ -120,7 +124,7 @@ function pageList(el) {
         </div>
         <div class="pl ${num(r.PL) > 0 ? 'pos' : num(r.PL) < 0 ? 'neg' : ''}">${money(r.PL)}</div>
       </div>`;
-    }).join('') : `<div class="empty">${cfg().url ? 'Belum ada jurnal.<br>Tekan <b>Tambah</b> untuk mencatat trade pertama.' : 'Hubungkan dulu ke Google Spreadsheet di <b>Setelan</b> (ikon gerigi).'}</div>`;
+    }).join('') : `<div class="empty">${cfg().key ? 'Belum ada jurnal.<br>Tekan <b>Tambah</b> untuk mencatat trade pertama.' : 'Hubungkan dulu ke Google Spreadsheet di <b>Setelan</b> (ikon gerigi).'}</div>`;
     el.querySelectorAll('.tr').forEach((c) => c.onclick = () => location.hash = '#/t/' + c.dataset.id);
   };
   $('#fm', el).onchange = (e) => { st.m = e.target.value; draw(); };
@@ -384,7 +388,7 @@ function pageSet(el) {
       </ol>
     </div>
     <p class="muted" style="text-align:center">Versi ${APP_VERSION}</p>`;
-  const save = () => S.set({ url: $('#url', el).value.trim(), key: $('#key', el).value, pair: $('#pair', el).value.trim().toUpperCase() || 'XAUUSD', lot: $('#lot', el).value.trim() || '0.01' });
+  const save = () => S.set({ url: $('#url', el).value.trim() === SERVER ? '' : $('#url', el).value.trim(), key: $('#key', el).value, pair: $('#pair', el).value.trim().toUpperCase() || 'XAUUSD', lot: $('#lot', el).value.trim() || '0.01' });
   $('#sv', el).onclick = async () => { save(); toast('Setelan disimpan', 'ok'); await loadRows(); location.hash = '#/'; };
   $('#test', el).onclick = async () => { save(); try { const j = await api('ping'); toast('Terhubung ke "' + j.sheet + '"', 'ok'); } catch (e) { toast(e.message, 'err'); } };
 }
@@ -410,6 +414,7 @@ $('#btnSync').onclick = async () => { await loadRows(true); const h = location.h
 // matikan menu tekan-lama Chrome kecuali di input & kotak foto (untuk Tempel)
 document.addEventListener('contextmenu', (e) => { if (!e.target.closest('input, textarea, .shot')) e.preventDefault(); });
 
+if (!cfg().key && !location.hash) location.replace('#/setelan');
 route();
-if (cfg().url) loadRows().then(() => { if (!/^#\/(baru|edit)/.test(location.hash)) route(); });
+if (cfg().key) loadRows().then(() => { if (!/^#\/(baru|edit)/.test(location.hash)) route(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
