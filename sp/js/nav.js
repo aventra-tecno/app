@@ -27,6 +27,7 @@ export const PAGES = {
   gudang:     { label: 'Multi gudang', short: 'Gudang', icon: 'box', roles: ['owner', 'kepala_gudang'], group: 'Gudang', mod: 'gudang' },
   saran:      { label: 'Saran belanja stok', short: 'Saran', icon: 'cart', roles: ['owner', 'admin', 'kepala_gudang'], group: 'Gudang', mod: 'saran' },
   barang:     { label: 'Master barang', short: 'Barang', icon: 'grid', roles: ['owner', 'admin', 'kepala_gudang'], group: 'Gudang' },
+  'set-isi':  { label: 'Isi complete set', short: 'Isi set', icon: 'grid', roles: ['owner', 'kepala_gudang'], group: 'Gudang' },
   penghasilan: { label: 'Penghasilan Shopee & offline', short: 'Penghasilan', icon: 'wallet', roles: ['owner', 'admin'], group: 'Keuangan' },
   harga:      { label: 'Atur harga', short: 'Harga', icon: 'tag', roles: ['owner'], group: 'Keuangan' },
   laba:       { label: 'Laba per barang', short: 'Laba', icon: 'chart', roles: ['owner', 'admin'], group: 'Keuangan' },

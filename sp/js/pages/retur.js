@@ -111,6 +111,31 @@ function suggest(ret, order) {
   return { type: 'retur', why: 'Belum ada info dari Shopee. Pilih sesuai pemberitahuan di Shopee.' };
 }
 
+// 2.86 pecah complete set: pilih part yang rusak. Part baik -> stok satuan (kode part masing-masing),
+// part rusak & part tanpa kode WIN -> karantina. Modal part = modal set dibagi menurut harga price list part.
+async function pecahSet(r) {
+  let parts;
+  try { parts = await rpc('set_pecah_siapkan', { p_set: r.product_id }); } catch (e) { toastErr(e); return false; }
+  if (!parts?.length) { toast('Isi complete set ini belum tercatat. Isi dulu di menu Isi complete set.', 'err'); return false; }
+  const sel = new Set(r.pecah ? [...r.pecah.rusak] : []);
+  const ok = await modal({
+    title: `Pecah ${esc(r.name)}`,
+    body: `<div class="small" style="margin-bottom:8px">Centang part yang <b>rusak</b>${r.rusak > 1 ? ` (berlaku untuk ${r.rusak} set yang rusak)` : ''}. Part lain masuk <b>stok satuan</b> sesuai kodenya, part rusak masuk <b>karantina</b>.</div>
+      <div class="list no-page">${parts.map((p) => `<label class="list-item" style="gap:8px;align-items:flex-start">${p.ada_kode
+        ? `<input type="checkbox" data-pr="${p.urut}" ${sel.has(p.urut) ? 'checked' : ''} style="margin-top:3px">`
+        : '<input type="checkbox" checked disabled style="margin-top:3px">'}
+        <span class="grow"><b>${esc(p.part_name)}</b>${(p.qty || 1) > 1 ? ` ×${p.qty}` : ''}<div class="xs muted mono">${esc(p.sku || '')}</div>${p.ada_kode ? '' : '<span class="tag yellow">tanpa kode WIN → karantina</span>'}</span></label>`).join('')}</div>`,
+    actions: [{ label: 'Batal', value: false }, { label: 'Simpan pecah', cls: 'btn-primary', onClick: (ov) => {
+      sel.clear(); ov.querySelectorAll('[data-pr]:checked').forEach((c) => sel.add(+c.dataset.pr));
+      if (!sel.size && !parts.some((p) => !p.ada_kode)) { toast('Centang minimal 1 part yang rusak', 'err'); return false; }
+      return true;
+    } }]
+  });
+  if (!ok) return false;
+  r.pecah = { parts, rusak: new Set(sel) };
+  return true;
+}
+
 // 2.71 cukup scan resi -> barang di dalam paket tinggal dicentang, kondisi dicatat PER BARANG
 // (1 resi isi 4 barang, rusak 1 -> 3 kembali ke rak, 1 ke karantina). Paket yang sudah diproses bisa diedit (edit = true).
 async function packageFlow({ ret, order, code = null, after, edit = false }) {
@@ -126,13 +151,42 @@ async function packageFlow({ ret, order, code = null, after, edit = false }) {
     rows = [...m.values()];
   }
   rows ||= [];
+  // 2.86 complete set: barang yang isinya tercatat di "Isi complete set" bisa DIPECAH saat ada part rusak
+  const setSkus = new Set();
+  const markSets = async () => {
+    const skus = [...new Set(rows.map((r) => r.sku).filter((x) => x && !setSkus.has(x)))];
+    if (!skus.length) return;
+    const { data } = await supa.from('win_set_isi').select('set_sku').in('set_sku', skus).limit(1000);
+    (data || []).forEach((x) => setSkus.add(x.set_sku));
+  };
+  await markSets().catch(() => {});
   const manual = !order && !ret?.order_id;   // tidak ada di database: barang ditambahkan dari scan / ketik
   const sg = edit ? { type: isCancel(ret.type) ? 'cancel' : 'retur', why: `Diproses ${esc(nameOf(ret.scanned_by))} · ${fmtDateTime(ret.scanned_at || ret.created_at)}. Ubah yang perlu, lalu Simpan.` } : suggest(ret, order);
   let type = sg.type, getPhoto;
   // jumlah yang seharusnya ada di paket: cancel = yang sudah disiapkan, retur = jumlah pesanan
   const need = (r) => (!r.di_pesanan ? Math.max(r.n || 0, 1) : type === 'cancel' && r.ready > 0 && !edit ? r.ready : r.qty) || 1;
   rows.forEach((r) => { if (r.n == null) r.n = need(r); });
-  const tot = () => rows.reduce((a, r) => { if (r.on && r.n > 0) { a.baik += r.n - r.rusak; a.rusak += r.rusak; } if (r.di_pesanan) a.hilang += Math.max(need(r) - (r.on ? r.n : 0), 0); return a; }, { baik: 0, rusak: 0, hilang: 0 });
+  const tot = () => rows.reduce((a, r) => { if (r.on && r.n > 0) { a.baik += r.n - r.rusak; if (r.pecah) a.pecah += r.rusak; else a.rusak += r.rusak; } if (r.di_pesanan) a.hilang += Math.max(need(r) - (r.on ? r.n : 0), 0); return a; }, { baik: 0, rusak: 0, hilang: 0, pecah: 0 });
+  // 2.86 isi barang yang dikirim ke server: set yang dipecah -> part baik ke stok satuan, part rusak / tanpa kode ke karantina
+  const buildItems = () => {
+    const m = new Map();
+    const add = (o) => { const x = m.get(o.product_id); if (x) { x.baik += o.baik; x.rusak += o.rusak; } else m.set(o.product_id, { ...o }); };
+    rows.filter((r) => r.on && r.n > 0).forEach((r) => {
+      if (!r.pecah || !r.rusak) return add({ product_id: r.product_id, baik: r.n - r.rusak, rusak: r.rusak });
+      add({ product_id: r.product_id, baik: r.n - r.rusak, rusak: 0 });
+      r.pecah.parts.forEach((p) => {
+        const q = (p.qty || 1) * r.rusak, bad = !p.ada_kode || r.pecah.rusak.has(p.urut);
+        add({ product_id: p.product_id, baik: bad ? 0 : q, rusak: bad ? q : 0, set_id: r.product_id, ratio: p.ratio });
+      });
+    });
+    return [...m.values()];
+  };
+  const pecahInfo = (r, k) => {
+    if (!r.pecah) return `<div style="grid-column:1/-1"><button type="button" class="btn btn-sm" data-pecah="${k}">🔧 Hanya sebagian part yang rusak? Pecah jadi satuan</button></div>`;
+    const nb = r.pecah.parts.filter((p) => p.ada_kode && !r.pecah.rusak.has(p.urut)).length, nr = r.pecah.parts.length - nb;
+    return `<div class="xs" style="grid-column:1/-1;background:var(--paper);border-radius:8px;padding:6px 8px">🔧 <b>${r.rusak} set dipecah</b>: <span class="pos">${nb} part baik → stok satuan</span> · <span class="neg">${nr} part → karantina</span>
+      <button type="button" class="btn btn-sm btn-ghost" data-pecah="${k}">Ubah</button><button type="button" class="btn btn-sm btn-ghost" data-unpecah="${k}">Batal pecah</button></div>`;
+  };
   const rowHtml = (r, k) => {
     const max = Math.max(need(r), r.n);
     const kond = !r.on || !r.n ? '<span class="xs muted">tidak kembali</span>'
@@ -141,10 +195,11 @@ async function packageFlow({ ret, order, code = null, after, edit = false }) {
     return `<div class="rt-row ${r.on ? '' : 'off'}">
       <label class="rt-name"><input type="checkbox" data-on="${k}" ${r.on ? 'checked' : ''}><span><b>${esc(r.name)}</b><span class="xs muted mono"> ${esc(r.sku || '')}</span>${r.rack_code ? `<span class="xs muted"> · rak ${esc(r.rack_code)}</span>` : ''}${!r.di_pesanan && !manual ? ' <span class="tag yellow">di luar pesanan</span>' : ''}</span></label>
       <div class="rt-ctl">${max > 1 || manual ? `<span class="row" style="gap:4px;flex-wrap:nowrap"><span class="xs">kembali</span><button type="button" class="btn btn-sm" data-q="${k}" data-d="-1" aria-label="Kurangi jumlah">−</button><b style="min-width:30px;text-align:center">${r.on ? r.n : 0}${r.di_pesanan ? `/${need(r)}` : ''}</b><button type="button" class="btn btn-sm" data-q="${k}" data-d="1" aria-label="Tambah jumlah">+</button></span>` : ''}${kond}</div>
-      ${r.on && r.n > 1 ? `<div class="xs muted" style="grid-column:1/-1">${r.n - r.rusak} baik → rak${r.rusak ? ` · <span class="neg">${r.rusak} rusak → karantina</span>` : ''}</div>` : ''}</div>`;
+      ${r.on && r.n > 1 ? `<div class="xs muted" style="grid-column:1/-1">${r.n - r.rusak} baik → rak${r.rusak ? ` · <span class="neg">${r.rusak} rusak → ${r.pecah ? 'dipecah' : 'karantina'}</span>` : ''}</div>` : ''}
+      ${r.on && r.rusak > 0 && setSkus.has(r.sku) ? pecahInfo(r, k) : ''}</div>`;
   };
   const listHtml = () => (rows.length ? rows.map(rowHtml).join('') : `<div class="small muted">${manual ? 'Belum ada barang. Scan / ketik kode barang yang ada di dalam paket.' : 'Barang pesanan ini tidak tercatat di aplikasi (mungkin pesanan lama). Tetap bisa disimpan tanpa mengubah stok.'}</div>`);
-  const sumHtml = () => { const t = tot(); return `<b class="pos">${t.baik} baik → rak</b> · <b class="${t.rusak ? 'neg' : ''}">${t.rusak} rusak → karantina</b>${t.hilang ? ` · <b class="neg">${t.hilang} tidak kembali</b>` : ''}`; };
+  const sumHtml = () => { const t = tot(); return `<b class="pos">${t.baik} baik → rak</b> · <b class="${t.rusak ? 'neg' : ''}">${t.rusak} rusak → karantina</b>${t.pecah ? ` · <b>${t.pecah} set dipecah jadi satuan</b>` : ''}${t.hilang ? ` · <b class="neg">${t.hilang} tidak kembali</b>` : ''}`; };
   const res = await modal({
     title: `${edit ? 'Edit' : 'Paket kembali'} · ${order?.resi || ret?.resi || order?.order_no || ret?.order_no || code || ''}`,
     wide: true,
@@ -169,13 +224,13 @@ async function packageFlow({ ret, order, code = null, after, edit = false }) {
     </div>`,
     actions: [{ label: 'Batal', value: null }, { label: edit ? 'Simpan perubahan' : 'Simpan', cls: 'btn-primary', onClick: async (ov) => {
       const w = ov.querySelector('#warn'), t = tot();
-      const items = rows.filter((r) => r.on && r.n > 0).map((r) => ({ product_id: r.product_id, baik: r.n - r.rusak, rusak: r.rusak }));
+      const items = buildItems();
       if (!items.length && rows.length && !w.dataset.ok) {
         w.dataset.ok = '1'; w.innerHTML = 'Tidak ada barang yang dicentang. Tekan <b>Simpan</b> sekali lagi kalau paketnya memang kosong.';
         w.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); toast('Tidak ada barang yang dicentang. Tekan Simpan sekali lagi untuk tetap menyimpan.', 'err'); return false;
       }
       const hilang = rows.filter((r) => r.di_pesanan && need(r) > (r.on ? r.n : 0)).map((r) => `${r.name} ${r.on ? r.n : 0}/${need(r)}`);
-      const rusak = rows.filter((r) => r.on && r.rusak).map((r) => `${r.name} ×${r.rusak}`);
+      const rusak = rows.filter((r) => r.on && r.rusak).map((r) => `${r.name} ×${r.rusak}${r.pecah ? ` (dipecah jadi satuan, part rusak: ${r.pecah.parts.filter((p) => p.ada_kode && r.pecah.rusak.has(p.urut)).map((p) => p.part_name).join(', ') || '-'}${r.pecah.parts.some((p) => !p.ada_kode) ? `; tanpa kode ke karantina: ${r.pecah.parts.filter((p) => !p.ada_kode).map((p) => p.part_name).join(', ')}` : ''})` : ''}`);
       const note = [ov.querySelector('#nt').value.trim(), rusak.length ? `Rusak: ${rusak.join(', ')}` : '', hilang.length ? `Tidak kembali: ${hilang.join(', ')}` : '',
         manual && items.length ? `Barang: ${rows.filter((r) => r.on && r.n > 0).map((r) => `${r.name} ×${r.n}`).join(', ')}` : ''].filter(Boolean).join(' · ') || null;
       const ong = parseNum(ov.querySelector('#ong').value) || 0;
@@ -189,7 +244,7 @@ async function packageFlow({ ret, order, code = null, after, edit = false }) {
     } }],
     onOpen: (ov) => {
       getPhoto = bindPhoto(ov, 'rp', 'retur');
-      const repaint = () => { ov.querySelector('#ilist').innerHTML = listHtml(); ov.querySelector('#isum').innerHTML = sumHtml(); const w = ov.querySelector('#warn'); w.textContent = ''; delete w.dataset.ok; };
+      const repaint = () => { rows.forEach((r) => { if (r.pecah && (!r.on || !r.rusak)) delete r.pecah; }); ov.querySelector('#ilist').innerHTML = listHtml(); ov.querySelector('#isum').innerHTML = sumHtml(); const w = ov.querySelector('#warn'); w.textContent = ''; delete w.dataset.ok; };
       ov.querySelectorAll('[data-t]').forEach((b) => b.addEventListener('click', () => {
         type = b.dataset.t; ov.querySelectorAll('[data-t]').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', x === b); });
         if (!edit) rows.forEach((r) => { if (r.di_pesanan) { r.n = need(r); r.rusak = Math.min(r.rusak, r.n); } });
@@ -200,6 +255,8 @@ async function packageFlow({ ret, order, code = null, after, edit = false }) {
         const g = (a) => e.target.closest(`[${a}]`);
         let b;
         if ((b = g('data-all'))) { rows.forEach((r) => { if (r.on && r.n) r.rusak = b.dataset.all === 'rusak' ? r.n : 0; }); return repaint(); }
+        if ((b = g('data-unpecah'))) { delete rows[+b.dataset.unpecah].pecah; return repaint(); }
+        if ((b = g('data-pecah'))) { pecahSet(rows[+b.dataset.pecah]).then((ok) => { if (ok) repaint(); }); return; }
         if ((b = g('data-ok'))) { rows[+b.dataset.ok].rusak = 0; return repaint(); }
         if ((b = g('data-bad'))) { rows[+b.dataset.bad].rusak = 1; return repaint(); }
         if ((b = g('data-r'))) { const r = rows[+b.dataset.r]; r.rusak = Math.min(Math.max(r.rusak + +b.dataset.d, 0), r.n); return repaint(); }
@@ -217,7 +274,7 @@ async function packageFlow({ ret, order, code = null, after, edit = false }) {
           let r = rows.find((x) => x.product_id === pr.id);
           if (r) { r.on = true; r.n = (r.n || 0) + (r.di_pesanan && r.n >= need(r) ? 0 : 1); }
           else { r = { product_id: pr.id, sku: pr.sku, name: pr.name, rack_code: pr.rack_code, qty: 0, ready: 0, di_pesanan: false, on: true, n: 1, rusak: 0 }; rows.push(r); }
-          beep(true); msg.innerHTML = `<span class="pos">✓ ${esc(r.name)} ×${r.n}</span>`; repaint();
+          beep(true); msg.innerHTML = `<span class="pos">✓ ${esc(r.name)} ×${r.n}</span>`; repaint(); markSets().then(repaint).catch(() => {});
         };
         const ps = bindProductSearch(inp, addRow, { extraInfo: (p) => `rak ${esc(p.rack_code || '–')}` });
         inp.addEventListener('keydown', async (e) => {
