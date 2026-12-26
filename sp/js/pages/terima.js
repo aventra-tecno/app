@@ -175,7 +175,8 @@ async function scanDirect(el, id, p, load) {
     if (!it && !pending.some((x) => x.id === pr.id)) pending.unshift({ id: pr.id, sku: pr.sku, name: pr.name, rack_code: pr.rack_code });
     paint();
     el.querySelector('#items').scrollIntoView({ block: 'start', behavior: 'smooth' });
-    el.querySelector('#last').innerHTML = `<div class="alert blue small"><b>${esc(pr.name)}</b> ${it ? `sudah ${it.received_qty}` : 'belum ada di daftar'} — ada di paling atas daftar.</div>`;
+    el.querySelector('#last').innerHTML = `<div class="alert blue small"><b>${esc(pr.name)}</b> <span class="mono">${esc(pr.sku)}</span> ${it ? `sudah ${it.received_qty}` : 'belum ada di daftar'} — ada di paling atas daftar.</div><div id="mirip"></div>`;
+    miripWarn(pr).then((h) => { const m = el.querySelector('#mirip'); if (m) m.innerHTML = h; });
   });
   const addNew = async (pr, n) => {
     let it = p.po_items.find((i) => i.product_id === pr.id);
@@ -230,6 +231,9 @@ function report(el) {
     const [a, b] = range(); fak.load(a, b);
   });
   const money = ['owner', 'admin'].includes(store.role);
+  // 2.87 salah pilih barang setelah penerimaan selesai -> owner / kepala gudang bisa "Ganti barang" (maks 14 hari)
+  const canFix = ['owner', 'kepala_gudang'].includes(store.role);
+  const fixable = (p) => canFix && Date.now() - new Date(p.finished_at).getTime() < 14 * 864e5;
   const range = () => {
     const t = todayStr();
     if (mode === 'today') return [t, t];
@@ -244,7 +248,7 @@ function report(el) {
     const box = el.querySelector('#laplist'); box.innerHTML = skeleton(2);
     const [a, b] = range();
     fak && fak.load(a, b);
-    const { data, error } = await supa.from('purchase_orders').select('id, code, direct, finished_at, created_at, win_order_no, po_items(received_qty, unit_cost, products(sku, name))')
+    const { data, error } = await supa.from('purchase_orders').select('id, code, direct, finished_at, created_at, win_order_no, po_items(id, product_id, received_qty, unit_cost, products(sku, name))')
       .eq('status', 'selesai').gte('finished_at', a + 'T00:00:00+07:00').lt('finished_at', addDays(b, 1) + 'T00:00:00+07:00').order('finished_at', { ascending: false });
     if (error) { box.innerHTML = `<div class="alert red small">${esc(error.message)}</div>`; return; }
     data.forEach((p) => { p.finished_at = p.finished_at || p.created_at || new Date().toISOString(); });
@@ -261,10 +265,15 @@ function report(el) {
         const q = items.reduce((x, i) => x + i.received_qty, 0);
         return `<details class="win-po"><summary><span class="grow"><b class="mono">${esc(p.code)}</b>${p.direct ? '' : ' <span class="tag">daftar beli</span>'}<div class="xs muted">${a === b ? '' : jkt(p.finished_at).split('-').reverse().join('/') + ' · '}${new Date(p.finished_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })} · ${items.length} macam</div></span>
           ${money ? `<span class="right"><b class="win-nom">${rp(nom(p))}</b><div class="xs muted">${q} barang</div>${items.some((i) => !Number(i.unit_cost)) ? '<div class="xs neg">ada harga kosong</div>' : ''}</span>` : `<b class="win-q">${q}</b>`}${icon('chev', 16)}</summary>
-          <div class="list no-page">${items.map((i) => `<div class="list-item" style="padding:8px 0"><div class="grow" style="min-width:0"><span class="small">${esc(i.products?.name || '')}</span><div class="xs muted mono">${esc(i.products?.sku || '')}${copyBtn(i.products?.sku)}</div></div>${money ? `<span class="right xs">${Number(i.unit_cost) ? `<span class="muted">${i.received_qty} × ${rp(i.unit_cost)}</span><br><b>${rp(i.received_qty * Number(i.unit_cost))}</b>` : `<span class="muted">${i.received_qty} × </span><span class="neg">harga belum ada</span>`}</span>` : `<b>${i.received_qty}</b>`}</div>`).join('')}
+          <div class="list no-page">${items.map((i) => `<div class="list-item" style="padding:8px 0"><div class="grow" style="min-width:0"><span class="small">${esc(i.products?.name || '')}</span><div class="xs muted mono">${esc(i.products?.sku || '')}${copyBtn(i.products?.sku)}</div></div>${money ? `<span class="right xs">${Number(i.unit_cost) ? `<span class="muted">${i.received_qty} × ${rp(i.unit_cost)}</span><br><b>${rp(i.received_qty * Number(i.unit_cost))}</b>` : `<span class="muted">${i.received_qty} × </span><span class="neg">harga belum ada</span>`}</span>` : `<b>${i.received_qty}</b>`}${fixable(p) ? `<button type="button" class="btn btn-sm btn-ghost" data-ganti="${i.id}" data-po="${p.id}" title="Salah barang? Ganti dengan barang yang benar">Ganti</button>` : ''}</div>`).join('')}
           ${money ? `<div class="win-sub"><span>Total order ${esc(p.code)} · ${q} barang</span><b>${rp(nom(p))}</b></div>` : ''}</div></details>`;
       }).join('')}</div>` : emptyState(mode === 'today' ? 'Belum ada barang WIN yang diterima hari ini.' : 'Tidak ada barang WIN di tanggal ini.', 'truck');
   };
+  on(el, 'click', '[data-ganti]', async (e, b) => {
+    e.preventDefault();
+    const po = last.pos?.find((x) => x.id === +b.dataset.po); const it = po?.po_items.find((x) => x.id === +b.dataset.ganti);
+    if (it && (await gantiBarang(po, it))) load();
+  });
   on(el, 'click', '[data-chips="d"] .chip', (e, b) => {
     mode = b.dataset.v; b.parentElement.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === b));
     el.querySelector('#range').classList.toggle('hidden', mode !== 'pick'); load();
@@ -281,6 +290,48 @@ function report(el) {
     e.target.disabled = false;
   };
   load();
+}
+
+// 2.87 peringatan nama mirip saat memilih lewat cari nama (mis. PEDAL STARTER SUPRA vs PEDAL STARTER KARISMA)
+async function miripWarn(pr) {
+  const w = String(pr.name || '').toUpperCase().split(/[\s/]+/).filter(Boolean).slice(0, 2);
+  if (w.length < 2) return '';
+  try {
+    const { data } = await supa.from('products').select('id, sku, name').eq('active', true).ilike('name', `${w[0]} ${w[1]}%`).neq('id', pr.id).limit(6);
+    if (!data?.length) return '';
+    return `<div class="alert yellow small" style="margin-top:6px">⚠️ <b>Pastikan barangnya benar.</b> Ada barang dengan nama mirip: ${data.map((x) => `<b>${esc(x.name)}</b> <span class="mono">${esc(x.sku)}</span>`).join(' · ')}. Cocokkan kode di label barang.</div>`;
+  } catch (_) { return ''; }
+}
+
+// 2.87 ganti barang di penerimaan WIN yang sudah selesai (jumlah benar, barangnya salah pilih)
+async function gantiBarang(po, it) {
+  let pick = null;
+  const r = await modal({
+    title: 'Ganti barang',
+    body: `<div class="small" style="margin-bottom:8px">Penerimaan <b class="mono">${esc(po.code)}</b>. Barang yang <b>salah</b>:</div>
+      <div class="alert red small"><b>${esc(it.products?.name || '')}</b> <span class="mono">${esc(it.products?.sku || '')}</span> · diterima <b>${it.received_qty}</b></div>
+      <label class="field" style="margin-top:10px">Barang yang <b>benar</b> (cari nama / kode)<input class="input" id="gq" placeholder="Ketik nama / kode barang" autocomplete="off"></label>
+      <div id="gpick" class="small" style="margin:6px 0"></div>
+      <label class="field">Jumlah yang diganti<input class="input num" id="gn" type="number" inputmode="numeric" min="1" max="${it.received_qty}" value="${it.received_qty}"></label>
+      <div class="xs muted">Stok barang yang salah dikurangi, barang yang benar ditambah di tempat yang sama. Tercatat di riwayat barang & laporan penerimaan.</div>`,
+    actions: [{ label: 'Batal', value: null }, { label: 'Ganti barang', cls: 'btn-primary', onClick: async (ov) => {
+      const n = parseInt(ov.querySelector('#gn').value, 10) || 0;
+      if (!pick) { toast('Pilih barang yang benar dulu', 'err'); return false; }
+      if (n <= 0 || n > it.received_qty) { toast(`Jumlah 1 sampai ${it.received_qty}`, 'err'); return false; }
+      const ok = await confirmBox('Yakin ganti barang?', `<b>${n} pcs</b> ${esc(it.products?.name || '')}<br>diganti jadi<br><b>${esc(pick.name)}</b> <span class="mono">${esc(pick.sku)}</span>`, 'Ya, ganti');
+      if (!ok) return false;
+      return rpc('terima_ganti_barang', { p_item: it.id, p_new: pick.id, p_qty: n });
+    } }],
+    onOpen: (ov) => {
+      bindProductSearch(ov.querySelector('#gq'), (p) => {
+        if (p.id === it.product_id) { toast('Itu barang yang sama', 'err'); return; }
+        pick = p;
+        ov.querySelector('#gpick').innerHTML = `<div class="alert green small">Diganti jadi: <b>${esc(p.name)}</b> <span class="mono">${esc(p.sku)}</span></div>`;
+      });
+    }
+  });
+  if (r?.ok) toast(`✓ ${r.qty} pcs diganti jadi ${r.ke} (${r.tempat})`, 'ok');
+  return !!r?.ok;
 }
 
 // 2.58 pilihan input barang: Scan barcode (bawaan) atau Cari nama barang.
